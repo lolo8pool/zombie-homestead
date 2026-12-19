@@ -31,6 +31,7 @@
 <div id="chatBox" class="box">Chat :</div>
     <input id="cropType" type="text" placeholder="Culture (ex. mais)" />
 <button id="plantCrop">Planter parcelle 0</button>
+    <button id="harvestCrop">Récolter parcelle 0</button>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -106,6 +107,10 @@ supabase.channel('chat-live')
   const crop = document.getElementById('cropType').value.trim() || 'mais';
   const { error } = await supabase.rpc('plant_crop', { p_slot_index: 0, p_crop_type: crop });
   statusEl.textContent = error ? error.message : `Planté : ${crop} (prêt dans 30 s)`;
+};
+    document.getElementById('harvestCrop').onclick = async () => {
+  const { data, error } = await supabase.rpc('harvest_plot', { p_slot_index: 0 });
+  statusEl.textContent = error ? error.message : `Récolté : +${data} dans l'inventaire`;
 };
     loadProfile();
   </script>
