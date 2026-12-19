@@ -24,6 +24,8 @@
     <button id="refresh">Charger mon profil</button>
     <input id="birthYear" type="number" placeholder="Année de naissance (ex. 1990)" />
     <button id="verifyAge">Valider mon âge</button>
+    <input id="familyName" type="text" placeholder="Nom de famille (ex. Les Survivants)" />
+<button id="createFamily">Créer ma famille</button>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -68,7 +70,11 @@
       statusEl.textContent = error ? error.message : `Vérifié : ${data}`;
       if (!error) await loadProfile();
     };
-
+document.getElementById('createFamily').onclick = async () => {
+  const name = document.getElementById('familyName').value.trim();
+  const { data, error } = await supabase.rpc('create_family', { p_name: name });
+  statusEl.textContent = error ? error.message : `Famille créée : ${data}`;
+};
     loadProfile();
   </script>
 </body>
