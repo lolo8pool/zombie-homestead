@@ -26,6 +26,9 @@
     <button id="verifyAge">Valider mon âge</button>
     <input id="familyName" type="text" placeholder="Nom de famille (ex. Les Survivants)" />
 <button id="createFamily">Créer ma famille</button>
+    <input id="chatInput" type="text" placeholder="Message à ta famille..." />
+<button id="sendChat">Envoyer</button>
+<div id="chatBox" class="box">Chat :</div>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -75,6 +78,28 @@ document.getElementById('createFamily').onclick = async () => {
   const { data, error } = await supabase.rpc('create_family', { p_name: name });
   statusEl.textContent = error ? error.message : `Famille créée : ${data}`;
 };
+    async function loadChat() {
+  const { data, error } = await supabase
+    .from('chat_messages')
+    .select('body, created_at')
+    .order('id', { ascending: false })
+    .limit(10);
+  if (error) { document.getElementById('chatBox').textContent = error.message; return; }
+  document.getElementById('chatBox').textContent = 'Chat :\n' + data.reverse().map(m => '- ' + m.body).join('\n');
+}
+
+document.getElementById('sendChat').onclick = async () => {
+  const body = document.getElementById('chatInput').value.trim();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: member } = await supabase.from('family_members').select('family_id').eq('user_id', user.id).limit(1).single();
+  const { error } = await supabase.from('chat_messages').insert({ family_id: member.family_id, sender_id: user.id, body });
+  statusEl.textContent = error ? error.message : 'Message envoyé.';
+  if (!error) { document.getElementById('chatInput').value = ''; await loadChat(); }
+};
+
+supabase.channel('chat-live')
+  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => loadChat())
+  .subscribe();
     loadProfile();
   </script>
 </body>
