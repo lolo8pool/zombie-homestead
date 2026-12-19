@@ -43,6 +43,13 @@
 <div id="waveBox" class="box">Vagues :</div>
     <button id="refreshHud">Actualiser inventaire & famille</button>
     <button id="repairDefense">Réparer défense (+25)</button>
+    <input id="targetUserId" type="text" placeholder="UUID du membre" />
+<select id="targetRole">
+  <option value="guardian">guardian</option>
+  <option value="member">member</option>
+  <option value="leader">leader</option>
+</select>
+<button id="setRoleBtn">Changer le rôle</button>
 <div id="hudBox" class="box">Inventaire & Famille :</div>
     <div id="status" class="box">Prêt.</div>
   </div>
@@ -247,6 +254,28 @@ supabase.auth.onAuthStateChange(() => {
   statusEl.textContent =
     `Défense : ${data.defense_points} (-${data.coins_spent} pièces, reste ${data.coins_remaining})`;
   await loadHud();
+};
+    document.getElementById('setRoleBtn').onclick = async () => {
+  const targetUserId = document.getElementById('targetUserId').value.trim();
+  const newRole = document.getElementById('targetRole').value;
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: member, error: memErr } = await supabase
+    .from('family_members')
+    .select('family_id')
+    .eq('user_id', user.id)
+    .limit(1)
+    .single();
+
+  if (memErr) { statusEl.textContent = memErr.message; return; }
+
+  const { data, error } = await supabase.rpc('set_family_member_role', {
+    p_family_id: member.family_id,
+    p_target_user_id: targetUserId,
+    p_new_role: newRole
+  });
+  statusEl.textContent = error
+    ? error.message
+    : `Rôle mis à jour : ${data.role}`;
 };
     loadProfile();
   </script>
