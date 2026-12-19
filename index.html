@@ -36,6 +36,9 @@
 <input id="sellQty" type="number" value="1" min="1" />
 <input id="sellPrice" type="number" value="15" min="1" />
 <button id="listItem">Mettre en vente</button>
+    <input id="buyListingId" type="text" placeholder="ID de l'annonce (UUID)" />
+<button id="buyListing">Acheter l'annonce</button>
+<div id="marketBox" class="box">Marché :</div>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -126,6 +129,26 @@ supabase.channel('chat-live')
     p_unit_price: price
   });
   statusEl.textContent = error ? error.message : `Annonce créée : ${data}`;
+};
+    async function loadMarket() {
+  const { data, error } = await supabase
+    .from('market_listings')
+    .select('id, item_key, quantity, unit_price, status')
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(10);
+  if (error) { document.getElementById('marketBox').textContent = error.message; return; }
+  document.getElementById('marketBox').textContent =
+    'Marché :\n' + (data.length
+      ? data.map(l => `- ${l.item_key} x${l.quantity} (${l.unit_price} pièces) | id: ${l.id}`).join('\n')
+      : 'Aucune annonce ouverte');
+}
+
+document.getElementById('buyListing').onclick = async () => {
+  const listingId = document.getElementById('buyListingId').value.trim();
+  const { error } = await supabase.rpc('buy_market_listing', { p_listing_id: listingId });
+  statusEl.textContent = error ? error.message : 'Achat effectué !';
+  if (!error) await loadMarket();
 };
     loadProfile();
   </script>
