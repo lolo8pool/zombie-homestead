@@ -41,6 +41,8 @@
 <div id="marketBox" class="box">Marché :</div>
     <button id="resolveWave">Résoudre vague de zombies</button>
 <div id="waveBox" class="box">Vagues :</div>
+    <button id="refreshHud">Actualiser inventaire & famille</button>
+<div id="hudBox" class="box">Inventaire & Famille :</div>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -170,6 +172,46 @@ document.getElementById('buyListing').onclick = async () => {
     `Vagues :\n- Vague #${data.wave_number} | Brèche : ${data.breached ? 'oui' : 'non'} | Défense : ${data.defense_points} | Récompense : +${data.reward_coins} pièces`;
   statusEl.textContent = 'Vague résolue !';
 };
+    async function loadHud() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { data: items, error: invErr } = await supabase
+    .from('inventory_items')
+    .select('item_key, quantity')
+    .eq('owner_id', user.id)
+    .gt('quantity', 0);
+
+  const { data: member } = await supabase
+    .from('family_members')
+    .select('family_id')
+    .eq('user_id', user.id)
+    .limit(1)
+    .maybeSingle();
+
+  let familyText = 'Aucune famille';
+  if (member) {
+    const { data: fam } = await supabase
+      .from('families')
+      .select('name, coins, defense_points')
+      .eq('id', member.family_id)
+      .single();
+    if (fam) {
+      familyText = `${fam.name} | Pièces : ${fam.coins} | Défense : ${fam.defense_points}`;
+    }
+  }
+
+  const invText = invErr
+    ? invErr.message
+    : (items && items.length
+        ? items.map(i => `- ${i.item_key} x${i.quantity}`).join('\n')
+        : 'Inventaire vide');
+
+  document.getElementById('hudBox').textContent =
+    `Famille : ${familyText}\nInventaire :\n${invText}`;
+}
+
+document.getElementById('refreshHud').onclick = () => loadHud();
     loadProfile();
   </script>
 </body>
