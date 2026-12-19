@@ -29,6 +29,8 @@
     <input id="chatInput" type="text" placeholder="Message à ta famille..." />
 <button id="sendChat">Envoyer</button>
 <div id="chatBox" class="box">Chat :</div>
+    <input id="cropType" type="text" placeholder="Culture (ex. mais)" />
+<button id="plantCrop">Planter parcelle 0</button>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -100,6 +102,11 @@ document.getElementById('sendChat').onclick = async () => {
 supabase.channel('chat-live')
   .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => loadChat())
   .subscribe();
+    document.getElementById('plantCrop').onclick = async () => {
+  const crop = document.getElementById('cropType').value.trim() || 'mais';
+  const { error } = await supabase.rpc('plant_crop', { p_slot_index: 0, p_crop_type: crop });
+  statusEl.textContent = error ? error.message : `Planté : ${crop} (prêt dans 30 s)`;
+};
     loadProfile();
   </script>
 </body>
