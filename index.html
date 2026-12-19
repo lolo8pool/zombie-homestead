@@ -212,6 +212,20 @@ document.getElementById('buyListing').onclick = async () => {
 }
 
 document.getElementById('refreshHud').onclick = () => loadHud();
+    const actionIds = ['createFamily', 'sendChat', 'plantCrop', 'harvestCrop', 'listItem', 'buyListing', 'resolveWave', 'refreshHud'];
+
+async function syncActionButtons() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const loggedIn = Boolean(session?.user);
+  for (const id of actionIds) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !loggedIn;
+  }
+}
+
+supabase.auth.onAuthStateChange(() => {
+  syncActionButtons();
+});
     loadProfile();
   </script>
 </body>
