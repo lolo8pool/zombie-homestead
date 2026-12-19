@@ -5,45 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zombie Homestead</title>
   <style>
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #141210;
-      color: #f3efe6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      text-align: center;
-      padding: 20px;
-    }
-    .card {
-      background: #1f1b17;
-      border: 1px solid #3a3128;
-      border-radius: 14px;
-      padding: 32px;
-      max-width: 460px;
-      width: 100%;
-    }
-    h1 { color: #f59e0b; margin-top: 0; }
-    .badge {
-      display: inline-block;
-      background: #166534;
-      color: #dcfce7;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 12px;
-    }
-    p { color: #c7bfb2; line-height: 1.5; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #141210; color: #f3efe6; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .card { background: #1f1b17; border: 1px solid #3a3128; border-radius: 14px; padding: 28px; max-width: 480px; width: 100%; }
+    h1 { color: #f59e0b; margin: 0 0 12px; }
+    input, button { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #4a3f34; margin-top: 8px; font-size: 14px; }
+    input { background: #141210; color: #f3efe6; }
+    button { background: #f59e0b; color: #141210; font-weight: 700; cursor: pointer; border: none; }
+    .box { margin-top: 16px; padding: 12px; border-radius: 8px; background: #141210; font-size: 13px; white-space: pre-wrap; }
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="badge">En ligne sur Hostinger</div>
     <h1>Zombie Homestead</h1>
-    <p>Le site de ton jeu est bien connecté à GitHub et prêt pour la suite.</p>
+    <input id="email" type="email" placeholder="Email de test" />
+    <input id="password" type="password" placeholder="Mot de passe (min. 6 caractères)" />
+    <button id="signup">Créer un compte</button>
+    <button id="login">Se connecter</button>
+    <button id="refresh">Charger mon profil</button>
+    <div id="status" class="box">Prêt.</div>
   </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://vzrayojnguedfimywvvt.supabase.co';
+    const SUPABASE_KEY = 'REMPLACE_PAR_TA_CLE_PUBLIABLE_SB_PUBLISHABLE';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const statusEl = document.getElementById('status');
+    const getCreds = () => ({
+      email: document.getElementById('email').value.trim(),
+      password: document.getElementById('password').value
+    });
+
+    async function loadProfile() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { statusEl.textContent = 'Non connecté.'; return; }
+      const { data, error } = await supabase.from('profiles').select('username, coins, health, energy, age_verified').eq('id', user.id).single();
+      statusEl.textContent = error ? error.message : JSON.stringify(data, null, 2);
+    }
+
+    document.getElementById('signup').onclick = async () => {
+      const { email, password } = getCreds();
+      const { error } = await supabase.auth.signUp({ email, password });
+      statusEl.textContent = error ? error.message : 'Compte créé. Vérifie tes emails si la confirmation est active.';
+    };
+
+    document.getElementById('login').onclick = async () => {
+      const { email, password } = getCreds();
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      statusEl.textContent = error ? error.message : 'Connecté.';
+      if (!error) await loadProfile();
+    };
+
+    document.getElementById('refresh').onclick = loadProfile;
+    loadProfile();
+  </script>
 </body>
 </html>
