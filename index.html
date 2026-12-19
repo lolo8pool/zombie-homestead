@@ -22,6 +22,8 @@
     <button id="signup">Créer un compte</button>
     <button id="login">Se connecter</button>
     <button id="refresh">Charger mon profil</button>
+    <input id="birthYear" type="number" placeholder="Année de naissance (ex. 1990)" />
+    <button id="verifyAge">Valider mon âge</button>
     <div id="status" class="box">Prêt.</div>
   </div>
 
@@ -59,6 +61,14 @@
     };
 
     document.getElementById('refresh').onclick = loadProfile;
+
+    document.getElementById('verifyAge').onclick = async () => {
+      const year = Number(document.getElementById('birthYear').value);
+      const { data, error } = await supabase.rpc('verify_player_age', { p_birth_year: year });
+      statusEl.textContent = error ? error.message : `Vérifié : ${data}`;
+      if (!error) await loadProfile();
+    };
+
     loadProfile();
   </script>
 </body>
