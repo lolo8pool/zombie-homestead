@@ -42,6 +42,7 @@
     <button id="resolveWave">Résoudre vague de zombies</button>
 <div id="waveBox" class="box">Vagues :</div>
     <button id="refreshHud">Actualiser inventaire & famille</button>
+    <button id="repairDefense">Réparer défense (+25)</button>
 <div id="hudBox" class="box">Inventaire & Famille :</div>
     <div id="status" class="box">Prêt.</div>
   </div>
@@ -226,6 +227,27 @@ async function syncActionButtons() {
 supabase.auth.onAuthStateChange(() => {
   syncActionButtons();
 });
+    document.getElementById('repairDefense').onclick = async () => {
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: member, error: memErr } = await supabase
+    .from('family_members')
+    .select('family_id')
+    .eq('user_id', user.id)
+    .limit(1)
+    .single();
+
+  if (memErr) { statusEl.textContent = memErr.message; return; }
+
+  const { data, error } = await supabase.rpc('repair_family_defense', {
+    p_family_id: member.family_id,
+    p_points: 25
+  });
+  if (error) { statusEl.textContent = error.message; return; }
+
+  statusEl.textContent =
+    `Défense : ${data.defense_points} (-${data.coins_spent} pièces, reste ${data.coins_remaining})`;
+  await loadHud();
+};
     loadProfile();
   </script>
 </body>
