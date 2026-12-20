@@ -180,4 +180,191 @@
 
   <script>
     const SAVE_KEY = 'zombie_homestead_v2';
-    const defaultState = ()
+    const defaultState = () => ({
+      lvl:1, xp:0, xpMax:100,
+      gold:200, food:5, scrap:15, fuel:40, hp:100, en:100,
+      def:50, defMax:100, gun:1, turret:1,
+      wave:1, timer:90, sel:0,
+      stats:{ harvested:0, expeditions:0, waves:0 },
+      claimed:{ m1:false, m2:false, m3:false },
+      plots:[
+        {id:0,x:31,y:68,crop:null,end:0},{id:1,x:35,y:64,crop:null,end:0},{id:2,x:39,y:60,crop:null,end:0},
+        {id:3,x:27,y:73,crop:null,end:0},{id:4,x:31,y:70,crop:null,end:0},{id:5,x:35,y:67,crop:null,end:0},
+        {id:6,x:36,y:56,crop:null,end:0},{id:7,x:40,y:53,crop:null,end:0},{id:8,x:40,y:65,crop:null,end:0},
+        {id:9,x:44,y:61,crop:null,end:0},{id:10,x:28,y:78,crop:null,end:0},{id:11,x:32,y:75,crop:null,end:0}
+      ],
+      logs:['Bienvenue dans Zombie Homestead ! Plante, récolte, pars en expédition et tiens face aux vagues.']
+    });
+
+    let S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defaultState();
+    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+
+    function notify(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(window._tt); window._tt = setTimeout(()=>t.classList.add('hidden'), 2600);
+    }
+    function log(msg) {
+      const h = new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+      S.logs.unshift(`[${h}] ${msg}`);
+      if (S.logs.length > 40) S.logs.pop();
+      renderLogs(); save();
+    }
+    function addXp(n) {
+      S.xp += n;
+      while (S.xp >= S.xpMax) {
+        S.xp -= S.xpMax; S.lvl++; S.xpMax = Math.round(S.xpMax * 1.35);
+        S.hp = 100; S.en = 100; S.gold += 50;
+        log(`🎉 NIVEAU ${S.lvl} ATTEINT ! Vie/Énergie restaurées +50 Or.`);
+        notify(`Niveau ${S.lvl} !`);
+      }
+    }
+
+    function renderHUD() {
+      const map = { uiLvl:S.lvl, uiXp:S.xp, uiXpMax:S.xpMax, uiGold:S.gold, uiFood:S.food, uiScrap:S.scrap, uiFuel:S.fuel, uiHp:S.hp, uiEn:S.en, uiDef:S.def, uiDefMax:S.defMax, uiWave:S.wave, uiGun:S.gun, uiTurret:S.turret };
+      for (const k in map) document.getElementById(k).textContent = map[k];
+      document.getElementById('uiTimer').textContent = String(Math.floor(S.timer/60)).padStart(2,'0')+':'+String(S.timer%60).padStart(2,'0');
+    }
+
+    function renderLogs() {
+      document.getElementById('logBox').innerHTML = S.logs.map(l=>`<div class="bg-[#20251d] border border-[#3a4234] rounded p-1.5">${l}</div>`).join('');
+    }
+
+    function renderPlots() {
+      const layer = document.getElementById('plotsLayer'), now = Date.now();
+      layer.innerHTML = '';
+      S.plots.forEach(p => {
+        const el = document.createElement('button');
+        const ready = p.crop && p.end <= now;
+        const grow = p.crop && p.end > now;
+        el.className = 'plot' + (ready?' ready':grow?' growing':'') + (S.sel===p.id?' sel':'');
+        el.style.left = p.x+'%'; el.style.top = p.y+'%';
+        el.textContent = !p.crop ? `#${p.id}` : ready ? `#${p.id} ✓` : `#${p.id} ${Math.ceil((p.end-now)/1000)}s`;
+        el.onclick = () => { S.sel = p.id; renderPlots(); updateSel(); };
+        layer.appendChild(el);
+      });
+      updateSel();
+    }
+    function updateSel() {
+      const p = S.plots[S.sel], now = Date.now();
+      document.getElementById('selLabel').textContent = `Parcelle #${p.id}`;
+      document.getElementById('selInfo').textContent = !p.crop ? 'Vide — prête à planter' : p.end <= now ? `${p.crop} (Prête à récolter !)` : `${p.crop} (${Math.ceil((p.end-now)/1000)}s)`;
+    }
+
+    function renderMissions() {
+      const list = [
+        { id:'m1', t:'Récolter 3 parcelles', cur:S.stats.harvested, max:3, rw:80 },
+        { id:'m2', t:'Faire 2 expéditions', cur:S.stats.expeditions, max:2, rw:120 },
+        { id:'m3', t:'Survivre à 1 vague', cur:S.stats.waves, max:1, rw:150 }
+      ];
+      document.getElementById('missionsBox').innerHTML = list.map(m => {
+        const done = m.cur >= m.max, cl = S.claimed[m.id];
+        return `<div class="bg-[#181c16] border border-[#454d3e] rounded p-3 flex flex-col gap-2">
+          <div class="font-bold text-white">${m.t}</div>
+          <div class="text-[#a7ae9b]">Progression : ${Math.min(m.cur,m.max)}/${m.max} • Récompense : ${m.rw} Or</div>
+          <button class="${cl?'tab':done?'btn-green':'btn'}" ${(!done||cl)?'disabled':''} onclick="claim('${m.id}',${m.rw})">${cl?'Réclamé':done?'Réclamer':'En cours'}</button>
+        </div>`;
+      }).join('');
+    }
+    window.claim = (id, rw) => { S.claimed[id]=true; S.gold+=rw; addXp(30); log(`Mission validée : +${rw} Or !`); notify(`+${rw} Or`); renderHUD(); renderMissions(); };
+
+    document.querySelectorAll('#nav .tab').forEach(b => b.onclick = () => {
+      document.querySelectorAll('#nav .tab').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      ['dash','map','armory','missions','market'].forEach(t=>document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
+    });
+
+    document.getElementById('btnPlant').onclick = () => {
+      const p = S.plots[S.sel];
+      if (p.crop) return notify('Parcelle déjà occupée');
+      if (S.en < 5) return notify('Pas assez d’énergie (mange un truc !)');
+      const c = document.getElementById('cropSel').value;
+      const dur = c==='ble'?10000:c==='citrouille'?35000:20000;
+      S.en -= 5; p.crop = c; p.end = Date.now() + dur;
+      renderHUD(); renderPlots(); save();
+    };
+    document.getElementById('btnHarvest').onclick = () => {
+      const p = S.plots[S.sel];
+      if (!p.crop || p.end > Date.now()) return notify('Pas encore prêt');
+      const g = p.crop==='ble'?25:p.crop==='citrouille'?80:45;
+      const f = p.crop==='ble'?1:p.crop==='citrouille'?4:2;
+      p.crop=null; p.end=0; S.gold+=g; S.food+=f; S.stats.harvested++; addXp(15);
+      log(`Récolte : +${g} Or, +${f} Nourriture.`); notify(`+${g} Or  +${f}🥕`);
+      renderHUD(); renderPlots(); renderMissions(); save();
+    };
+    document.getElementById('btnEat').onclick = () => {
+      if (S.food < 1) return notify('Plus de nourriture !');
+      S.food--; S.en = Math.min(100, S.en+25); S.hp = Math.min(100, S.hp+15);
+      log('Repas pris : +25⚡ +15❤️'); renderHUD(); save();
+    };
+
+    window.goExp = (dest) => {
+      const cfg = dest==='station'?{f:10,e:15,g:60,s:12,d:8}:dest==='entrepot'?{f:18,e:25,g:130,s:25,d:20}:{f:24,e:30,g:110,s:18,d:15,h:25};
+      if (S.fuel < cfg.f) return notify('Pas assez d’essence !');
+      if (S.en < cfg.e) return notify('Pas assez d’énergie !');
+      S.fuel -= cfg.f; S.en -= cfg.e;
+      const g = cfg.g + Math.floor(Math.random()*40), s = cfg.s + Math.floor(Math.random()*10);
+      const dmg = Math.max(0, cfg.d - S.gun*3);
+      S.gold += g; S.scrap += s; S.hp = Math.max(10, S.hp - dmg + (cfg.h||0)); S.stats.expeditions++; addXp(25);
+      log(`Expédition (${dest}) : +${g} Or, +${s} Ferraille${dmg?`, -${dmg}❤️`:''}${cfg.h?`, +${cfg.h}❤️`:''}`);
+      notify(`Butin : +${g} Or +${s}⚙️`);
+      renderHUD(); renderMissions(); save();
+    };
+
+    window.upgrade = (type) => {
+      if (type==='gun') {
+        if (S.scrap<15 || S.gold<80) return notify('Il faut 15⚙️ et 80 Or');
+        S.scrap-=15; S.gold-=80; S.gun++; addXp(20); log(`Fusil amélioré au Niv.${S.gun} !`);
+      } else {
+        if (S.scrap<20 || S.gold<100) return notify('Il faut 20⚙️ et 100 Or');
+        S.scrap-=20; S.gold-=100; S.turret++; S.defMax+=40; S.def+=40; addXp(25); log(`Tourelles améliorées au Niv.${S.turret} !`);
+      }
+      renderHUD(); save();
+    };
+    window.repairDef = () => {
+      if (S.scrap<8) return notify('Il faut 8⚙️');
+      S.scrap-=8; S.def = Math.min(S.defMax, S.def+35); log('Défenses réparées (+35).'); renderHUD(); save();
+    };
+    window.buy = (type, price, amt) => {
+      if (S.gold < price) return notify('Pas assez d’or !');
+      S.gold -= price;
+      if (type==='fuel') S.fuel+=amt;
+      if (type==='scrap') S.scrap+=amt;
+      if (type==='hp') S.hp=Math.min(100, S.hp+amt);
+      log(`Achat effectué (${price} Or).`); renderHUD(); save();
+    };
+
+    function runWave() {
+      const power = 20 + S.wave * 18;
+      const armor = S.def * 0.6 + S.gun * 8 + S.turret * 12;
+      const defLoss = Math.min(S.def, Math.max(5, Math.round(power * 0.45)));
+      const hpLoss = armor >= power ? Math.round(power * 0.08) : Math.round((power - armor) * 0.6);
+      S.def = Math.max(0, S.def - defLoss);
+      S.hp = Math.max(5, S.hp - hpLoss);
+      const reward = 70 + S.wave * 25;
+      S.gold += reward; S.scrap += 8; S.stats.waves++; addXp(35);
+      log(`🧟 Vague ${S.wave} repoussée ! -${defLoss}🛡️, -${hpLoss}❤️ → +${reward} Or, +8⚙️.`);
+      notify(`Vague ${S.wave} repoussée ! +${reward} Or`);
+      S.wave++; S.timer = 90;
+      renderHUD(); renderMissions(); save();
+    }
+    document.getElementById('btnWave').onclick = runWave;
+
+    document.getElementById('btnSend').onclick = () => {
+      const i = document.getElementById('chatInput'), t = i.value.trim(); if (!t) return;
+      log(`Joe : ${t}`); i.value='';
+    };
+    document.getElementById('chatInput').onkeydown = e => { if (e.key==='Enter') document.getElementById('btnSend').click(); };
+    document.getElementById('btnReset').onclick = () => { localStorage.removeItem(SAVE_KEY); S = defaultState(); renderHUD(); renderPlots(); renderLogs(); renderMissions(); notify('Partie réinitialisée'); };
+
+    setInterval(() => {
+      S.timer--;
+      if (S.timer <= 0) runWave();
+      S.en = Math.min(100, S.en + (S.timer%10===0?1:0));
+      renderHUD(); renderPlots();
+    }, 1000);
+
+    renderHUD(); renderPlots(); renderLogs(); renderMissions();
+  </script>
+</body>
+</html>
