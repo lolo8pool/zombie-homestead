@@ -424,7 +424,7 @@ function loop(now) {
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
-    if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers[i].splice(i, 1); }
+    if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers.splice(i, 1); }
   }
 
   controls.update();
