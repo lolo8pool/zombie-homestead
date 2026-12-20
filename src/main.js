@@ -105,7 +105,7 @@ scene.fog = new THREE.FogExp2(0x141b16, 0.015);
 const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 220);
 camera.position.set(18, 16, 20);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-power' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
