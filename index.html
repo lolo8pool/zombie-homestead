@@ -4,29 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zombie Homestead 3D</title>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
-      }
-    }
-  </script>
   <style>
-    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#121712; color:#ebe8dc; font-family:system-ui,sans-serif; }
-    #canvasWrap { position:fixed; inset:0; }
+    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#0f1613; color:#ebe8dc; font-family:system-ui,sans-serif; }
+    #c { position:fixed; inset:0; width:100%; height:100%; display:block; cursor:crosshair; }
     .hud { position:fixed; top:44px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; pointer-events:none; }
     .hud > * { pointer-events:auto; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
     .pill { background:rgba(20,25,19,.92); border:1px solid #5e6951; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700; }
     .btn { background:#d9822b; color:#16110a; border:1px solid #784210; border-radius:7px; padding:6px 11px; font-size:12px; font-weight:800; cursor:pointer; }
     .btn-g { background:#4d8b31; color:#fff; border-color:#264915; }
     .btn-r { background:#b83232; color:#fff; border-color:#4c1010; }
-    #inspector { position:fixed; left:10px; bottom:10px; z-index:20; background:rgba(20,25,19,.94); border:2px solid #5e6951; border-radius:10px; padding:10px 12px; min-width:270px; font-size:12px; }
-    #errBox { position:fixed; right:10px; bottom:10px; z-index:40; background:#4a1414; border:2px solid #ff6b6b; color:#ffe3e3; padding:10px; border-radius:8px; font-size:12px; max-width:420px; display:none; white-space:pre-wrap; }
+    #inspector { position:fixed; left:10px; bottom:10px; z-index:20; background:rgba(20,25,19,.94); border:2px solid #5e6951; border-radius:10px; padding:10px 12px; min-width:280px; font-size:12px; }
+    #toast { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:30; background:#1b2018; border:2px solid #f2be5c; color:#f2be5c; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:800; display:none; }
   </style>
 </head>
 <body>
-  <div id="canvasWrap"></div>
+  <canvas id="c"></canvas>
 
   <div class="hud">
     <div>
@@ -47,36 +39,267 @@
 
   <div id="inspector">
     <div style="font-weight:800;color:#f2be5c;margin-bottom:4px" id="inspTitle">Homestead Fortifié</div>
-    <div style="color:#cfd4c5;margin-bottom:8px" id="inspDesc">Glisse = tourner • Molette = zoom • Clic = marcher / tirer / améliorer.</div>
+    <div style="color:#cfd4c5;margin-bottom:8px" id="inspDesc">Glisse (clic droit ou maj+glisser) = tourner • Molette = zoom • Clic gauche = planter/récolter/améliorer/tirer.</div>
     <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px"></div>
   </div>
-  <div id="errBox"></div>
+  <div id="toast"></div>
 
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    const showErr = (e) => {
-      const b = document.getElementById('errBox');
-      b.style.display = 'block';
-      b.textContent = 'ERREUR 3D:\n' + (e && (e.stack || e.message || e));
-    };
-    window.addEventListener('error', e => showErr(e.error || e.message));
-    window.addEventListener('unhandledrejection', e => showErr(e.reason));
-
-    const SAVE_KEY = 'zh_3d_mod_v1';
+  <script>
+    const SAVE_KEY = 'zh_iso3d_v1';
+    const toast = (m) => { const el=document.getElementById('toast'); el.textContent=m; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.display='none',2000); };
     const defState = () => ({
       gold:300, food:5, scrap:30, hp:100, def:120, wave:1,
       houseLv:1, turretLv:1, gunLv:1,
-      plots:Array.from({length:6},(_,i)=>({state:i<2?'growing':'empty',progress:i<2?0.35:0,type:i%2===0?'mais':'citrouille'}))
+      plots:Array.from({length:6},(_,i)=>({state:i<2?'growing':'empty',progress:i<2?0.4:0,type:i%2===0?'mais':'citrouille'}))
     });
     let S = JSON.parse(localStorage.getItem(SAVE_KEY)||'null') || defState();
     const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(S));
 
-    const wrap = document.getElementById('canvasWrap');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x16201c);
-    scene.fog = new THREE.FogExp2(0x16201c, 0.015);
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    let W=0, H=0;
+    const resize = () => { W = canvas.width = innerWidth; H = canvas.height = innerHeight; };
+    resize(); addEventListener('resize', resize);
 
-    const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 200);
-    camera.position.set(17, 15, 1
+    let yaw = 0.78, zoom = 1.0, panX = 0, panY = 0;
+    function project(x, y, z) {
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const rx = x * cos - z * sin;
+      const rz = x * sin + z * cos;
+      const scale = 26 * zoom;
+      const sx = W * 0.5 + panX + (rx - rz) * scale * 0.85;
+      const sy = H * 0.56 + panY + (rx + rz) * scale * 0.42 - y * scale;
+      return { x: sx, y: sy, depth: rx + rz, scale };
+    }
+
+    function drawBox3D(x, y, z, w, h, d, topCol, leftCol, rightCol) {
+      const p000 = project(x-w/2, y, z-d/2);
+      const p100 = project(x+w/2, y, z-d/2);
+      const p101 = project(x+w/2, y, z+d/2);
+      const p001 = project(x-w/2, y, z+d/2);
+      const p010 = project(x-w/2, y+h, z-d/2);
+      const p110 = project(x+w/2, y+h, z-d/2);
+      const p111 = project(x+w/2, y+h, z+d/2);
+      const p011 = project(x-w/2, y+h, z+d/2);
+
+      // Face gauche
+      ctx.beginPath(); ctx.moveTo(p001.x,p001.y); ctx.lineTo(p101.x,p101.y); ctx.lineTo(p111.x,p111.y); ctx.lineTo(p011.x,p011.y); ctx.closePath();
+      ctx.fillStyle = leftCol; ctx.fill();
+      // Face droite
+      ctx.beginPath(); ctx.moveTo(p101.x,p101.y); ctx.lineTo(p100.x,p100.y); ctx.lineTo(p110.x,p110.y); ctx.lineTo(p111.x,p111.y); ctx.closePath();
+      ctx.fillStyle = rightCol; ctx.fill();
+      // Toit
+      ctx.beginPath(); ctx.moveTo(p010.x,p010.y); ctx.lineTo(p110.x,p110.y); ctx.lineTo(p111.x,p111.y); ctx.lineTo(p011.x,p011.y); ctx.closePath();
+      ctx.fillStyle = topCol; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    const joe = { x:0, z:1.5, tx:0, tz:1.5, cd:0 };
+    const zombies = [], tracers = [], hitBoxes = [];
+    const turretCoords = [[-7.5, 4.8], [3.5, 6.2]];
+    const turretCd = [0, 0];
+
+    function spawnZombie() {
+      const a = Math.random()*Math.PI*2, r = 14 + Math.random()*3;
+      const maxHp = 40 + S.wave*18;
+      zombies.push({ x:Math.cos(a)*r, z:Math.sin(a)*r, hp:maxHp, maxHp, speed:1.5+Math.min(2,S.wave*.12), atkCd:0, phase:Math.random()*6, flash:0 });
+    }
+    function spawnWave() { for(let i=0;i<5+S.wave*3;i++) setTimeout(spawnZombie, i*280); toast(`Vague ${S.wave} !`); }
+
+    function addHitBox(kind, extra, x, y, z, radius) {
+      const p = project(x, y, z);
+      hitBoxes.push({ kind, extra, sx:p.x, sy:p.y, r:radius*zoom });
+    }
+
+    function openInspector(kind, extra={}) {
+      const t=document.getElementById('inspTitle'), desc=document.getElementById('inspDesc'), acts=document.getElementById('inspActions');
+      acts.innerHTML='';
+      const mk=(lbl,fn,cls='')=>{ const b=document.createElement('button'); b.className=`btn ${cls}`; b.textContent=lbl; b.onclick=fn; return b; };
+      if (kind==='plot') {
+        const p = S.plots[extra.idx];
+        t.textContent = `Parcelle #${extra.idx+1} (${p.type})`;
+        desc.textContent = p.state==='empty'?'Vide':p.state==='ready'?'Mûre ! Clique pour récolter.':`Pousse : ${Math.round(p.progress*100)}%`;
+        if (p.state==='empty') acts.appendChild(mk('Planter (15🪙)',()=>{ if(S.gold<15)return toast('Pas assez d’or'); S.gold-=15; p.state='growing'; p.progress=.08; save(); }));
+        if (p.state==='ready') acts.appendChild(mk('Récolter (+50🪙 +2🥕)',()=>{ S.gold+=50; S.food+=2; p.state='empty'; p.progress=0; save(); },'btn-g'));
+      } else if (kind==='house') {
+        t.textContent = `Maison Niv.${S.houseLv}`; desc.textContent = 'Améliorer agrandit la maison & renforce la défense.';
+        acts.appendChild(mk(`Améliorer (${S.houseLv*80}🪙, 10⚙️)`,()=>{ if(S.gold<S.houseLv*80||S.scrap<10)return toast('Manque ressources'); S.gold-=S.houseLv*80; S.scrap-=10; S.houseLv++; S.def=Math.min(300,S.def+45); save(); openInspector(kind,extra); }));
+      } else if (kind==='turret') {
+        t.textContent = `Tourelle #${extra.idx+1} Niv.${S.turretLv}`; desc.textContent = 'Tire automatiquement sur les zombies.';
+        acts.appendChild(mk(`Améliorer (${S.turretLv*70}🪙, 12⚙️)`,()=>{ if(S.gold<S.turretLv*70||S.scrap<12)return toast('Manque ressources'); S.gold-=S.turretLv*70; S.scrap-=12; S.turretLv++; save(); openInspector(kind,extra); }));
+      } else if (kind==='armory') {
+        t.textContent = `Armurerie • Fusil Niv.${S.gunLv}`; desc.textContent = 'Augmente tes clics & les tirs de Joe.';
+        acts.appendChild(mk(`Améliorer (${S.gunLv*60}🪙, 8⚙️)`,()=>{ if(S.gold<S.gunLv*60||S.scrap<8)return toast('Manque ressources'); S.gold-=S.gunLv*60; S.scrap-=8; S.gunLv++; save(); openInspector(kind,extra); }));
+      }
+    }
+
+    let dragging=false, rotMode=false, lx=0, ly=0, dx=0, dy=0;
+    canvas.addEventListener('contextmenu', e=>e.preventDefault());
+    canvas.addEventListener('pointerdown', e=>{ dragging=true; rotMode=(e.button===2||e.shiftKey); lx=dx=e.clientX; ly=dy=e.clientY; });
+    addEventListener('pointermove', e=>{
+      if(!dragging) return;
+      if(rotMode) yaw -= (e.clientX-lx)*0.01;
+      else { panX += e.clientX-lx; panY += e.clientY-ly; }
+      lx=e.clientX; ly=e.clientY;
+    });
+    addEventListener('wheel', e=>{ zoom = Math.max(0.55, Math.min(2.0, zoom - e.deltaY*0.001)); });
+    addEventListener('pointerup', e=>{
+      if(!dragging) return; dragging=false;
+      if(Math.hypot(e.clientX-dx,e.clientY-dy)>6) return;
+      const mx=e.clientX, my=e.clientY;
+      // Clic sur zombie
+      for(const z of zombies){
+        const p=project(z.x,1.2,z.z);
+        if(Math.hypot(mx-p.x,my-p.y)<26*zoom){
+          const dmg=22+S.gunLv*14; z.hp-=dmg; z.flash=0.14;
+          tracers.push({x1:project(joe.x,1.2,joe.z).x,y1:project(joe.x,1.2,joe.z).y,x2:p.x,y2:p.y,col:'#ff6b6b',life:0.15});
+          toast(`Tir : -${dmg}`); return;
+        }
+      }
+      // Clic sur bâtiment / parcelle
+      for(let i=hitBoxes.length-1;i>=0;i--){
+        const hb=hitBoxes[i];
+        if(Math.hypot(mx-hb.sx,my-hb.sy)<hb.r){ openInspector(hb.kind,hb.extra); return; }
+      }
+      // Sinon déplacer Joe
+      const scale=26*zoom, cos=Math.cos(yaw), sin=Math.sin(yaw);
+      const u=(mx-W*0.5-panX)/(scale*0.85), v=(my-H*0.56-panY)/(scale*0.42);
+      const rx=(u+v)*0.5, rz=(v-u)*0.5;
+      joe.tx = Math.max(-9,Math.min(9,rx*cos+rz*sin));
+      joe.tz = Math.max(-7,Math.min(7,-rx*sin+rz*cos));
+    });
+
+    spawnWaveBtn.onclick = spawnWave;
+    eatBtn.onclick = ()=>{ if(S.food<1)return toast('Plus de nourriture'); S.food--; S.hp=Math.min(100,S.hp+25); save(); };
+    resetBtn.onclick = ()=>{ localStorage.removeItem(SAVE_KEY); S=defState(); save(); toast('Reset'); };
+
+    let last=performance.now(), hadZ=false;
+    function loop(now){
+      requestAnimationFrame(loop);
+      const dt=Math.min(0.05,(now-last)/1000); last=now;
+
+      // Croissance
+      S.plots.forEach(p=>{ if(p.state==='growing'){ p.progress+=dt*0.11; if(p.progress>=1){ p.progress=1; p.state='ready'; } } });
+
+      // Joe
+      const jdx=joe.tx-joe.x, jdz=joe.tz-joe.z, jd=Math.hypot(jdx,jdz);
+      if(jd>0.2){ joe.x+=(jdx/jd)*4.5*dt; joe.z+=(jdz/jd)*4.5*dt; }
+
+      // Tirs Joe & Tourelles
+      joe.cd-=dt; turretCd[0]-=dt; turretCd[1]-=dt;
+      if(zombies.length){
+        const target = zombies[0];
+        const tp = project(target.x,1.1,target.z);
+        if(joe.cd<=0 && Math.hypot(target.x-joe.x,target.z-joe.z)<14){
+          joe.cd=Math.max(0.3,0.85-S.gunLv*0.1); target.hp-=12+S.gunLv*8; target.flash=0.1;
+          const jp=project(joe.x,1.2,joe.z);
+          tracers.push({x1:jp.x,y1:jp.y,x2:tp.x,y2:tp.y,col:'#ffa94d',life:0.12});
+        }
+        turretCoords.forEach(([tx,tz],idx)=>{
+          if(turretCd[idx]<=0){
+            turretCd[idx]=Math.max(0.28,1.0-S.turretLv*0.14);
+            target.hp-=13+S.turretLv*9; target.flash=0.1;
+            const p0=project(tx,2.0,tz);
+            tracers.push({x1:p0.x,y1:p0.y,x2:tp.x,y2:tp.y,col:'#ffd166',life:0.12});
+          }
+        });
+      }
+
+      // Zombies
+      for(let i=zombies.length-1;i>=0;i--){
+        const z=zombies[i]; z.flash=Math.max(0,z.flash-dt);
+        if(z.hp<=0){ zombies.splice(i,1); S.gold+=20; S.scrap+=4; continue; }
+        const d=Math.hypot(z.x,z.z);
+        if(d>4.5){ z.x-=(z.x/d)*z.speed*dt; z.z-=(z.z/d)*z.speed*dt; z.phase+=dt*8; }
+        else{ z.atkCd-=dt; if(z.atkCd<=0){ z.atkCd=1.2; if(S.def>0)S.def=Math.max(0,S.def-4); else S.hp=Math.max(0,S.hp-5); } }
+      }
+      if(zombies.length>0) hadZ=true; else if(hadZ){ hadZ=false; S.wave++; S.gold+=70; save(); toast(`Vague repoussée ! +70🪙`); }
+
+      // Rendu
+      const grad = ctx.createLinearGradient(0,0,0,H);
+      grad.addColorStop(0,'#121b18'); grad.addColorStop(1,'#1e2a21');
+      ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+
+      // Sol fortifié
+      const c0=project(-11,0,-9), c1=project(11,0,-9), c2=project(11,0,9), c3=project(-11,0,9);
+      ctx.beginPath(); ctx.moveTo(c0.x,c0.y); ctx.lineTo(c1.x,c1.y); ctx.lineTo(c2.x,c2.y); ctx.lineTo(c3.x,c3.y); ctx.closePath();
+      ctx.fillStyle='#3c4a34'; ctx.fill(); ctx.strokeStyle='#7a7258'; ctx.lineWidth=3; ctx.stroke();
+
+      hitBoxes.length = 0;
+      const drawList = [];
+
+      // Maison
+      const hScale = 1+(S.houseLv-1)*0.12;
+      drawList.push({depth:project(-4.5,0,-3.5).depth, draw:()=>{
+        drawBox3D(-4.5,0,-3.5, 4.6*hScale, 2.4*hScale, 3.6*hScale, '#8a5a36', '#6b472b', '#523620');
+        if(S.houseLv>=2) drawBox3D(-4.5,2.4*hScale,-3.5, 3.2*hScale, 1.3*hScale, 2.5*hScale, '#d9822b', '#a8621d', '#7c4713');
+        addHitBox('house',{},-4.5,1.6,-3.5,42);
+      }});
+
+      // Armurerie
+      drawList.push({depth:project(3.2,0,-4.4).depth, draw:()=>{
+        drawBox3D(3.2,0,-4.4, 3.6, 1.9, 2.5, '#68735e', '#4c5445', '#373d32');
+        drawBox3D(3.2,2.0,-4.4, 1.8*(1+(S.gunLv-1)*.15), 0.35, 0.5, '#f2be5c', '#c99332', '#996d1e');
+        addHitBox('armory',{},3.2,1.4,-4.4,34);
+      }});
+
+      // Tourelles
+      turretCoords.forEach(([tx,tz],idx)=>{
+        const ts=1+(S.turretLv-1)*0.15;
+        drawList.push({depth:project(tx,0,tz).depth, draw:()=>{
+          drawBox3D(tx,0,tz, 1.5*ts, 1.8*ts, 1.5*ts, '#d9822b', '#596350', '#3e4538');
+          addHitBox('turret',{idx},tx,1.5,tz,28);
+        }});
+      });
+
+      // Parcelles
+      S.plots.forEach((p,i)=>{
+        const px=-4.2+(i%3)*2.2, pz=2.2+Math.floor(i/3)*2.3;
+        drawList.push({depth:project(px,0,pz).depth, draw:()=>{
+          drawBox3D(px,0,pz, 1.8, 0.35, 1.9, '#593d28', '#422c1c', '#2e1e13');
+          if(p.state!=='empty'){
+            const h = 0.3 + p.progress*1.3;
+            const col = p.state==='ready' ? '#f2be5c' : '#6ab04c';
+            drawBox3D(px,0.35,pz, 1.1, h, 1.1, col, '#467a30', '#2f5420');
+          }
+          addHitBox('plot',{idx:i},px,0.5,pz,24);
+        }});
+      });
+
+      // Joe
+      drawList.push({depth:project(joe.x,0,joe.z).depth, draw:()=>{
+        drawBox3D(joe.x,0,joe.z, 0.9, 1.7, 0.7, '#75a3d1', '#3f628a', '#2b4461');
+      }});
+
+      // Zombies
+      zombies.forEach(z=>{
+        drawList.push({depth:project(z.x,0,z.z).depth, draw:()=>{
+          const bob = Math.abs(Math.sin(z.phase))*0.2;
+          const top = z.flash>0 ? '#ff6b6b' : '#95b884';
+          drawBox3D(z.x,bob,z.z, 1.0, 1.8, 0.8, top, '#58784c', '#3e5735');
+          const p=project(z.x,2.2+bob,z.z);
+          ctx.fillStyle='#222'; ctx.fillRect(p.x-18,p.y,36,5);
+          ctx.fillStyle='#ef4444'; ctx.fillRect(p.x-18,p.y,36*Math.max(0,z.hp/z.maxHp),5);
+        }});
+      });
+
+      drawList.sort((a,b)=>a.depth-b.depth).forEach(item=>item.draw());
+
+      // Tracers
+      for(let i=tracers.length-1;i>=0;i--){
+        const t=tracers[i]; t.life-=dt;
+        ctx.strokeStyle=t.col; ctx.lineWidth=2.5;
+        ctx.beginPath(); ctx.moveTo(t.x1,t.y1); ctx.lineTo(t.x2,t.y2); ctx.stroke();
+        if(t.life<=0) tracers.splice(i,1);
+      }
+
+      // HUD
+      gold.textContent=S.gold; food.textContent=S.food; scrap.textContent=S.scrap; hp.textContent=Math.round(S.hp); def.textContent=Math.round(S.def); wave.textContent=S.wave; zCount.textContent=zombies.length;
+      requestAnimationFrame(loop);
+    }
+
+    spawnWave();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
