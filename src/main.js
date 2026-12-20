@@ -283,23 +283,82 @@ addWatchtower(11.2, -9.2);
 addWatchtower(-11.2, 9.2);
 addWatchtower(11.2, 9.2);
 
-// Arbres & rochers autour du camp
+// Arbres, rochers & végétation GLB autour du camp
+const NATURE_DIR = `${BASE}assets/nature/`; // passe à `${BASE}assets/` si tes .glb sont à la racine de assets
+
+const NATURE_TREES = [
+  `${NATURE_DIR}Dead Tree.glb`,
+  `${NATURE_DIR}Dead Tree-CD4edbPSGm.glb`,
+  `${NATURE_DIR}Dead Tree-Mcd2zYyqywW.glb`,
+];
+const NATURE_BUSHES = [
+  `${NATURE_DIR}Bush.glb`,
+  `${NATURE_DIR}Bush with Flowers.glb`,
+  `${NATURE_DIR}Fern.glb`,
+];
+const NATURE_ROCKS = [
+  `${NATURE_DIR}Pebble Round.glb`,
+  `${NATURE_DIR}Pebble Square.glb`,
+];
+const NATURE_GRASS = [
+  `${NATURE_DIR}Grass.glb`,
+  `${NATURE_DIR}Grass Wispy.glb`,
+  `${NATURE_DIR}Clover.glb`,
+];
+
 const treeMat = new THREE.MeshStandardMaterial({ color: 0x263d24, roughness: 0.9 });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x565b53, roughness: 0.94 });
-for (let i = 0; i < 22; i++) {
-  const a = (i / 22) * Math.PI * 2;
-  const rx = Math.cos(a) * (20 + (i % 3) * 4);
-  const rz = Math.sin(a) * (17 + (i % 3) * 4);
+
+function placeNatureGlb(url, x, z, size, rotY, fallback) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  if (fallback) g.add(fallback);
+  scene.add(g);
+
+  gltfLoader.load(
+    encodeURI(url),
+    (gltf) => {
+      if (fallback) g.remove(fallback);
+      const model = gltf.scene;
+      model.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      fitModel(model, size, 0, 0);
+      g.add(model);
+    },
+    undefined,
+    () => {}
+  );
+}
+
+for (let i = 0; i < 20; i++) {
+  const a = (i / 20) * Math.PI * 2;
+  const rx = Math.cos(a) * (20 + (i % 3) * 3.5);
+  const rz = Math.sin(a) * (17 + (i % 3) * 3.5);
   if (rz > 9 && Math.abs(rx) < 16) continue;
+
   if (i % 3 === 0) {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + (i % 2) * 0.6, 0), rockMat);
-    rock.position.set(rx, 0.5, rz); rock.castShadow = true;
-    scene.add(rock);
+    const fb = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), rockMat);
+    fb.position.y = 0.5;
+    placeNatureGlb(NATURE_ROCKS[i % NATURE_ROCKS.length], rx, rz, 1.8, a, fb);
   } else {
-    const tree = new THREE.Mesh(new THREE.ConeGeometry(1.4 + (i % 2) * 0.4, 4.0 + (i % 3), 6), treeMat);
-    tree.position.set(rx, 2.0, rz); tree.castShadow = true;
-    scene.add(tree);
+    const fb = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4.2, 6), treeMat);
+    fb.position.y = 2.1;
+    placeNatureGlb(NATURE_TREES[i % NATURE_TREES.length], rx, rz, 5.2, a, fb);
   }
+}
+
+for (let i = 0; i < 14; i++) {
+  const a = (i / 14) * Math.PI * 2;
+  const gx = Math.cos(a) * 14.2;
+  const gz = Math.sin(a) * 12.2;
+  if (gz > 10.5 && Math.abs(gx) < 8) continue;
+  const pool = i % 2 === 0 ? NATURE_GRASS : NATURE_BUSHES;
+  placeNatureGlb(pool[i % pool.length], gx, gz, i % 2 === 0 ? 1.3 : 1.7, a, null);
 }
 
 // ================= OUTILS GLB (TOUS CONSERVÉS) =================
