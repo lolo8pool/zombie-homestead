@@ -176,47 +176,26 @@ function tryLoadGlb(url, parent, fallbackMesh, targetSize = 3.5, yOffset = 0, ro
     tag(parent, parent.userData.kind, parent.userData.extra);
   }, undefined, () => {});
 }
+
 const HOUSE_MODELS = [
-  `${BASE}assets/house.glb`,
-  `${BASE}assets/house_lv2.glb`,
-  `${BASE}assets/house_lv3.glb`,
-  `${BASE}assets/house_lv4.glb`,
-  `${BASE}assets/house_lv5.glb`,
-  `${BASE}assets/house_lv6.glb`,
-  `${BASE}assets/house_lv7.glb`,
-  `${BASE}assets/house_lv8.glb`,
+  `${BASE}assets/house.glb`, `${BASE}assets/house_lv2.glb`, `${BASE}assets/house_lv3.glb`, `${BASE}assets/house_lv4.glb`,
+  `${BASE}assets/house_lv5.glb`, `${BASE}assets/house_lv6.glb`, `${BASE}assets/house_lv7.glb`, `${BASE}assets/house_lv8.glb`,
 ];
-
 const ARMORY_MODELS = [
-  `${BASE}assets/armory.glb`,
-  `${BASE}assets/armory_lv2.glb`,
-  `${BASE}assets/armory_lv3.glb`,
-  `${BASE}assets/armory_lv4.glb`,
-  `${BASE}assets/armory_lv5.glb`,
-  `${BASE}assets/armory_lv6.glb`,
+  `${BASE}assets/armory.glb`, `${BASE}assets/armory_lv2.glb`, `${BASE}assets/armory_lv3.glb`,
+  `${BASE}assets/armory_lv4.glb`, `${BASE}assets/armory_lv5.glb`, `${BASE}assets/armory_lv6.glb`,
 ];
-
 const TURRET_MODELS = [
-  `${BASE}assets/turret.glb`,
-  `${BASE}assets/turret_lv2.glb`,
-  `${BASE}assets/turret_lv3.glb`,
-  `${BASE}assets/turret_lv4.glb`,
+  `${BASE}assets/turret.glb`, `${BASE}assets/turret_lv2.glb`, `${BASE}assets/turret_lv3.glb`, `${BASE}assets/turret_lv4.glb`,
 ];
-
 const ZOMBIE_MODELS = [
   `${BASE}assets/zombie_1.glb`, `${BASE}assets/zombie_2.glb`, `${BASE}assets/zombie_3.glb`,
   `${BASE}assets/zombie_4.glb`, `${BASE}assets/zombie_5.glb`, `${BASE}assets/zombie_6.glb`,
 ];
-
 const VEHICLE_MODELS = [
   `${BASE}assets/vehicle_1.glb`, `${BASE}assets/vehicle_2.glb`, `${BASE}assets/vehicle_3.glb`,
   `${BASE}assets/vehicle_4.glb`, `${BASE}assets/vehicle_5.glb`, `${BASE}assets/vehicle_6.glb`,
   `${BASE}assets/vehicle_7.glb`, `${BASE}assets/vehicle_8.glb`,
-];
-
-const SURVIVOR_MODELS = [
-  `${BASE}assets/man_1.glb`, `${BASE}assets/man_2.glb`, `${BASE}assets/man_3.glb`, `${BASE}assets/man_4.glb`,
-  `${BASE}assets/woman_1.glb`, `${BASE}assets/woman_2.glb`,
 ];
 
 function getVariantChain(models, level) {
@@ -226,25 +205,17 @@ function getVariantChain(models, level) {
 
 function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
   const list = Array.isArray(urls) ? urls : [urls];
-
   const tryNext = (index) => {
     if (index >= list.length) return;
     gltfLoader.load(
       list[index],
       (gltf) => {
         const model = gltf.scene;
-        model.traverse((c) => {
-          if (c.isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-          }
-        });
+        model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
         fitModel(model, targetSize, yOffset, rotY);
-
         const old = parent.userData._glbModel;
         if (old) parent.remove(old);
         parent.userData._glbModel = model;
-
         parent.add(model);
         tag(parent, parent.userData.kind, parent.userData.extra);
       },
@@ -252,47 +223,9 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
       () => tryNext(index + 1)
     );
   };
-
   tryNext(0);
 }
 
-if (typeof joe !== 'undefined') {
-  gltfLoader.load(`${BASE}assets/man_1.glb`, (gltf) => {
-    const model = gltf.scene;
-    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-    fitModel(model, 2.2, 0, 0);
-    joe.clear();
-    joe.add(model);
-  });
-}
-
-
-function applyVisualUpgrades(state) {
-  if (!state) return;
-  const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
-  const armoryLv = Math.max(1, Math.min(6, state.gunLv || 1));
-  const turretLv = Math.max(1, Math.min(4, state.turretLv || 1));
-
-  if (typeof houseGroup !== 'undefined' && houseGroup.userData._appliedLv !== houseLv) {
-    houseGroup.userData._appliedLv = houseLv;
-    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 6.5 + (houseLv - 1) * 0.35, 0, 0);
-  }
-
-  if (typeof armoryGroup !== 'undefined' && armoryGroup.userData._appliedLv !== armoryLv) {
-    armoryGroup.userData._appliedLv = armoryLv;
-    setUpgradeModel(armoryGroup, getVariantChain(ARMORY_MODELS, armoryLv), 3.2 + (armoryLv - 1) * 0.2, 0.4, Math.PI / 2);
-  }
-
-  if (typeof turrets !== 'undefined' && Array.isArray(turrets)) {
-    turrets.forEach((t) => {
-      const g = t.g || t;
-      if (g && g.userData._appliedLv !== turretLv) {
-        g.userData._appliedLv = turretLv;
-        setUpgradeModel(g, getVariantChain(TURRET_MODELS, turretLv), 2.8 + (turretLv - 1) * 0.2, 1.1, 0);
-      }
-    });
-  }
-}
 // Maison
 const houseGroup = new THREE.Group();
 houseGroup.position.set(-3.2, 0, -2.5);
@@ -354,6 +287,38 @@ jHead.position.y = 1.85;
 joe.add(jBody, jHead);
 scene.add(joe);
 let joeCd = 0;
+
+// Charger man_1.glb sur Joe après sa création
+gltfLoader.load(`${BASE}assets/man_1.glb`, (gltf) => {
+  const model = gltf.scene;
+  model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  fitModel(model, 2.2, 0, 0);
+  joe.clear();
+  joe.add(model);
+}, undefined, () => {});
+
+function applyVisualUpgrades(state) {
+  if (!state) return;
+  const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
+  const armoryLv = Math.max(1, Math.min(6, state.gunLv || 1));
+  const turretLv = Math.max(1, Math.min(4, state.turretLv || 1));
+
+  if (houseGroup.userData._appliedLv !== houseLv) {
+    houseGroup.userData._appliedLv = houseLv;
+    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 6.5 + (houseLv - 1) * 0.35, 0, 0);
+  }
+  if (armoryGroup.userData._appliedLv !== armoryLv) {
+    armoryGroup.userData._appliedLv = armoryLv;
+    setUpgradeModel(armoryGroup, getVariantChain(ARMORY_MODELS, armoryLv), 3.2 + (armoryLv - 1) * 0.2, 0.4, Math.PI / 2);
+  }
+  turrets.forEach((t) => {
+    const g = t.g;
+    if (g && g.userData._appliedLv !== turretLv) {
+      g.userData._appliedLv = turretLv;
+      setUpgradeModel(g, getVariantChain(TURRET_MODELS, turretLv), 2.8 + (turretLv - 1) * 0.2, 1.1, 0);
+    }
+  });
+}
 
 // Parcelles
 const plotMeshes = [];
@@ -517,12 +482,15 @@ document.getElementById('eatBtn').onclick = () => { if (S.food < 1) return; S.fo
 document.getElementById('resetBtn').onclick = () => { localStorage.removeItem(SAVE_KEY); S = defaultState(); save(); applyVisualUpgrades(S); };
 
 const center = new THREE.Vector3(0, 0, 0);
-let last = performance.now(), hadZ = false, hudAcc = 0;
+let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0;
 
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;applyVisualUpgrades(S);
+  last = now;
+
+  upgradeAcc += dt;
+  if (upgradeAcc >= 1) { upgradeAcc = 0; applyVisualUpgrades(S); }
 
   if (spawnQueue > 0) {
     spawnTimer -= dt;
@@ -565,7 +533,7 @@ function loop(now) {
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
-    if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers.splice(i, 1); }
+    if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers[i].splice(i, 1); }
   }
 
   controls.update();
@@ -581,7 +549,22 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+VEHICLE_MODELS.forEach((url, i) => {
+  const angle = (i / VEHICLE_MODELS.length) * Math.PI * 2;
+  const radius = 15.5;
+  const vGroup = new THREE.Group();
+  vGroup.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+  vGroup.rotation.y = -angle + Math.PI / 2;
+  scene.add(vGroup);
+  gltfLoader.load(url, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 4.2, 0, 0);
+    vGroup.add(model);
+  }, undefined, () => {});
+});
+
+applyVisualUpgrades(S);
 syncHud();
 queueWave();
 requestAnimationFrame(loop);
-
