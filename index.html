@@ -3,368 +3,173 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Zombie Homestead – Jeu de Survie</title>
+  <title>Zombie Homestead 3D</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
   <style>
-    body { background:#141712; color:#ebe8dc; font-family:'Inter',system-ui,sans-serif; margin:0; }
-    .font-display { font-family:'Oswald',sans-serif; letter-spacing:.04em; }
-    .panel { background:linear-gradient(180deg,#2d3328 0%,#20251d 100%); border:2px solid #4e5645; border-radius:10px; box-shadow:0 6px 14px rgba(0,0,0,.45); }
-    .hazard { background:repeating-linear-gradient(-45deg,#d9822b,#d9822b 8px,#1e221b 8px,#1e221b 16px); height:5px; border-radius:2px; }
-    .tab { background:#232820; border:1px solid #4e5645; padding:6px 12px; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer; color:#d7d2c4; }
-    .tab.active { background:linear-gradient(180deg,#e69835,#b86314); color:#15110a; border-color:#f2be5c; }
-    .btn { background:linear-gradient(180deg,#f0b94b,#c9771d); color:#16110a; font-weight:800; padding:6px 12px; border-radius:6px; cursor:pointer; border:1px solid #784210; }
-    .btn-green { background:linear-gradient(180deg,#6ab04c,#3d6e22); color:#fff; font-weight:800; padding:6px 12px; border-radius:6px; cursor:pointer; border:1px solid #264915; }
-    .btn-red { background:linear-gradient(180deg,#b83232,#7d1a1a); color:#fff; font-weight:800; padding:6px 12px; border-radius:6px; cursor:pointer; border:1px solid #4c1010; }
-    .btn:disabled,.btn-green:disabled { opacity:.45; cursor:not-allowed; }
-    .scene { position:relative; overflow:hidden; border-radius:8px; border:2px solid #4e5645; background:#11140f; }
-    .scene img { width:100%; height:440px; object-fit:cover; object-position:center 62%; display:block; pointer-events:none; user-select:none; }
-    #plotsLayer { position:absolute; inset:0; z-index:20; pointer-events:none; }
-    .plot { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer; padding:3px 7px; border-radius:5px; font-size:11px; font-weight:800; background:rgba(217,130,43,.92); color:#141712; border:1px solid #fff3d1; box-shadow:0 2px 6px rgba(0,0,0,.6); }
-    .plot.growing { background:#c9771d; color:#fff; }
-    .plot.ready { background:#4d8b31; color:#fff; border-color:#b8f29a; }
-    .plot.sel { outline:2px solid #fff; transform:translate(-50%,-50%) scale(1.1); }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #111510; color: #f1ede2; font-family: system-ui, sans-serif; }
+    #canvasWrap { position: fixed; inset: 0; }
+    .hud { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; pointer-events: none; }
+    .hud > * { pointer-events: auto; }
+    .pill { background: rgba(24,29,22,.88); border: 1px solid #5a644f; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; backdrop-filter: blur(4px); }
+    .btn { background: #d9822b; color: #14110b; border: none; border-radius: 7px; padding: 6px 11px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-g { background: #4d8b31; color: #fff; }
+    .btn-r { background: #b83232; color: #fff; }
+    #inspector { position: fixed; left: 10px; bottom: 10px; z-index: 20; background: rgba(24,29,22,.92); border: 1px solid #6b765f; border-radius: 10px; padding: 10px 12px; min-width: 250px; font-size: 12px; }
+    #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30; background: #1b2018; border: 2px solid #f2be5c; color: #f2be5c; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; display: none; }
   </style>
 </head>
-<body class="p-2.5 space-y-2.5 max-w-[1600px] mx-auto">
+<body>
+  <div id="canvasWrap"></div>
 
-  <!-- HUD -->
-  <header class="panel p-2.5 space-y-2">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="font-display text-lg text-[#d9822b]">ZOMBIE HOMESTEAD</span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-0.5 rounded text-xs font-bold">
-          Joe • Niv.<span id="uiLvl">1</span> <span class="text-[#a7ae9b]">(<span id="uiXp">0</span>/<span id="uiXpMax">100</span> XP)</span>
-        </span>
-      </div>
-      <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#f2be5c]">🪙 <span id="uiGold">200</span></span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#9be564]">🥕 <span id="uiFood">5</span></span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#cbd2c1]">⚙️ <span id="uiScrap">15</span></span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#e8a87c]">⛽ <span id="uiFuel">40</span>L</span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#ff7b7b]">❤️ <span id="uiHp">100</span>/100</span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#ffd166]">⚡ <span id="uiEn">100</span>/100</span>
-        <span class="bg-[#181c16] border border-[#454d3e] px-2 py-1 rounded text-[#8ecae6]">🛡️ <span id="uiDef">50</span>/<span id="uiDefMax">100</span></span>
-        <button id="btnWave" class="btn-red text-xs font-display">⚠️ VAGUE <span id="uiWave">1</span> : <span id="uiTimer">01:30</span></button>
-      </div>
+  <div class="hud">
+    <div class="flex flex-wrap gap-1.5 items-center">
+      <div class="pill text-[#f2be5c]">ZOMBIE HOMESTEAD 3D</div>
+      <div class="pill">🪙 <span id="gold">250</span></div>
+      <div class="pill">🥕 <span id="food">4</span></div>
+      <div class="pill">⚙️ <span id="scrap">25</span></div>
+      <div class="pill">❤️ <span id="hp">100</span></div>
+      <div class="pill">🛡️ <span id="def">100</span></div>
+      <div class="pill text-[#ff8b8b]">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
     </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <nav class="flex flex-wrap gap-1.5" id="nav">
-        <button class="tab active" data-tab="dash">🏠 Ferme</button>
-        <button class="tab" data-tab="map">🗺️ Expéditions</button>
-        <button class="tab" data-tab="armory">⚔️ Armurerie</button>
-        <button class="tab" data-tab="missions">📋 Missions</button>
-        <button class="tab" data-tab="market">🛒 Marché</button>
-      </nav>
-      <div class="flex items-center gap-2 text-xs">
-        <button id="btnEat" class="btn-green text-xs py-1">Manger (-1🥕 → +25⚡ +15❤️)</button>
-        <button id="btnReset" class="tab text-[11px] py-1">Réinitialiser</button>
-      </div>
+    <div class="flex flex-wrap gap-1.5 items-center">
+      <button class="btn btn-r" id="spawnWaveBtn">Lancer une vague</button>
+      <button class="btn btn-g" id="eatBtn">Manger (-1🥕 → +25❤️)</button>
+      <button class="btn" id="resetBtn">Reset</button>
     </div>
-  </header>
+  </div>
 
-  <!-- FERME -->
-  <section id="tab-dash" class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-    <div class="lg:col-span-9 panel p-2 space-y-2">
-      <div class="hazard"></div>
-      <div class="scene">
-        <img src="./Gemini_Generated_Image_9b8fc136f69aea20.jpeg" alt="Homestead" />
-        <div id="plotsLayer"></div>
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#181c16] p-2 rounded border border-[#3e4638] text-xs">
-        <div><strong id="selLabel" class="text-[#f2be5c]">Parcelle #0</strong> — <span id="selInfo">Vide</span></div>
-        <div class="flex flex-wrap gap-2 items-center">
-          <select id="cropSel" class="bg-[#242920] border border-[#4e5645] rounded px-2 py-1 text-xs">
-            <option value="ble">Blé (10s • +25 Or +1🥕)</option>
-            <option value="mais">Maïs (20s • +45 Or +2🥕)</option>
-            <option value="citrouille">Citrouille (35s • +80 Or +4🥕)</option>
-          </select>
-          <button class="btn text-xs" id="btnPlant">Planter (-5⚡)</button>
-          <button class="btn-green text-xs" id="btnHarvest">Récolter</button>
-        </div>
-      </div>
-    </div>
+  <div id="inspector">
+    <div class="font-extrabold text-[#f2be5c] mb-1" id="inspTitle">Clique sur la 3D</div>
+    <div id="inspDesc" class="text-[#cfd4c5] mb-2">Parcelles (poussent & se récoltent), Maison, Tourelles, Armurerie ou Zombies.</div>
+    <div id="inspActions" class="flex flex-wrap gap-1.5"></div>
+  </div>
 
-    <!-- JOURNAL & CHAT -->
-    <aside class="lg:col-span-3 panel p-2 flex flex-col gap-2">
-      <div class="hazard"></div>
-      <div class="font-display text-sm text-[#f2be5c]">📜 JOURNAL DE SURVIE</div>
-      <div id="logBox" class="flex-1 min-h-[340px] max-h-[420px] overflow-y-auto bg-[#151813] border border-[#3e4638] rounded p-2 space-y-1.5 text-xs"></div>
-      <div class="flex gap-1.5">
-        <input id="chatInput" class="flex-1 bg-[#151813] border border-[#4e5645] rounded px-2 py-1.5 text-xs" placeholder="Écrire une note..." />
-        <button class="btn text-xs" id="btnSend">OK</button>
-      </div>
-    </aside>
-  </section>
+  <div id="toast"></div>
 
-  <!-- EXPÉDITIONS -->
-  <section id="tab-map" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-    <div class="lg:col-span-4 panel p-3 space-y-3 text-xs">
-      <div class="hazard"></div>
-      <h2 class="font-display text-base text-[#f2be5c]">EXPÉDITIONS EN PICK-UP</h2>
-      <div class="space-y-2">
-        <div class="bg-[#181c16] border border-[#454d3e] rounded p-2.5 space-y-1">
-          <div class="font-bold text-white">⛽ Station-service abandonnée</div>
-          <div class="text-[#a7ae9b]">Coût : 10 L essence, 15⚡ • Butin : Ferraille, Essence, Or</div>
-          <button class="btn w-full py-1 mt-1" onclick="goExp('station')">Partir</button>
-        </div>
-        <div class="bg-[#181c16] border border-[#454d3e] rounded p-2.5 space-y-1">
-          <div class="font-bold text-white">🏭 Entrepôt militaire</div>
-          <div class="text-[#a7ae9b]">Coût : 18 L essence, 25⚡ • Gros butin (risque dégâts)</div>
-          <button class="btn w-full py-1 mt-1" onclick="goExp('entrepot')">Partir</button>
-        </div>
-        <div class="bg-[#181c16] border border-[#454d3e] rounded p-2.5 space-y-1">
-          <div class="font-bold text-white">🏥 Hôpital en ruines</div>
-          <div class="text-[#a7ae9b]">Coût : 24 L essence, 30⚡ • Soin + Or + Ferraille</div>
-          <button class="btn w-full py-1 mt-1" onclick="goExp('hopital')">Partir</button>
-        </div>
-      </div>
-    </div>
-    <div class="lg:col-span-8 panel p-2">
-      <div class="scene"><img src="./Gemini_Generated_Image_9b8fc136f69aea20%20(1).jpeg" alt="Carte" /></div>
-    </div>
-  </section>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-  <!-- ARMURERIE -->
-  <section id="tab-armory" class="hidden panel p-3 space-y-3">
-    <div class="hazard"></div>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-      <div class="bg-[#181c16] border border-[#454d3e] rounded p-3 space-y-1.5">
-        <div class="font-bold text-[#f2be5c]">🔫 Fusil d'assaut — Niv. <span id="uiGun">1</span></div>
-        <div class="text-[#a7ae9b]">Augmente la puissance contre les vagues</div>
-        <button class="btn w-full" onclick="upgrade('gun')">Améliorer (15⚙️ + 80 Or)</button>
-      </div>
-      <div class="bg-[#181c16] border border-[#454d3e] rounded p-3 space-y-1.5">
-        <div class="font-bold text-[#f2be5c]">🛡️ Tourelles — Niv. <span id="uiTurret">1</span></div>
-        <div class="text-[#a7ae9b]">+40 Défense max & réduction de dégâts</div>
-        <button class="btn w-full" onclick="upgrade('turret')">Améliorer (20⚙️ + 100 Or)</button>
-      </div>
-      <div class="bg-[#181c16] border border-[#454d3e] rounded p-3 space-y-1.5">
-        <div class="font-bold text-[#f2be5c]">🔧 Réparer l'abri</div>
-        <div class="text-[#a7ae9b]">+35 Défense actuelle</div>
-        <button class="btn-green w-full" onclick="repairDef()">Réparer (8⚙️)</button>
-      </div>
-    </div>
-    <div class="scene"><img src="./Gemini_Generated_Image_9b8fc136f69aea20%20(2).jpeg" alt="Armurerie" /></div>
-  </section>
+    const SAVE_KEY = 'zh_3d_v1';
+    const toast = (m) => {
+      const el = document.getElementById('toast');
+      el.textContent = m; el.style.display = 'block';
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 2200);
+    };
 
-  <!-- MISSIONS -->
-  <section id="tab-missions" class="hidden panel p-3 space-y-2.5 text-xs">
-    <div class="hazard"></div>
-    <h2 class="font-display text-base text-[#f2be5c]">MISSIONS QUOTIDIENNES</h2>
-    <div id="missionsBox" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
-  </section>
-
-  <!-- MARCHÉ -->
-  <section id="tab-market" class="hidden panel p-3 space-y-2.5 text-xs">
-    <div class="hazard"></div>
-    <h2 class="font-display text-base text-[#f2be5c]">MARCHÉ & RAVITAILLEMENT</h2>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-      <div class="bg-[#181c16] border border-[#454d3e] rounded p-3 space-y-2">
-        <div class="font-bold text-white">⛽ Bidon d'essence (+20L)</div>
-        <button class="btn w-full" onclick="buy('fuel',60,20)">Acheter (60 Or)</button>
-      </div>
-      <div class="bg-[#181c16] border border-[#454d3e] rounded p-3 space-y-2">
-        <div class="font-bold text-white">⚙️ Lot de ferraille (+15)</div>
-        <button class="btn w-full" onclick="buy('scrap',75,15)">Acheter (75 Or)</button>
-      </div>
-      <div class="bg-[#181c16] border border-[#454d3e] rounded p-3 space-y-2">
-        <div class="font-bold text-white">💊 Trousse de soin (+40❤️)</div>
-        <button class="btn-green w-full" onclick="buy('hp',50,40)">Acheter (50 Or)</button>
-      </div>
-    </div>
-  </section>
-
-  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden bg-[#1c2019] border-2 border-[#f2be5c] text-[#f2be5c] px-4 py-2 rounded-lg text-xs font-bold shadow-2xl"></div>
-
-  <script>
-    const SAVE_KEY = 'zombie_homestead_v2';
     const defaultState = () => ({
-      lvl:1, xp:0, xpMax:100,
-      gold:200, food:5, scrap:15, fuel:40, hp:100, en:100,
-      def:50, defMax:100, gun:1, turret:1,
-      wave:1, timer:90, sel:0,
-      stats:{ harvested:0, expeditions:0, waves:0 },
-      claimed:{ m1:false, m2:false, m3:false },
-      plots:[
-        {id:0,x:31,y:68,crop:null,end:0},{id:1,x:35,y:64,crop:null,end:0},{id:2,x:39,y:60,crop:null,end:0},
-        {id:3,x:27,y:73,crop:null,end:0},{id:4,x:31,y:70,crop:null,end:0},{id:5,x:35,y:67,crop:null,end:0},
-        {id:6,x:36,y:56,crop:null,end:0},{id:7,x:40,y:53,crop:null,end:0},{id:8,x:40,y:65,crop:null,end:0},
-        {id:9,x:44,y:61,crop:null,end:0},{id:10,x:28,y:78,crop:null,end:0},{id:11,x:32,y:75,crop:null,end:0}
-      ],
-      logs:['Bienvenue dans Zombie Homestead ! Plante, récolte, pars en expédition et tiens face aux vagues.']
+      gold: 250, food: 4, scrap: 25, hp: 100, def: 100,
+      wave: 1, houseLv: 1, turretLv: 1, gunLv: 1,
+      plots: Array.from({ length: 6 }, (_, i) => ({ state: 'empty', progress: 0, crop: 'mais' }))
     });
 
     let S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defaultState();
     const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(S));
 
-    function notify(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg; t.classList.remove('hidden');
-      clearTimeout(window._tt); window._tt = setTimeout(()=>t.classList.add('hidden'), 2600);
-    }
-    function log(msg) {
-      const h = new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-      S.logs.unshift(`[${h}] ${msg}`);
-      if (S.logs.length > 40) S.logs.pop();
-      renderLogs(); save();
-    }
-    function addXp(n) {
-      S.xp += n;
-      while (S.xp >= S.xpMax) {
-        S.xp -= S.xpMax; S.lvl++; S.xpMax = Math.round(S.xpMax * 1.35);
-        S.hp = 100; S.en = 100; S.gold += 50;
-        log(`🎉 NIVEAU ${S.lvl} ATTEINT ! Vie/Énergie restaurées +50 Or.`);
-        notify(`Niveau ${S.lvl} !`);
-      }
-    }
+    // Scene 3D
+    const wrap = document.getElementById('canvasWrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161c17);
+    scene.fog = new THREE.FogExp2(0x161c17, 0.018);
 
-    function renderHUD() {
-      const map = { uiLvl:S.lvl, uiXp:S.xp, uiXpMax:S.xpMax, uiGold:S.gold, uiFood:S.food, uiScrap:S.scrap, uiFuel:S.fuel, uiHp:S.hp, uiEn:S.en, uiDef:S.def, uiDefMax:S.defMax, uiWave:S.wave, uiGun:S.gun, uiTurret:S.turret };
-      for (const k in map) document.getElementById(k).textContent = map[k];
-      document.getElementById('uiTimer').textContent = String(Math.floor(S.timer/60)).padStart(2,'0')+':'+String(S.timer%60).padStart(2,'0');
-    }
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(18, 17, 20);
 
-    function renderLogs() {
-      document.getElementById('logBox').innerHTML = S.logs.map(l=>`<div class="bg-[#20251d] border border-[#3a4234] rounded p-1.5">${l}</div>`).join('');
-    }
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    wrap.appendChild(renderer.domElement);
 
-    function renderPlots() {
-      const layer = document.getElementById('plotsLayer'), now = Date.now();
-      layer.innerHTML = '';
-      S.plots.forEach(p => {
-        const el = document.createElement('button');
-        const ready = p.crop && p.end <= now;
-        const grow = p.crop && p.end > now;
-        el.className = 'plot' + (ready?' ready':grow?' growing':'') + (S.sel===p.id?' sel':'');
-        el.style.left = p.x+'%'; el.style.top = p.y+'%';
-        el.textContent = !p.crop ? `#${p.id}` : ready ? `#${p.id} ✓` : `#${p.id} ${Math.ceil((p.end-now)/1000)}s`;
-        el.onclick = () => { S.sel = p.id; renderPlots(); updateSel(); };
-        layer.appendChild(el);
-      });
-      updateSel();
-    }
-    function updateSel() {
-      const p = S.plots[S.sel], now = Date.now();
-      document.getElementById('selLabel').textContent = `Parcelle #${p.id}`;
-      document.getElementById('selInfo').textContent = !p.crop ? 'Vide — prête à planter' : p.end <= now ? `${p.crop} (Prête à récolter !)` : `${p.crop} (${Math.ceil((p.end-now)/1000)}s)`;
-    }
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2.25;
+    controls.minDistance = 8;
+    controls.maxDistance = 42;
 
-    function renderMissions() {
-      const list = [
-        { id:'m1', t:'Récolter 3 parcelles', cur:S.stats.harvested, max:3, rw:80 },
-        { id:'m2', t:'Faire 2 expéditions', cur:S.stats.expeditions, max:2, rw:120 },
-        { id:'m3', t:'Survivre à 1 vague', cur:S.stats.waves, max:1, rw:150 }
-      ];
-      document.getElementById('missionsBox').innerHTML = list.map(m => {
-        const done = m.cur >= m.max, cl = S.claimed[m.id];
-        return `<div class="bg-[#181c16] border border-[#454d3e] rounded p-3 flex flex-col gap-2">
-          <div class="font-bold text-white">${m.t}</div>
-          <div class="text-[#a7ae9b]">Progression : ${Math.min(m.cur,m.max)}/${m.max} • Récompense : ${m.rw} Or</div>
-          <button class="${cl?'tab':done?'btn-green':'btn'}" ${(!done||cl)?'disabled':''} onclick="claim('${m.id}',${m.rw})">${cl?'Réclamé':done?'Réclamer':'En cours'}</button>
-        </div>`;
-      }).join('');
-    }
-    window.claim = (id, rw) => { S.claimed[id]=true; S.gold+=rw; addXp(30); log(`Mission validée : +${rw} Or !`); notify(`+${rw} Or`); renderHUD(); renderMissions(); };
+    scene.add(new THREE.AmbientLight(0x9fb09a, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xffe4b5, 1.4);
+    dirLight.position.set(14, 24, 12);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    scene.add(dirLight);
 
-    document.querySelectorAll('#nav .tab').forEach(b => b.onclick = () => {
-      document.querySelectorAll('#nav .tab').forEach(x=>x.classList.remove('active'));
-      b.classList.add('active');
-      ['dash','map','armory','missions','market'].forEach(t=>document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
+    // Sol + clôture
+    const ground = new THREE.Mesh(
+      new THREE.CylinderGeometry(14, 14.5, 1, 32),
+      new THREE.MeshStandardMaterial({ color: 0x3b4732, roughness: 0.95 })
+    );
+    ground.position.y = -0.5;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const fenceRing = new THREE.Mesh(
+      new THREE.TorusGeometry(11.5, 0.22, 8, 36),
+      new THREE.MeshStandardMaterial({ color: 0x6e5a42, roughness: 0.9 })
+    );
+    fenceRing.rotation.x = Math.PI / 2;
+    fenceRing.position.y = 0.8;
+    scene.add(fenceRing);
+
+    const pickables = [];
+    const tagMesh = (obj, kind, extra = {}) => {
+      obj.traverse(c => { c.userData = { kind, ...extra }; });
+      pickables.push(obj);
+    };
+
+    // Maison améliorable
+    const houseGroup = new THREE.Group();
+    houseGroup.position.set(-3.2, 0, -2.5);
+    const houseBody = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 3.4), new THREE.MeshStandardMaterial({ color: 0x7c5a3c }));
+    houseBody.position.y = 1.2; houseBody.castShadow = true;
+    const houseRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.8, 4), new THREE.MeshStandardMaterial({ color: 0x5c3624 }));
+    houseRoof.position.y = 3.2; houseRoof.rotation.y = Math.PI / 4; houseRoof.castShadow = true;
+    const houseTier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 2.2), new THREE.MeshStandardMaterial({ color: 0xd9822b }));
+    houseTier.position.y = 4.1; houseTier.visible = false;
+    houseGroup.add(houseBody, houseRoof, houseTier);
+    scene.add(houseGroup);
+    tagMesh(houseGroup, 'house');
+
+    // Armurerie (établi/caisse 3D)
+    const armoryGroup = new THREE.Group();
+    armoryGroup.position.set(3.8, 0, -3.5);
+    const armoryBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.3, 1.8), new THREE.MeshStandardMaterial({ color: 0x454d3e, metalness: 0.5, roughness: 0.4 }));
+    armoryBase.position.y = 0.65; armoryBase.castShadow = true;
+    const gunProp = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.28), new THREE.MeshStandardMaterial({ color: 0xe6a83a, metalness: 0.7 }));
+    gunProp.position.set(0, 1.5, 0);
+    armoryGroup.add(armoryBase, gunProp);
+    scene.add(armoryGroup);
+    tagMesh(armoryGroup, 'armory');
+
+    // Tourelles (x2)
+    const turrets = [];
+    [[-6.8, 4.5], [6.8, 4.5]].forEach(([x, z], idx) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
+      base.position.y = 0.8; base.castShadow = true;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 1.5), new THREE.MeshStandardMaterial({ color: 0xb86314 }));
+      head.position.y = 1.9;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x222620, metalness: 0.8 }));
+      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.9, 1.1);
+      g.add(base, head, barrel);
+      scene.add(g);
+      tagMesh(g, 'turret', { idx });
+      turrets.push({ g, head, cooldown: 0 });
     });
 
-    document.getElementById('btnPlant').onclick = () => {
-      const p = S.plots[S.sel];
-      if (p.crop) return notify('Parcelle déjà occupée');
-      if (S.en < 5) return notify('Pas assez d’énergie (mange un truc !)');
-      const c = document.getElementById('cropSel').value;
-      const dur = c==='ble'?10000:c==='citrouille'?35000:20000;
-      S.en -= 5; p.crop = c; p.end = Date.now() + dur;
-      renderHUD(); renderPlots(); save();
-    };
-    document.getElementById('btnHarvest').onclick = () => {
-      const p = S.plots[S.sel];
-      if (!p.crop || p.end > Date.now()) return notify('Pas encore prêt');
-      const g = p.crop==='ble'?25:p.crop==='citrouille'?80:45;
-      const f = p.crop==='ble'?1:p.crop==='citrouille'?4:2;
-      p.crop=null; p.end=0; S.gold+=g; S.food+=f; S.stats.harvested++; addXp(15);
-      log(`Récolte : +${g} Or, +${f} Nourriture.`); notify(`+${g} Or  +${f}🥕`);
-      renderHUD(); renderPlots(); renderMissions(); save();
-    };
-    document.getElementById('btnEat').onclick = () => {
-      if (S.food < 1) return notify('Plus de nourriture !');
-      S.food--; S.en = Math.min(100, S.en+25); S.hp = Math.min(100, S.hp+15);
-      log('Repas pris : +25⚡ +15❤️'); renderHUD(); save();
-    };
-
-    window.goExp = (dest) => {
-      const cfg = dest==='station'?{f:10,e:15,g:60,s:12,d:8}:dest==='entrepot'?{f:18,e:25,g:130,s:25,d:20}:{f:24,e:30,g:110,s:18,d:15,h:25};
-      if (S.fuel < cfg.f) return notify('Pas assez d’essence !');
-      if (S.en < cfg.e) return notify('Pas assez d’énergie !');
-      S.fuel -= cfg.f; S.en -= cfg.e;
-      const g = cfg.g + Math.floor(Math.random()*40), s = cfg.s + Math.floor(Math.random()*10);
-      const dmg = Math.max(0, cfg.d - S.gun*3);
-      S.gold += g; S.scrap += s; S.hp = Math.max(10, S.hp - dmg + (cfg.h||0)); S.stats.expeditions++; addXp(25);
-      log(`Expédition (${dest}) : +${g} Or, +${s} Ferraille${dmg?`, -${dmg}❤️`:''}${cfg.h?`, +${cfg.h}❤️`:''}`);
-      notify(`Butin : +${g} Or +${s}⚙️`);
-      renderHUD(); renderMissions(); save();
-    };
-
-    window.upgrade = (type) => {
-      if (type==='gun') {
-        if (S.scrap<15 || S.gold<80) return notify('Il faut 15⚙️ et 80 Or');
-        S.scrap-=15; S.gold-=80; S.gun++; addXp(20); log(`Fusil amélioré au Niv.${S.gun} !`);
-      } else {
-        if (S.scrap<20 || S.gold<100) return notify('Il faut 20⚙️ et 100 Or');
-        S.scrap-=20; S.gold-=100; S.turret++; S.defMax+=40; S.def+=40; addXp(25); log(`Tourelles améliorées au Niv.${S.turret} !`);
-      }
-      renderHUD(); save();
-    };
-    window.repairDef = () => {
-      if (S.scrap<8) return notify('Il faut 8⚙️');
-      S.scrap-=8; S.def = Math.min(S.defMax, S.def+35); log('Défenses réparées (+35).'); renderHUD(); save();
-    };
-    window.buy = (type, price, amt) => {
-      if (S.gold < price) return notify('Pas assez d’or !');
-      S.gold -= price;
-      if (type==='fuel') S.fuel+=amt;
-      if (type==='scrap') S.scrap+=amt;
-      if (type==='hp') S.hp=Math.min(100, S.hp+amt);
-      log(`Achat effectué (${price} Or).`); renderHUD(); save();
-    };
-
-    function runWave() {
-      const power = 20 + S.wave * 18;
-      const armor = S.def * 0.6 + S.gun * 8 + S.turret * 12;
-      const defLoss = Math.min(S.def, Math.max(5, Math.round(power * 0.45)));
-      const hpLoss = armor >= power ? Math.round(power * 0.08) : Math.round((power - armor) * 0.6);
-      S.def = Math.max(0, S.def - defLoss);
-      S.hp = Math.max(5, S.hp - hpLoss);
-      const reward = 70 + S.wave * 25;
-      S.gold += reward; S.scrap += 8; S.stats.waves++; addXp(35);
-      log(`🧟 Vague ${S.wave} repoussée ! -${defLoss}🛡️, -${hpLoss}❤️ → +${reward} Or, +8⚙️.`);
-      notify(`Vague ${S.wave} repoussée ! +${reward} Or`);
-      S.wave++; S.timer = 90;
-      renderHUD(); renderMissions(); save();
-    }
-    document.getElementById('btnWave').onclick = runWave;
-
-    document.getElementById('btnSend').onclick = () => {
-      const i = document.getElementById('chatInput'), t = i.value.trim(); if (!t) return;
-      log(`Joe : ${t}`); i.value='';
-    };
-    document.getElementById('chatInput').onkeydown = e => { if (e.key==='Enter') document.getElementById('btnSend').click(); };
-    document.getElementById('btnReset').onclick = () => { localStorage.removeItem(SAVE_KEY); S = defaultState(); renderHUD(); renderPlots(); renderLogs(); renderMissions(); notify('Partie réinitialisée'); };
-
-    setInterval(() => {
-      S.timer--;
-      if (S.timer <= 0) runWave();
-      S.en = Math.min(100, S.en + (S.timer%10===0?1:0));
-      renderHUD(); renderPlots();
-    }, 1000);
-
-    renderHUD(); renderPlots(); renderLogs(); renderMissions();
-  </script>
-</body>
-</html>
+    // Parcelles de culture (6)
+    const plotMeshes = [];
+    S.plots.forEach((p, i) => {
+      const col = i % 3, row = Math.floor(i / 3);
+      const g = new THREE.Group();
+      g.position.set(-2.2 + col * 2.2, 0, 2.2 + row * 2.3);
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.35, 1.85), new THREE.MeshStandardMaterial({ color: 0x4a3525
