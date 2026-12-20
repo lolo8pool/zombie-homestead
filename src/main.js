@@ -587,15 +587,15 @@ addEventListener('resize', () => {
 
 VEHICLE_MODELS.forEach((url, i) => {
   const angle = (i / VEHICLE_MODELS.length) * Math.PI * 2;
-  const radius = 15.5;
+  const radius = 12.6;
   const vGroup = new THREE.Group();
-  vGroup.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-  vGroup.rotation.y = -angle + Math.PI / 2;
+  vGroup.position.set(Math.cos(angle) * radius, 0.05, Math.sin(angle) * radius);
+  vGroup.rotation.y = -angle - Math.PI / 2;
   scene.add(vGroup);
   gltfLoader.load(url, (gltf) => {
     const model = gltf.scene;
     model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-    fitModel(model, 4.2, 0, 0);
+    fitModel(model, 3.4, 0, 0);
     vGroup.add(model);
   }, undefined, () => {});
 });
