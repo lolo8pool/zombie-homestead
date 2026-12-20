@@ -203,6 +203,22 @@ const TURRET_MODELS = [
   `${BASE}assets/turret_lv4.glb`,
 ];
 
+const ZOMBIE_MODELS = [
+  `${BASE}assets/zombie_1.glb`, `${BASE}assets/zombie_2.glb`, `${BASE}assets/zombie_3.glb`,
+  `${BASE}assets/zombie_4.glb`, `${BASE}assets/zombie_5.glb`, `${BASE}assets/zombie_6.glb`,
+];
+
+const VEHICLE_MODELS = [
+  `${BASE}assets/vehicle_1.glb`, `${BASE}assets/vehicle_2.glb`, `${BASE}assets/vehicle_3.glb`,
+  `${BASE}assets/vehicle_4.glb`, `${BASE}assets/vehicle_5.glb`, `${BASE}assets/vehicle_6.glb`,
+  `${BASE}assets/vehicle_7.glb`, `${BASE}assets/vehicle_8.glb`,
+];
+
+const SURVIVOR_MODELS = [
+  `${BASE}assets/man_1.glb`, `${BASE}assets/man_2.glb`, `${BASE}assets/man_3.glb`, `${BASE}assets/man_4.glb`,
+  `${BASE}assets/woman_1.glb`, `${BASE}assets/woman_2.glb`,
+];
+
 function getVariantChain(models, level) {
   const idx = Math.max(0, Math.min(models.length - 1, (level || 1) - 1));
   return models.slice(0, idx + 1).reverse();
@@ -240,6 +256,30 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
   tryNext(0);
 }
 
+if (typeof joe !== 'undefined') {
+  gltfLoader.load(`${BASE}assets/man_1.glb`, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 2.2, 0, 0);
+    joe.clear();
+    joe.add(model);
+  });
+}
+
+VEHICLE_MODELS.forEach((url, i) => {
+  const angle = (i / VEHICLE_MODELS.length) * Math.PI * 2;
+  const radius = 15.5;
+  const vGroup = new THREE.Group();
+  vGroup.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+  vGroup.rotation.y = -angle + Math.PI / 2;
+  scene.add(vGroup);
+  gltfLoader.load(url, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 4.2, 0, 0);
+    vGroup.add(model);
+  }, undefined, () => {});
+});
 function applyVisualUpgrades(state) {
   if (!state) return;
   const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
@@ -361,6 +401,16 @@ function spawnZombie() {
   m.add(body, head);
   m.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
   scene.add(m);
+
+  const zUrl = ZOMBIE_MODELS[Math.floor(Math.random() * ZOMBIE_MODELS.length)];
+  gltfLoader.load(zUrl, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 2.2, 0, 0);
+    m.remove(body, head);
+    m.add(model);
+  }, undefined, () => {});
+
   zombies.push({ mesh: m, hp: 35 + S.wave * 15, speed: 1.4 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
 }
 
