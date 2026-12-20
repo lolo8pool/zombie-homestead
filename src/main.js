@@ -315,8 +315,7 @@ const NATURE_DIR = `${BASE}assets/nature/`; // passe à `${BASE}assets/` si tes 
 
 const NATURE_TREES = [
   `${NATURE_DIR}Dead Tree.glb`,
-  `${NATURE_DIR}Dead Tree-CD4edbPSGm.glb`,
-  `${NATURE_DIR}Dead Tree-Mcd2zYyqywW.glb`,
+ 
 ];
 const NATURE_BUSHES = [
   `${NATURE_DIR}Bush.glb`,
