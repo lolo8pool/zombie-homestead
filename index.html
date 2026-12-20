@@ -3,272 +3,174 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Zombie Homestead – Survie & Ferme Fortifiée</title>
+  <title>Zombie Homestead</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
   <style>
-    .scene-img { pointer-events: none !important; }
-#plotsLayer, .plot-spot { pointer-events: auto !important; z-index: 20; }
-    :root {
-      --bg-deep: #151813;
-      --bg-olive: #1e221b;
-      --panel-bg: #272c23;
-      --panel-light: #353b2f;
-      --border-metal: #4e5645;
-      --border-dark: #11140f;
-      --amber: #d9822b;
-      --brass: #e6a83a;
-      --alert-red: #9e2a2b;
-      --safe-green: #4d8b31;
-    }
-    * { box-sizing: border-box; }
-    body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background: radial-gradient(circle at 50% 0%, #2a3025 0%, var(--bg-deep) 70%);
-      color: #ebe8dc;
-      margin: 0;
-      min-height: 100vh;
-    }
-    .font-display { font-family: 'Oswald', 'Inter', sans-serif; letter-spacing: 0.04em; }
-
-    /* Panneau métal riveté */
-    .metal-panel {
-      background: linear-gradient(180deg, #32382d 0%, #242920 100%);
-      border: 2px solid var(--border-metal);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), inset 0 2px 4px rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.5);
-      border-radius: 10px;
-      position: relative;
-    }
-    .hazard-stripe {
-      background: repeating-linear-gradient(-45deg, #d9822b, #d9822b 8px, #1e221b 8px, #1e221b 16px);
-      height: 6px;
-      border-radius: 2px;
-      border: 1px solid #141712;
-    }
-    .btn-brass {
-      background: linear-gradient(180deg, #f0b94b 0%, #c9771d 100%);
-      color: #1a140d;
-      border: 1px solid #784210;
-      font-weight: 800;
-      transition: filter 0.15s, transform 0.1s;
-    }
-    .btn-brass:hover { filter: brightness(1.08); }
-    .btn-brass:active { transform: translateY(1px); }
-    .btn-green {
-      background: linear-gradient(180deg, #6ab04c 0%, #3d6e22 100%);
-      color: #f4fbe9;
-      border: 1px solid #264915;
-      font-weight: 800;
-    }
-    .btn-alert {
-      background: linear-gradient(180deg, #b83232 0%, #7d1a1a 100%);
-      color: #ffeaea;
-      border: 1px solid #4c1010;
-      animation: pulseAlert 2.4s infinite;
-    }
-    @keyframes pulseAlert {
-      0%, 100% { box-shadow: 0 0 6px rgba(201,59,59,0.4); }
-      50% { box-shadow: 0 0 16px rgba(201,59,59,0.85); }
-    }
-    .nav-tab {
-      background: #232820;
-      border: 1px solid #4a5242;
-      color: #d7d2c4;
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 700;
-      white-space: nowrap;
-      transition: all 0.15s;
-    }
-    .nav-tab:hover { border-color: #d9822b; color: #fff; }
-    .nav-tab.active {
-      background: linear-gradient(180deg, #d9822b 0%, #a85a12 100%);
-      color: #16120c;
-      border-color: #f2be5c;
-    }
-
-    /* Scènes visuelles avec recadrage propre des maquettes */
-    .scene-frame {
-      position: relative;
-      overflow: hidden;
-      border-radius: 8px;
-      border: 2px solid #4e5645;
-      background-color: #141712;
-      min-height: 460px;
-    }
-    .scene-img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 62%;
-      pointer-events: none;
-    }
-    .scene-overlay {
-      position: relative;
-      z-index: 10;
-      min-height: 460px;
-      background: linear-gradient(180deg, rgba(15,18,14,0.28) 0%, rgba(15,18,14,0.12) 50%, rgba(15,18,14,0.55) 100%);
-    }
-
-    /* Parcelles interactives posées sur l'illustration */
-    .plot-spot { background: rgba(217, 130, 43, 0.92); color: #141712; border-color: #fff3d1; }
-      position: absolute;
-      transform: translate(-50%, -50%);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      border: 1px solid rgba(255,255,255,0.35);
-      background: rgba(18, 22, 16, 0.85);
-      color: #f5efe0;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.65);
-      transition: transform 0.12s, border-color 0.12s;
-      white-space: nowrap;
-    }
-    .plot-spot:hover { transform: translate(-50%, -54%) scale(1.08); border-color: #f2be5c; }
-    .plot-spot.ready { background: rgba(77, 139, 49, 0.92); border-color: #a9e386; color: #fff; }
-    .plot-spot.growing { background: rgba(180, 110, 28, 0.92); border-color: #ffd080; color: #fff; }
-    .plot-spot.selected { outline: 2px solid #f2be5c; }
-
-    .badge-label {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      background: rgba(16, 19, 14, 0.88);
-      border: 1px solid #6b745d;
-      color: #f2e8cf;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 4px;
-      pointer-events: none;
-      white-space: nowrap;
-    }
-    .custom-scroll::-webkit-scrollbar { width: 6px; }
-    .custom-scroll::-webkit-scrollbar-track { background: #181c16; }
-    .custom-scroll::-webkit-scrollbar-thumb { background: #4a5242; border-radius: 99px; }
+    body { background:#151813; color:#ebe8dc; font-family:system-ui,sans-serif; margin:0; }
+    .panel { background:#242920; border:2px solid #4e5645; border-radius:10px; }
+    .tab { background:#232820; border:1px solid #4e5645; padding:6px 12px; border-radius:6px; font-weight:700; font-size:13px; cursor:pointer; }
+    .tab.active { background:#d9822b; color:#151813; border-color:#f2be5c; }
+    .btn { background:#d9822b; color:#151813; font-weight:800; padding:6px 12px; border-radius:6px; cursor:pointer; }
+    .btn-green { background:#4d8b31; color:#fff; font-weight:800; padding:6px 12px; border-radius:6px; cursor:pointer; }
+    .scene { position:relative; overflow:hidden; border-radius:8px; border:2px solid #4e5645; min-height:440px; background:#11140f; }
+    .scene img { width:100%; height:440px; object-fit:cover; object-position:center 62%; display:block; pointer-events:none; user-select:none; }
+    #plotsLayer { position:absolute; inset:0; z-index:20; pointer-events:none; }
+    .plot { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer; padding:3px 7px; border-radius:5px; font-size:11px; font-weight:800; background:rgba(217,130,43,0.92); color:#141712; border:1px solid #fff3d1; }
+    .plot.ready { background:#4d8b31; color:#fff; }
+    .plot.sel { outline:2px solid #fff; }
   </style>
 </head>
-<body class="flex flex-col">
+<body class="p-3 space-y-3">
 
-  <!-- BARRE HUD SUPÉRIEURE -->
-  <header class="sticky top-0 z-40 bg-[#181c16]/95 backdrop-blur border-b-2 border-[#454d3e] shadow-xl">
-    <div class="max-w-[1600px] mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-      <!-- Logo & Joueur -->
-      <div class="flex items-center gap-3">
-        <div class="flex flex-col leading-none">
-          <span class="font-display text-xl font-bold text-[#d9822b] tracking-wider">ZOMBIE</span>
-          <span class="font-display text-xs tracking-widest text-[#ebe8dc]">HOMESTEAD</span>
-        </div>
-        <div class="metal-panel px-3 py-1 flex items-center gap-2">
-          <div>
-            <div class="text-xs font-bold text-white flex items-center gap-1.5">
-              <span id="hudName">Survivant_Joe</span>
-              <span class="bg-[#d9822b]/20 text-[#f2be5c] border border-[#d9822b]/60 px-1.5 rounded text-[10px]">Niv. <span id="hudLevel">14</span></span>
-            </div>
-            <div class="text-[10px] text-[#a7ae9b]">Métier : Mécanicien</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Ressources -->
-      <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-        <div class="metal-panel px-2.5 py-1 text-[#f2be5c]">🪙 <span id="hudGold">680</span></div>
-        <div class="metal-panel px-2.5 py-1 text-[#8ce063]">❤️ <span id="hudHp">92</span>/100</div>
-        <div class="metal-panel px-2.5 py-1 text-[#ffd166]">⚡ <span id="hudEnergy">78</span>/100</div>
-        <div class="metal-panel px-2.5 py-1 text-[#cbd2c1]">🏠 Abri Niv.4 • Déf: <span id="hudDef">480</span>/550</div>
-        <div class="metal-panel px-2.5 py-1 text-[#e8a87c]">⛽ <span id="hudFuel">120</span> L</div>
-        <div class="btn-alert px-3 py-1 rounded-md text-xs font-display tracking-wide">
-          ⚠️ VAGUE : <span id="hudTimer">02:15</span>
-        </div>
-        <button onclick="toggleDrawer()" class="nav-tab text-[#f2be5c] border-[#d9822b]/60">⚙️ Supabase</button>
-      </div>
+  <header class="panel p-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+      <span class="text-[#d9822b] text-base font-black">ZOMBIE HOMESTEAD</span>
+      <span>Survivant_Joe (Niv.14)</span>
+      <span>🪙 <span id="gold">680</span></span>
+      <span>❤️ 92/100</span>
+      <span>⚡ 78/100</span>
+      <span>⛽ <span id="fuel">120</span> L</span>
+      <span class="bg-[#9e2a2b] px-2 py-1 rounded">⚠️ VAGUE : <span id="timer">02:15</span></span>
     </div>
-
-    <!-- NAVIGATION -->
-    <div class="max-w-[1600px] mx-auto px-3 pb-2 flex flex-wrap items-center justify-between gap-2">
-      <nav class="flex flex-wrap gap-1.5">
-        <button class="nav-tab active" data-tab="dashboard" onclick="switchTab('dashboard')">🏠 Tableau de bord</button>
-        <button class="nav-tab" data-tab="map" onclick="switchTab('map')">🗺️ Carte du monde</button>
-        <button class="nav-tab" data-tab="armory" onclick="switchTab('armory')">⚔️ Armurerie & Tourelles</button>
-        <button class="nav-tab" data-tab="missions" onclick="switchTab('missions')">📋 Missions</button>
-        <button class="nav-tab" data-tab="market" onclick="switchTab('market')">🛒 Marché</button>
-        <button class="nav-tab" data-tab="family" onclick="switchTab('family')">👥 Famille [VIGILANTS]</button>
-      </nav>
-      <div id="connStatus" class="text-[11px] font-bold px-2.5 py-1 rounded bg-[#2a2f26] border border-[#4a5242] text-[#a7ae9b]">
-        Mode Démo Local
-      </div>
+    <div class="flex flex-wrap gap-1.5" id="nav">
+      <button class="tab active" data-tab="dash">Tableau de bord</button>
+      <button class="tab" data-tab="map">Carte du monde</button>
+      <button class="tab" data-tab="armory">Armurerie</button>
+      <button class="tab" data-tab="missions">Missions</button>
     </div>
   </header>
 
-  <!-- CONTENU PRINCIPAL -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3">
-
-    <!-- ONGLET 1 : TABLEAU DE BORD / HOMESTEAD -->
-    <section id="tab-dashboard" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-      <div class="lg:col-span-9 metal-panel p-2 flex flex-col gap-2">
-        <div class="hazard-stripe"></div>
-        <div class="flex flex-wrap items-center justify-between px-1">
-          <h2 class="font-display text-sm text-[#f2be5c] tracking-wide">● HOMESTEAD FORTIFIÉ — VUE TACTIQUE</h2>
-          <span class="text-[11px] text-[#a7ae9b]">Clique sur une parcelle (0–11) pour planter ou récolter</span>
-        </div>
-
-        <div class="scene-frame">
-          <img src="./Gemini_Generated_Image_9b8fc136f69aea20.jpeg" alt="Homestead" class="scene-img" />
-          <div class="scene-overlay" id="homesteadOverlay">
-            <div class="badge-label" style="left: 33%; top: 28%;">🏠 Maison Principale - Niv. 4</div>
-            <div class="badge-label" style="left: 48%; top: 88%;">🛒 Échoppe : Chez les Vigilants</div>
-            <div class="badge-label" style="left: 78%; top: 82%;">🛻 Pick-up Armé (78%)</div>
-            <!-- Les 12 parcelles seront générées en JS par-dessus l'illustration -->
-            <div id="plotsLayer"></div>
-          </div>
-        </div>
-
-        <!-- Barre d'action parcelle sélectionnée -->
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-[#1a1e17] border border-[#454d3e] rounded-lg px-3 py-2">
-          <div class="flex items-center gap-2 text-xs">
-            <span class="bg-[#d9822b]/20 text-[#f2be5c] border border-[#d9822b]/50 px-2 py-0.5 rounded font-bold" id="selPlotLabel">Parcelle #0</span>
-            <span class="text-[#d7d2c4]" id="selPlotInfo">Vide</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <select id="cropSelect" class="bg-[#2a2f26] border border-[#565f4c] rounded px-2 py-1 text-xs text-white">
-              <option value="mais">Maïs (30s)</option>
-              <option value="ble">Blé (20s)</option>
-              <option value="citrouille">Citrouille (45s)</option>
-            </select>
-            <button onclick="plantSelected()" class="btn-brass px-3 py-1 rounded text-xs">Planter</button>
-            <button onclick="harvestSelected()" class="btn-green px-3 py-1 rounded text-xs">Récolter</button>
-          </div>
+  <section id="tab-dash" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+    <div class="lg:col-span-9 panel p-2 space-y-2">
+      <div class="scene">
+        <img src="./Gemini_Generated_Image_9b8fc136f69aea20.jpeg" alt="Homestead" />
+        <div id="plotsLayer"></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#181c16] p-2 rounded border border-[#3e4638] text-xs">
+        <div><strong id="selLabel">Parcelle #0</strong> — <span id="selInfo">Vide</span></div>
+        <div class="flex gap-2">
+          <select id="crop" class="bg-[#242920] border border-[#4e5645] rounded px-2 py-1">
+            <option value="mais">Maïs (30s)</option>
+            <option value="ble">Blé (20s)</option>
+            <option value="citrouille">Citrouille (45s)</option>
+          </select>
+          <button class="btn" id="btnPlant">Planter</button>
+          <button class="btn-green" id="btnHarvest">Récolter</button>
         </div>
       </div>
+    </div>
 
-      <!-- Colonne Chat -->
-      <aside class="lg:col-span-3 metal-panel p-2 flex flex-col gap-2">
-        <div class="hazard-stripe"></div>
-        <div class="grid grid-cols-2 gap-1">
-          <button onclick="switchChat('global')" id="chatBtnGlobal" class="nav-tab active text-center text-xs">Chat Global</button>
-          <button onclick="switchChat('family')" id="chatBtnFamily" class="nav-tab text-center text-xs">Familial [VIGILANTS]</button>
-        </div>
-        <div id="chatBox" class="flex-1 min-h-[340px] max-h-[420px] overflow-y-auto custom-scroll bg-[#171a14] border border-[#3d4436] rounded p-2 space-y-2 text-xs"></div>
-        <div class="flex gap-1.5">
-          <input id="chatInput" type="text" placeholder="Écrire un message..." class="flex-1 bg-[#141712] border border-[#4a5242] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#d9822b]" onkeydown="if(event.key==='Enter') sendChat()" />
-          <button onclick="sendChat()" class="btn-brass px-3 py-1.5 rounded text-xs">Envoyer</button>
-        </div>
-      </aside>
-    </section>
+    <aside class="lg:col-span-3 panel p-2 flex flex-col gap-2">
+      <div class="flex gap-1">
+        <button class="tab active flex-1" id="chGlobal">Chat Global</button>
+        <button class="tab flex-1" id="chFamily">Familial</button>
+      </div>
+      <div id="chatBox" class="flex-1 min-h-[340px] max-h-[380px] overflow-y-auto bg-[#151813] border border-[#3e4638] rounded p-2 space-y-2 text-xs"></div>
+      <div class="flex gap-1.5">
+        <input id="chatInput" class="flex-1 bg-[#151813] border border-[#4e5645] rounded px-2 py-1.5 text-xs" placeholder="Message..." />
+        <button class="btn text-xs" id="btnSend">OK</button>
+      </div>
+    </aside>
+  </section>
 
-    <!-- ONGLET 2 : CARTE DU MONDE -->
-    <section id="tab-map" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
-      <div class="lg:col-span-4 metal-panel p-3 flex flex-col gap-3">
-        <div class="hazard-stripe"></div>
-        <h2 class="font-display text-base text-[#f2be5c]">EXPÉDITION & VÉHICULE</h2>
-        <div class="bg-[#1b1f18] border border-[#454d3e] rounded-lg p-3 space-y-2 text-xs">
-          <div class="flex justify-between font-bold"><span>🛻 Pick-up Blindé</span><span class="text-[#6ab04c]">Opérationnel</span></div>
-          <div>Carburant : <strong id="mapFuel">78</strong>%</div>
-          <div class="w-full h-2 bg-[#11140f] rounded overflow-hidden"><div class="h-full bg-[#e6a83a]" style="width:7
+  <section id="tab-map" class="panel p-3 hidden space-y-2">
+    <div class="flex justify-between items-center">
+      <strong>CARTE DU MONDE</strong>
+      <button class="btn text-xs" id="btnExp">Expédition (-12 L, +50 Or)</button>
+    </div>
+    <div class="scene"><img src="./Gemini_Generated_Image_9b8fc136f69aea20%20(1).jpeg" alt="Carte" /></div>
+  </section>
+
+  <section id="tab-armory" class="panel p-3 hidden space-y-2">
+    <strong>ARMURERIE & ATELIER</strong>
+    <div class="scene"><img src="./Gemini_Generated_Image_9b8fc136f69aea20%20(2).jpeg" alt="Armurerie" /></div>
+  </section>
+
+  <section id="tab-missions" class="panel p-3 hidden space-y-2">
+    <strong>MISSIONS QUOTIDIENNES</strong>
+    <div class="scene"><img src="./Gemini_Generated_Image_9b8fc136f69aea20%20(3).jpeg" alt="Missions" /></div>
+  </section>
+
+  <script>
+    (() => {
+      let gold = 680, fuel = 120, sel = 0, ch = 'global', sec = 135;
+      const plots = [
+        {id:0,x:42,y:63,crop:null,end:0},{id:1,x:48,y:66,crop:null,end:0},{id:2,x:54,y:69,crop:null,end:0},
+        {id:3,x:38,y:70,crop:null,end:0},{id:4,x:44,y:73,crop:null,end:0},{id:5,x:50,y:76,crop:null,end:0},
+        {id:6,x:60,y:55,crop:null,end:0},{id:7,x:66,y:58,crop:null,end:0},{id:8,x:56,y:61,crop:null,end:0},
+        {id:9,x:62,y:64,crop:null,end:0},{id:10,x:34,y:76,crop:null,end:0},{id:11,x:40,y:79,crop:null,end:0}
+      ];
+      const msgs = [
+        {ch:'global',a:'Chef_Wolf',t:'Vague signalée au Nord.'},
+        {ch:'family',a:'Sam_Tireur',t:'Tourelles prêtes.'}
+      ];
+
+      document.querySelectorAll('#nav .tab').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('#nav .tab').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        ['dash','map','armory','missions'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
+      }));
+
+      function renderPlots() {
+        const layer = document.getElementById('plotsLayer');
+        const now = Date.now();
+        layer.innerHTML = '';
+        plots.forEach(p => {
+          const el = document.createElement('button');
+          const ready = p.crop && p.end <= now;
+          el.className = 'plot' + (ready ? ' ready' : '') + (sel === p.id ? ' sel' : '');
+          el.style.left = p.x + '%'; el.style.top = p.y + '%';
+          el.textContent = !p.crop ? `#${p.id}` : ready ? `#${p.id} Prêt` : `#${p.id} ${Math.ceil((p.end-now)/1000)}s`;
+          el.onclick = () => { sel = p.id; renderPlots(); updateSel(); };
+          layer.appendChild(el);
+        });
+        updateSel();
+      }
+      function updateSel() {
+        const p = plots[sel], now = Date.now();
+        document.getElementById('selLabel').textContent = 'Parcelle #' + p.id;
+        document.getElementById('selInfo').textContent = !p.crop ? 'Vide' : (p.end <= now ? p.crop + ' (Prêt)' : p.crop + ' (' + Math.ceil((p.end-now)/1000) + 's)');
+      }
+
+      document.getElementById('btnPlant').onclick = () => {
+        const p = plots[sel]; if (p.crop) return;
+        const c = document.getElementById('crop').value;
+        p.crop = c; p.end = Date.now() + (c==='ble'?20000:c==='citrouille'?45000:30000);
+        renderPlots();
+      };
+      document.getElementById('btnHarvest').onclick = () => {
+        const p = plots[sel]; if (!p.crop || p.end > Date.now()) return;
+        p.crop = null; p.end = 0; gold += 25; document.getElementById('gold').textContent = gold;
+        renderPlots();
+      };
+
+      function renderChat() {
+        document.getElementById('chatBox').innerHTML = msgs.filter(m=>m.ch===ch)
+          .map(m=>`<div class="bg-[#232820] p-2 rounded border border-[#3e4638]"><b class="text-[#f2be5c]">${m.a}</b><div>${m.t}</div></div>`).join('');
+      }
+      function sendMsg() {
+        const i = document.getElementById('chatInput'), t = i.value.trim(); if (!t) return;
+        msgs.push({ch,a:'Survivant_Joe',t}); i.value=''; renderChat();
+      }
+      document.getElementById('chGlobal').onclick = () => { ch='global'; chGlobal.classList.add('active'); chFamily.classList.remove('active'); renderChat(); };
+      document.getElementById('chFamily').onclick = () => { ch='family'; chFamily.classList.add('active'); chGlobal.classList.remove('active'); renderChat(); };
+      document.getElementById('btnSend').onclick = sendMsg;
+      document.getElementById('chatInput').onkeydown = e => { if (e.key==='Enter') sendMsg(); };
+
+      document.getElementById('btnExp').onclick = () => {
+        if (fuel < 12) return; fuel -= 12; gold += 50;
+        document.getElementById('fuel').textContent = fuel; document.getElementById('gold').textContent = gold;
+      };
+
+      setInterval(() => {
+        renderPlots();
+        sec = sec > 0 ? sec - 1 : 180;
+        document.getElementById('timer').textContent = String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+      }, 1000);
+
+      renderPlots(); renderChat();
+    })();
+  </script>
+</body>
+</html>
