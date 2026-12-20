@@ -222,7 +222,7 @@ const turrets = [];
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x222620, metalness: 0.8 }));
   barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.9, 1.1);
   fb.add(base, head, barrel);
-  tryLoadGlb(`${BASE}assets/turret.glb`, NOM_DE_TON_GROUPE, turretFallback, 2.8, 1.1, 0);
+  tryLoadGlb(`${BASE}assets/turret.glb`, g, fb, 2.8, 1.1, 0);
   scene.add(g);
   tag(g, 'turret', { idx });
   turrets.push({ g, cooldown: 0 });
