@@ -584,34 +584,4 @@ addEventListener('resize', () => {
 syncHud();
 queueWave();
 requestAnimationFrame(loop);
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    try {
-      if (typeof joe !== 'undefined' && typeof fitModel === 'function') {
-        gltfLoader.load(`${BASE}assets/man_1.glb`, (gltf) => {
-          const model = gltf.scene;
-          model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-          fitModel(model, 2.2, 0, 0);
-          joe.clear();
-          joe.add(model);
-        }, undefined, () => {});
-      }
-      if (typeof VEHICLE_MODELS !== 'undefined' && typeof scene !== 'undefined' && typeof fitModel === 'function') {
-        VEHICLE_MODELS.forEach((url, i) => {
-          const angle = (i / VEHICLE_MODELS.length) * Math.PI * 2;
-          const radius = 15.5;
-          const vGroup = new THREE.Group();
-          vGroup.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-          vGroup.rotation.y = -angle + Math.PI / 2;
-          scene.add(vGroup);
-          gltfLoader.load(url, (gltf) => {
-            const model = gltf.scene;
-            model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-            fitModel(model, 4.2, 0, 0);
-            vGroup.add(model);
-          }, undefined, () => {});
-        });
-      }
-    } catch {}
-  }, 500);
-});
+
