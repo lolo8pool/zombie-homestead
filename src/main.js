@@ -151,12 +151,27 @@ const tag = (obj, kind, extra = {}) => {
 
 // Chargement optionnel de modèles GLB si présents dans public/assets/
 const gltfLoader = new GLTFLoader();
-function tryLoadGlb(url, parent, fallbackMesh) {
+function fitModel(obj, targetSize, yOffset = 0, rotY = 0) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  obj.scale.setScalar(targetSize / maxDim);
+
+  box.setFromObject(obj);
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  obj.position.set(-center.x, -box.min.y + yOffset, -center.z);
+  obj.rotation.y = rotY;
+}
+
+function tryLoadGlb(url, parent, fallbackMesh, targetSize = 3.5, yOffset = 0, rotY = 0) {
   parent.add(fallbackMesh);
   gltfLoader.load(url, (gltf) => {
     parent.remove(fallbackMesh);
     const model = gltf.scene;
-    model.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, targetSize, yOffset, rotY);
     parent.add(model);
     tag(parent, parent.userData.kind, parent.userData.extra);
   }, undefined, () => {});
@@ -172,7 +187,7 @@ hBody.position.y = 1.2; hBody.castShadow = true;
 const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.8, 4), new THREE.MeshStandardMaterial({ color: 0x5c3624 }));
 hRoof.position.y = 3.2; hRoof.rotation.y = Math.PI / 4; hRoof.castShadow = true;
 houseFallback.add(hBody, hRoof);
-tryLoadGlb(`${BASE}assets/house.glb`, houseGroup, houseFallback);
+tryLoadGlb(`${BASE}assets/house.glb`, houseGroup, houseFallback, 6.5, 0, 0);
 const houseTier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 2.2), new THREE.MeshStandardMaterial({ color: 0xd9822b }));
 houseTier.position.y = 4.1; houseTier.visible = false;
 houseGroup.add(houseTier);
@@ -189,7 +204,7 @@ aBase.position.y = 0.65; aBase.castShadow = true;
 const gunProp = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.28), new THREE.MeshStandardMaterial({ color: 0xe6a83a, metalness: 0.7 }));
 gunProp.position.y = 1.5;
 armoryFallback.add(aBase, gunProp);
-tryLoadGlb(`${BASE}assets/armory.glb`, armoryGroup, armoryFallback);
+tryLoadGlb(`${BASE}assets/armory.glb`, armoryGroup, armoryFallback, 3.2, 0.4, Math.PI / 2);
 scene.add(armoryGroup);
 tag(armoryGroup, 'armory');
 
@@ -207,7 +222,7 @@ const turrets = [];
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x222620, metalness: 0.8 }));
   barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.9, 1.1);
   fb.add(base, head, barrel);
-  tryLoadGlb(`${BASE}assets/turret.glb`, g, fb);
+  tryLoadGlb(`${BASE}assets/turret.glb`, turretGroup, turretFallback, 2.8, 1.1, 0);
   scene.add(g);
   tag(g, 'turret', { idx });
   turrets.push({ g, cooldown: 0 });
