@@ -126,22 +126,58 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 scene.add(sun);
 
-// Sol & clôture
-const ground = new THREE.Mesh(
-  new THREE.CylinderGeometry(14.2, 14.8, 1, 40),
-  new THREE.MeshStandardMaterial({ color: 0x3b4932, roughness: 0.92 })
+// Sol, route de périmètre & clôture
+const outerGround = new THREE.Mesh(
+  new THREE.CylinderGeometry(34, 36, 1, 48),
+  new THREE.MeshStandardMaterial({ color: 0x2a3324, roughness: 0.96 })
 );
-ground.position.y = -0.5;
+outerGround.position.y = -0.58;
+outerGround.receiveShadow = true;
+scene.add(outerGround);
+
+const dirtRing = new THREE.Mesh(
+  new THREE.RingGeometry(11.3, 13.6, 48),
+  new THREE.MeshStandardMaterial({ color: 0x5c4b36, roughness: 0.94, side: THREE.DoubleSide })
+);
+dirtRing.rotation.x = -Math.PI / 2;
+dirtRing.position.y = 0.02;
+dirtRing.receiveShadow = true;
+scene.add(dirtRing);
+
+const ground = new THREE.Mesh(
+  new THREE.CylinderGeometry(11.4, 11.8, 0.6, 48),
+  new THREE.MeshStandardMaterial({ color: 0x455638, roughness: 0.9 })
+);
+ground.position.y = -0.3;
 ground.receiveShadow = true;
 scene.add(ground);
 
 const fence = new THREE.Mesh(
-  new THREE.TorusGeometry(11.6, 0.22, 8, 40),
-  new THREE.MeshStandardMaterial({ color: 0x6f5940, roughness: 0.88 })
+  new THREE.TorusGeometry(11.5, 0.18, 8, 48),
+  new THREE.MeshStandardMaterial({ color: 0x7b6144, roughness: 0.85 })
 );
 fence.rotation.x = Math.PI / 2;
-fence.position.y = 0.8;
+fence.position.y = 0.65;
 scene.add(fence);
+
+// Petit décor naturel (rochers & arbres simples)
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x595e57, roughness: 0.92 });
+const treeMat = new THREE.MeshStandardMaterial({ color: 0x2f472b, roughness: 0.88 });
+for (let i = 0; i < 14; i++) {
+  const a = (i / 14) * Math.PI * 2 + 0.2;
+  const r = 17.5 + (i % 3) * 2.4;
+  if (i % 2 === 0) {
+    const tree = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.6, 6), treeMat);
+    tree.position.set(Math.cos(a) * r, 1.8, Math.sin(a) * r);
+    tree.castShadow = true;
+    scene.add(tree);
+  } else {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + (i % 2) * 0.5, 0), rockMat);
+    rock.position.set(Math.cos(a) * r, 0.5, Math.sin(a) * r);
+    rock.castShadow = true;
+    scene.add(rock);
+  }
+}
 
 const pickables = [];
 const tag = (obj, kind, extra = {}) => {
