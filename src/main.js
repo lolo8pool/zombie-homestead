@@ -386,4 +386,368 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
 
 // ================= BÂTIMENTS DU CAMP =================
 // Maison principale (zone Nord-Ouest)
-const houseGroup = new THREE.
+const houseGroup = new THREE.Group();
+houseGroup.position.set(-5.0, 0, -3.5);
+houseGroup.userData = { kind: 'house' };
+const houseFallback = new THREE.Group();
+const hBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.6, 3.8), new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.85 }));
+hBody.position.y = 1.3; hBody.castShadow = true;
+const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.9, 4), new THREE.MeshStandardMaterial({ color: 0x5c3624 }));
+hRoof.position.y = 3.4; hRoof.rotation.y = Math.PI / 4; hRoof.castShadow = true;
+houseFallback.add(hBody, hRoof);
+tryLoadGlb(`${BASE}assets/house.glb`, houseGroup, houseFallback, 7.2, 0, 0);
+scene.add(houseGroup);
+tag(houseGroup, 'house');
+
+// Armurerie / Atelier (zone Nord-Est)
+const armoryGroup = new THREE.Group();
+armoryGroup.position.set(5.4, 0, -5.2);
+armoryGroup.userData = { kind: 'armory' };
+const armoryStand = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 2.8), new THREE.MeshStandardMaterial({ color: 0x454d3e, roughness: 0.8 }));
+armoryStand.position.y = 0.12; armoryStand.receiveShadow = true;
+armoryGroup.add(armoryStand);
+const armoryFallback = new THREE.Group();
+const aBase = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.4, 2.0), new THREE.MeshStandardMaterial({ color: 0x4f5946, metalness: 0.4 }));
+aBase.position.y = 0.7; aBase.castShadow = true;
+armoryFallback.add(aBase);
+tryLoadGlb(`${BASE}assets/armory.glb`, armoryGroup, armoryFallback, 2.3, 0.25, Math.PI / 2);
+scene.add(armoryGroup);
+tag(armoryGroup, 'armory');
+
+// Tourelles (défense entrée & flancs)
+const turrets = [];
+[[-8.4, 5.2], [8.4, 5.2]].forEach(([x, z], idx) => {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.userData = { kind: 'turret', extra: { idx } };
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 0.3, 12), postMat);
+  pad.position.y = 0.15; pad.receiveShadow = true;
+  g.add(pad);
+  const fb = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
+  base.position.y = 0.75; base.castShadow = true;
+  fb.add(base);
+  tryLoadGlb(`${BASE}assets/turret.glb`, g, fb, 2.1, 0.3, 0);
+  scene.add(g);
+  tag(g, 'turret', { idx });
+  turrets.push({ g, cooldown: 0 });
+});
+
+// Joe (héros principal)
+const joe = new THREE.Group();
+joe.position.set(1.2, 0, 2.2);
+scene.add(joe);
+let joeCd = 0;
+gltfLoader.load(`${BASE}assets/man_1.glb`, (gltf) => {
+  const model = gltf.scene;
+  model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  fitModel(model, 2.1, 0, 0);
+  joe.add(model);
+}, undefined, () => {});
+
+// Autres survivants (tous conservés)
+const survivorSpots = [
+  { url: SURVIVOR_MODELS[1], x: -8.2, z: 3.4, rot: 0.5 },
+  { url: SURVIVOR_MODELS[2], x: 5.5, z: -2.8, rot: -0.6 },
+  { url: SURVIVOR_MODELS[3], x: 7.4, z: 3.8, rot: -1.1 },
+  { url: SURVIVOR_MODELS[4], x: -3.2, z: 3.2, rot: 0.8 },
+  { url: SURVIVOR_MODELS[5], x: 2.8, z: -1.5, rot: -0.4 },
+];
+survivorSpots.forEach(s => {
+  const sg = new THREE.Group();
+  sg.position.set(s.x, 0, s.z);
+  sg.rotation.y = s.rot;
+  scene.add(sg);
+  gltfLoader.load(s.url, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 2.0, 0, 0);
+    sg.add(model);
+  }, undefined, () => {});
+});
+
+// Véhicules rangés en parking / barrage le long de la route (tous conservés)
+const vehicleSpots = [
+  { x: 6.5, z: 14.5, rot: -0.35 },
+  { x: 12.0, z: 14.8, rot: -0.15 },
+  { x: -6.5, z: 14.5, rot: 0.3 },
+  { x: -12.5, z: 14.6, rot: 0.1 },
+  { x: 16.5, z: 5.5, rot: Math.PI / 2 + 0.1 },
+  { x: 16.5, z: -1.5, rot: Math.PI / 2 - 0.1 },
+  { x: -16.5, z: 3.0, rot: -Math.PI / 2 },
+  { x: -16.5, z: -4.0, rot: -Math.PI / 2 + 0.1 },
+];
+VEHICLE_MODELS.forEach((url, i) => {
+  const sp = vehicleSpots[i] || { x: -10 + i * 3, z: 15, rot: 0 };
+  const vGroup = new THREE.Group();
+  vGroup.position.set(sp.x, 0, sp.z);
+  vGroup.rotation.y = sp.rot;
+  scene.add(vGroup);
+  gltfLoader.load(url, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 3.6, 0, 0);
+    vGroup.add(model);
+  }, undefined, () => {});
+});
+
+function applyVisualUpgrades(state) {
+  if (!state) return;
+  const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
+  const armoryLv = Math.max(1, Math.min(6, state.gunLv || 1));
+  const turretLv = Math.max(1, Math.min(4, state.turretLv || 1));
+
+  if (houseGroup.userData._appliedLv !== houseLv) {
+    houseGroup.userData._appliedLv = houseLv;
+    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 7.2 + (houseLv - 1) * 0.25, 0, 0);
+  }
+  if (armoryGroup.userData._appliedLv !== armoryLv) {
+    armoryGroup.userData._appliedLv = armoryLv;
+    setUpgradeModel(armoryGroup, getVariantChain(ARMORY_MODELS, armoryLv), 2.3 + (armoryLv - 1) * 0.12, 0.25, Math.PI / 2);
+  }
+  turrets.forEach((t) => {
+    const g = t.g;
+    if (g && g.userData._appliedLv !== turretLv) {
+      g.userData._appliedLv = turretLv;
+      setUpgradeModel(g, getVariantChain(TURRET_MODELS, turretLv), 2.1 + (turretLv - 1) * 0.15, 0.3, 0);
+    }
+  });
+}
+
+// Parcelles (potager devant la maison)
+const plotMeshes = [];
+S.plots.forEach((p, i) => {
+  const col = i % 3, row = Math.floor(i / 3);
+  const g = new THREE.Group();
+  g.position.set(-5.6 + col * 2.1, 0, 2.2 + row * 2.3);
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
+  soil.position.y = 0.12; soil.receiveShadow = true;
+  const plant = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
+  plant.position.y = 0.48; plant.scale.set(0.01, 0.01, 0.01);
+  g.add(soil, plant);
+  scene.add(g);
+  tag(g, 'plot', { idx: i });
+  plotMeshes.push({ plant });
+});
+
+// ================= ZOMBIES & COMBAT =================
+const zombies = [];
+const tracers = [];
+let spawnQueue = 0, spawnTimer = 0;
+
+function spawnZombie() {
+  if (zombies.length >= 28) return;
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 20 + Math.random() * 5;
+  const m = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.5, 0.55), new THREE.MeshStandardMaterial({ color: 0x5c7c52 }));
+  body.position.y = 0.75; body.castShadow = true;
+  m.add(body);
+  m.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+  scene.add(m);
+
+  const zUrl = ZOMBIE_MODELS[Math.floor(Math.random() * ZOMBIE_MODELS.length)];
+  gltfLoader.load(zUrl, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    fitModel(model, 2.1, 0, 0);
+    m.remove(body);
+    m.add(model);
+  }, undefined, () => {});
+
+  zombies.push({ mesh: m, hp: 35 + S.wave * 15, speed: 1.5 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
+}
+
+function queueWave() {
+  spawnQueue = Math.min(24, 4 + S.wave * 3);
+  spawnTimer = 0;
+  addLog('Système', `Vague ${S.wave} lancée (${spawnQueue} zombies).`);
+}
+
+function fireTracer(from, to, color = 0xffd166) {
+  if (tracers.length > 40) return;
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color }));
+  scene.add(line);
+  tracers.push({ line, life: 0.12 });
+}
+
+// Raycasting
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let down = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  const zHits = raycaster.intersectObjects(zombies.map(z => z.mesh), true);
+  if (zHits.length) {
+    const hit = zHits[0].object;
+    const z = zombies.find(item => item.mesh === hit || item.mesh.children.includes(hit) || hit.parent === item.mesh);
+    if (z) {
+      z.hp -= 18 + S.gunLv * 12;
+      fireTracer(joe.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff6b6b);
+      return;
+    }
+  }
+  const hits = raycaster.intersectObjects(pickables, true);
+  if (hits.length) openInspector(hits[0].object.userData);
+});
+
+function mkBtn(label, fn, cls = '') {
+  const b = document.createElement('button');
+  b.className = `btn ${cls}`;
+  b.textContent = label;
+  b.onclick = fn;
+  return b;
+}
+
+function openInspector(d) {
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  acts.innerHTML = '';
+
+  if (d.kind === 'plot') {
+    const p = S.plots[d.idx];
+    title.textContent = `Parcelle #${d.idx + 1}`;
+    desc.textContent = p.state === 'empty' ? 'Vide.' : p.state === 'ready' ? 'Mûre !' : `Croissance ${Math.round(p.progress * 100)}%`;
+    if (p.state === 'empty') acts.appendChild(mkBtn('Planter (15🪙)', () => { if (S.gold < 15) return; S.gold -= 15; p.state = 'growing'; p.progress = 0.05; save(); }));
+    if (p.state === 'ready') acts.appendChild(mkBtn('Récolter (+45🪙 +2🥕)', () => { S.gold += 45; S.food += 2; p.state = 'empty'; p.progress = 0; save(); addLog('Potager', 'Récolte terminée (+45🪙, +2🥕).'); }, 'btn-g'));
+  } else if (d.kind === 'house') {
+    title.textContent = `Maison Niv.${S.houseLv}`;
+    desc.textContent = 'Renforce la défense et fait évoluer le bâtiment.';
+    acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️)`, () => {
+      if (S.gold < S.houseLv * 80 || S.scrap < 10) return;
+      S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def = Math.min(350, S.def + 45); save(); openInspector(d);
+    }));
+  } else if (d.kind === 'turret') {
+    title.textContent = `Tourelle #${d.idx + 1} Niv.${S.turretLv}`;
+    desc.textContent = 'Cadence et dégâts accrus.';
+    acts.appendChild(mkBtn(`Améliorer (${S.turretLv * 70}🪙, 12⚙️)`, () => {
+      if (S.gold < S.turretLv * 70 || S.scrap < 12) return;
+      S.gold -= S.turretLv * 70; S.scrap -= 12; S.turretLv++; save(); openInspector(d);
+    }));
+  } else if (d.kind === 'armory') {
+    title.textContent = `Armurerie • Fusil Niv.${S.gunLv}`;
+    desc.textContent = 'Augmente les dégâts de Joe et tes clics.';
+    acts.appendChild(mkBtn(`Améliorer (${S.gunLv * 60}🪙, 8⚙️)`, () => {
+      if (S.gold < S.gunLv * 60 || S.scrap < 8) return;
+      S.gold -= S.gunLv * 60; S.scrap -= 8; S.gunLv++; save(); openInspector(d);
+    }));
+  }
+}
+
+// Boutons onglets (focus caméra)
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const f = tab.dataset.focus;
+    if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
+    else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
+    else if (f === 'plots') { controls.target.set(-3.5, 0.5, 3.3); camera.position.set(4, 10, 14); }
+    else { controls.target.set(0, 1.2, 0); camera.position.set(22, 18, 24); }
+  };
+});
+
+function syncHud() {
+  document.getElementById('gold').textContent = S.gold;
+  document.getElementById('food').textContent = S.food;
+  document.getElementById('scrap').textContent = S.scrap;
+  document.getElementById('hp').textContent = Math.round(S.hp);
+  document.getElementById('def').textContent = Math.round(S.def);
+  document.getElementById('wave').textContent = S.wave;
+  document.getElementById('zCount').textContent = zombies.length;
+
+  S.plots.forEach((p, i) => {
+    const pl = plotMeshes[i].plant;
+    if (p.state === 'empty') pl.scale.set(0.01, 0.01, 0.01);
+    else {
+      const s = 0.45 + p.progress * 0.9;
+      pl.scale.set(s, s * 0.8, s);
+      pl.material.color.setHex(p.state === 'ready' ? 0xe6952e : 0x5da83c);
+    }
+  });
+}
+
+document.getElementById('waveBtn').onclick = queueWave;
+document.getElementById('eatBtn').onclick = () => { if (S.food < 1) return; S.food--; S.hp = Math.min(100, S.hp + 25); save(); };
+document.getElementById('resetBtn').onclick = () => { localStorage.removeItem(SAVE_KEY); S = defaultState(); save(); applyVisualUpgrades(S); addLog('Système', 'Partie réinitialisée.'); };
+
+const center = new THREE.Vector3(0, 0, 0);
+let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0;
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  upgradeAcc += dt;
+  if (upgradeAcc >= 1) { upgradeAcc = 0; applyVisualUpgrades(S); }
+
+  if (spawnQueue > 0) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { spawnTimer = 0.35; spawnQueue--; spawnZombie(); }
+  }
+
+  S.plots.forEach(p => { if (p.state === 'growing') { p.progress += dt * 0.12; if (p.progress >= 1) { p.progress = 1; p.state = 'ready'; } } });
+
+  joeCd -= dt;
+  if (zombies.length && joeCd <= 0) {
+    const z = zombies[0];
+    joe.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
+    joeCd = Math.max(0.32, 0.85 - S.gunLv * 0.1);
+    z.hp -= 10 + S.gunLv * 7;
+    fireTracer(joe.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
+  }
+
+  turrets.forEach(t => {
+    t.cooldown -= dt;
+    if (!zombies.length) return;
+    const z = zombies[0];
+    t.g.lookAt(z.mesh.position.x, t.g.position.y, z.mesh.position.z);
+    if (t.cooldown <= 0) {
+      t.cooldown = Math.max(0.28, 1.1 - S.turretLv * 0.15);
+      z.hp -= 12 + S.turretLv * 9;
+      fireTracer(t.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
+    }
+  });
+
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const z = zombies[i];
+    if (z.hp <= 0) { scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 18; S.scrap += 3; continue; }
+    const v = center.clone().sub(z.mesh.position), d = v.length();
+    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt); z.mesh.lookAt(0, 0, 0); z.phase += dt * 7; z.mesh.position.y = Math.abs(Math.sin(z.phase)) * 0.12; }
+    else { z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
+  }
+
+  if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
+  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; save(); addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); }
+
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    tracers[i].life -= dt;
+    if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers.splice(i, 1); }
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  hudAcc += dt;
+  if (hudAcc >= 0.15) { hudAcc = 0; syncHud(); }
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+applyVisualUpgrades(S);
+syncHud();
+queueWave();
+requestAnimationFrame(loop);
