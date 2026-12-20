@@ -11,322 +11,145 @@
     .hud > * { pointer-events:auto; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
     .pill { background:rgba(18,23,18,.92); border:1px solid #68735b; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700; }
     .btn { background:#d9822b; color:#15110b; border:1px solid #7c4512; border-radius:7px; padding:6px 11px; font-size:12px; font-weight:800; cursor:pointer; }
-    .btn-g { background:#4d8b31; color:#fff; border-color:#264915; }
     .btn-r { background:#b83232; color:#fff; border-color:#4c1010; }
-    #panel { position:fixed; left:10px; bottom:10px; z-index:20; background:rgba(18,23,18,.94); border:1px solid #68735b; border-radius:10px; padding:10px 12px; min-width:290px; max-width:420px; font-size:12px; }
-    #diag { position:fixed; inset:96px 24px 120px; z-index:15; display:none; background:rgba(22,16,16,.96); border:2px solid #d9822b; border-radius:12px; padding:20px; overflow:auto; }
-    code { background:rgba(255,255,255,.08); padding:2px 5px; border-radius:4px; }
+    #err { position:fixed; left:10px; bottom:10px; z-index:40; background:#4a1414; border:2px solid #ff6b6b; padding:10px 12px; border-radius:8px; font-size:12px; display:none; max-width:460px; }
   </style>
 </head>
 <body>
   <div id="wrap"></div>
-
   <div class="hud">
     <div>
       <div class="pill" style="color:#f2be5c">ZOMBIE HOMESTEAD 3D</div>
       <div class="pill">🪙 <span id="gold">300</span></div>
-      <div class="pill">🥕 <span id="food">5</span></div>
-      <div class="pill">⚙️ <span id="scrap">30</span></div>
       <div class="pill">❤️ <span id="hp">100</span></div>
-      <div class="pill">🛡️ <span id="def">120</span></div>
       <div class="pill">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
     </div>
     <div>
       <button class="btn btn-r" id="waveBtn">Lancer vague</button>
-      <button class="btn btn-g" id="eatBtn">Manger (-1🥕 → +25❤️)</button>
-      <button class="btn" id="resetBtn">Reset</button>
+      <button class="btn" id="pauseBtn">Pause</button>
     </div>
   </div>
-
-  <div id="panel">
-    <div id="pTitle" style="font-weight:800;color:#f2be5c;margin-bottom:4px">Homestead</div>
-    <div id="pDesc" style="color:#d6dacb;margin-bottom:8px">Clique sur la Maison, l'Armurerie, une Tourelle, une Parcelle ou un Zombie.</div>
-    <div id="pActions" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-  </div>
-
-  <div id="diag">
-    <h2 style="margin:0 0 8px;color:#f2be5c">WebGL / Three.js n'a pas pu démarrer</h2>
-    <p id="diagMsg" style="margin:0 0 12px"></p>
-    <div id="artPreview" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div>
-  </div>
+  <div id="err"></div>
 
   <script type="module">
-    const ART = [
-      { label: 'Homestead', file: './Gemini_Generated_Image_9b8fc136f69aea20.jpeg' },
-      { label: 'Carte', file: './Gemini_Generated_Image_9b8fc136f69aea20 (1).jpeg' },
-      { label: 'Armurerie', file: './Gemini_Generated_Image_9b8fc136f69aea20 (2).jpeg' },
-      { label: 'Missions', file: './Gemini_Generated_Image_9b8fc136f69aea20 (3).jpeg' }
-    ];
-
-    const diag = document.getElementById('diag');
-    const diagMsg = document.getElementById('diagMsg');
-    const artPreview = document.getElementById('artPreview');
-
-    function showDiag(reason) {
-      diag.style.display = 'block';
-      diagMsg.innerHTML = `${reason} — vérifie l'onglet <code>Network</code> (statut des scripts CDN) ou l'accélération matérielle du navigateur.`;
-      artPreview.innerHTML = ART.map(a => `
-        <figure style="margin:0;background:#192019;border:1px solid #4c5642;border-radius:8px;overflow:hidden">
-          <img src="${encodeURI(a.file)}" alt="${a.label}" style="width:100%;height:120px;object-fit:cover;display:block" onerror="this.style.display='none'">
-          <figcaption style="padding:6px 8px;font-size:12px;font-weight:700">${a.label}</figcaption>
-        </figure>
-      `).join('');
-    }
+    const errBox = document.getElementById('err');
+    const showErr = (m) => { errBox.style.display = 'block'; errBox.textContent = String(m); };
+    window.addEventListener('error', e => showErr(e.message || e.error));
 
     let THREE, OrbitControls;
     try {
       THREE = await import('https://esm.sh/three@0.169.0');
       ({ OrbitControls } = await import('https://esm.sh/three@0.169.0/examples/jsm/controls/OrbitControls.js'));
-    } catch (err) {
-      showDiag(`Chargement ES Module impossible (${err.message || err})`);
-      throw err;
+    } catch (e) {
+      showErr('CDN ES Module bloqué : ' + e.message);
+      throw e;
     }
-
-    const testCanvas = document.createElement('canvas');
-    const gl = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
-    if (!gl) {
-      showDiag('Aucun contexte WebGL disponible sur cet appareil/navigateur.');
-      throw new Error('No WebGL');
-    }
-
-    const SAVE_KEY = 'zh_homestead_3d_v1';
-    const defState = () => ({
-      gold: 300, food: 5, scrap: 30, hp: 100, def: 120, wave: 1,
-      houseLv: 1, turretLv: 1, gunLv: 1,
-      plots: Array.from({ length: 6 }, (_, i) => ({ state: i < 2 ? 'growing' : 'empty', progress: i < 2 ? 0.35 : 0 }))
-    });
-    let S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defState();
-    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(S));
 
     const wrap = document.getElementById('wrap');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x131b17);
-    scene.fog = new THREE.FogExp2(0x131b17, 0.016);
 
-    const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 220);
-    camera.position.set(18, 16, 20);
+    const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 150);
+    camera.position.set(16, 14, 18);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.setSize(innerWidth, innerHeight);
-    renderer.shadowMap.enabled = true;
     wrap.appendChild(renderer.domElement);
+
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      paused = true;
+      showErr('Contexte WebGL perdu (GPU surchargée). Recharge la page.');
+    });
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI / 2.2;
 
-    scene.add(new THREE.HemisphereLight(0x9ab3be, 0x263122, 1.0));
-    const sun = new THREE.DirectionalLight(0xffe5b4, 1.6);
-    sun.position.set(14, 24, 12);
-    sun.castShadow = true;
-    scene.add(sun);
-
-    const texLoader = new THREE.TextureLoader();
-    const loadTex = (file, fallbackColor) => {
-      const mat = new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 0.85 });
-      texLoader.load(encodeURI(file), (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        mat.map = tex;
-        mat.color.setHex(0xffffff);
-        mat.needsUpdate = true;
-      }, undefined, () => {});
-      return mat;
-    };
-
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 20), new THREE.MeshStandardMaterial({ color: 0x3f4c34 }));
+    scene.add(new THREE.HemisphereLight(0x9ab3be, 0x263122, 1.1));
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 18), new THREE.MeshStandardMaterial({ color: 0x3f4c34 }));
     ground.position.y = -0.2;
-    ground.receiveShadow = true;
     scene.add(ground);
 
-    const pickables = [];
-    const tag = (obj, kind, extra = {}) => {
-      obj.traverse(c => { c.userData = { kind, ...extra }; });
-      pickables.push(obj);
+    const house = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.8, 3.8), new THREE.MeshStandardMaterial({ color: 0x7c5a3c }));
+    house.position.set(-4, 1.4, -3);
+    scene.add(house);
+
+    const zGeo = new THREE.BoxGeometry(0.8, 1.8, 0.6);
+    const zMat = new THREE.MeshStandardMaterial({ color: 0x658a58 });
+    const zombies = [];
+    let wave = 1, gold = 300, hp = 100, paused = false, spawnQueue = 0, spawnTimer = 0, rafId = 0;
+
+    function queueWave() {
+      spawnQueue = Math.min(20, 4 + wave * 2);
+    }
+
+    document.getElementById('waveBtn').onclick = queueWave;
+    document.getElementById('pauseBtn').onclick = (e) => {
+      paused = !paused;
+      e.target.textContent = paused ? 'Reprendre' : 'Pause';
     };
 
-    const house = new THREE.Group();
-    house.position.set(-4.6, 0, -3.6);
-    const hBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.8, 4.0), loadTex(ART[0].file, 0x7c5a3c));
-    hBody.position.y = 1.4; hBody.castShadow = true;
-    const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.0, 4), new THREE.MeshStandardMaterial({ color: 0x5c3724 }));
-    hRoof.position.y = 3.8; hRoof.rotation.y = Math.PI / 4;
-    const hTier = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 2.5), new THREE.MeshStandardMaterial({ color: 0xd9822b }));
-    hTier.position.y = 3.3; hTier.visible = false;
-    house.add(hBody, hRoof, hTier);
-    scene.add(house); tag(house, 'house');
-
-    const armory = new THREE.Group();
-    armory.position.set(3.6, 0, -4.4);
-    const aBody = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.1, 2.6), loadTex(ART[2].file, 0x525d4b));
-    aBody.position.y = 1.05; aBody.castShadow = true;
-    const gunBar = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.3, 0.35), new THREE.MeshStandardMaterial({ color: 0xf2be5c, metalness: 0.7 }));
-    gunBar.position.y = 2.35;
-    armory.add(aBody, gunBar);
-    scene.add(armory); tag(armory, 'armory');
-
-    const turrets = [];
-    [[-8.2, 5.2], [3.6, 6.8]].forEach(([x, z], idx) => {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.1, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x58634f }));
-      base.position.y = 0.9;
-      const head = new THREE.Group();
-      head.position.y = 2.0;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 1.4), new THREE.MeshStandardMaterial({ color: 0xd9822b }));
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x222620 }));
-      barrel.rotation.x = Math.PI / 2; barrel.position.z = 1.0;
-      head.add(box, barrel);
-      g.add(base, head);
-      scene.add(g); tag(g, 'turret', { idx });
-      turrets.push({ g, head, cd: 0 });
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
     });
 
-    const plotMeshes = [];
-    S.plots.forEach((p, i) => {
-      const g = new THREE.Group();
-      g.position.set(-4.2 + (i % 3) * 2.2, 0, 2.2 + Math.floor(i / 3) * 2.3);
-      const soil = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 1.9), new THREE.MeshStandardMaterial({ color: 0x4e3726 }));
-      soil.position.y = 0.15;
-      const plant = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
-      plant.position.y = 0.9; plant.scale.set(0.01, 0.01, 0.01);
-      g.add(soil, plant);
-      scene.add(g); tag(g, 'plot', { idx: i });
-      plotMeshes.push({ plant });
-    });
+    let last = performance.now(), hudAcc = 0;
+    queueWave();
 
-    const joe = new THREE.Group();
-    joe.position.set(0, 0, 1.2);
-    const jBody = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.5), new THREE.MeshStandardMaterial({ color: 0x4b74a8 }));
-    jBody.position.y = 1.0;
-    const jHead = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xe5b899 }));
-    jHead.position.y = 1.85;
-    joe.add(jBody, jHead);
-    scene.add(joe);
-    let joeTarget = new THREE.Vector3(0, 0, 1.2), joeCd = 0;
-
-    const zombies = [], tracers = [];
-    function spawnZombie() {
-      const a = Math.random() * Math.PI * 2, d = 18 + Math.random() * 4;
-      const m = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.55), new THREE.MeshStandardMaterial({ color: 0x658a58 }));
-      body.position.y = 0.9;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0x93b584 }));
-      head.position.y = 1.85;
-      m.add(body, head);
-      m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-      scene.add(m);
-      zombies.push({ mesh: m, hp: 40 + S.wave * 18, speed: 1.6 + Math.min(2.2, S.wave * 0.12), atkCd: 0 });
-    }
-    function spawnWave() { for (let i = 0; i < 5 + S.wave * 3; i++) setTimeout(spawnZombie, i * 320); }
-    function tracer(from, to, color = 0xffd166) {
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color }));
-      scene.add(line); tracers.push({ line, life: 0.14 });
-    }
-
-    const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
-    let dx = 0, dy = 0;
-    renderer.domElement.addEventListener('pointerdown', e => { dx = e.clientX; dy = e.clientY; });
-    renderer.domElement.addEventListener('pointerup', e => {
-      if (Math.hypot(e.clientX - dx, e.clientY - dy) > 6) return;
-      const r = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-      pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-
-      const zHits = raycaster.intersectObjects(zombies.map(z => z.mesh), true);
-      if (zHits.length) {
-        const z = zombies.find(x => x.mesh === zHits[0].object || x.mesh.children.includes(zHits[0].object));
-        if (z) {
-          z.hp -= 22 + S.gunLv * 14;
-          tracer(joe.position.clone().add(new THREE.Vector3(0, 1.2, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff6b6b);
-          return;
-        }
-      }
-      const hits = raycaster.intersectObjects(pickables, true);
-      if (hits.length) { openPanel(hits[0].object.userData); return; }
-      const gHit = raycaster.intersectObject(ground);
-      if (gHit.length) joeTarget.set(gHit[0].point.x, 0, gHit[0].point.z);
-    });
-
-    function mkBtn(label, fn, cls = '') {
-      const b = document.createElement('button'); b.className = `btn ${cls}`; b.textContent = label; b.onclick = fn; return b;
-    }
-    function openPanel(d) {
-      const title = document.getElementById('pTitle'), desc = document.getElementById('pDesc'), acts = document.getElementById('pActions');
-      acts.innerHTML = '';
-      if (d.kind === 'plot') {
-        const p = S.plots[d.idx];
-        title.textContent = `Parcelle #${d.idx + 1}`;
-        desc.textContent = p.state === 'empty' ? 'Vide' : p.state === 'ready' ? 'Mûre !' : `Croissance ${Math.round(p.progress * 100)}%`;
-        if (p.state === 'empty') acts.appendChild(mkBtn('Planter (15🪙)', () => { if (S.gold < 15) return; S.gold -= 15; p.state = 'growing'; p.progress = 0.08; save(); }));
-        if (p.state === 'ready') acts.appendChild(mkBtn('Récolter (+50🪙 +2🥕)', () => { S.gold += 50; S.food += 2; p.state = 'empty'; p.progress = 0; save(); }, 'btn-g'));
-      } else if (d.kind === 'house') {
-        title.textContent = `Maison Niv.${S.houseLv}`; desc.textContent = 'Ajoute un étage et renforce la défense.';
-        acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️)`, () => { if (S.gold < S.houseLv * 80 || S.scrap < 10) return; S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def += 45; save(); openPanel(d); }));
-      } else if (d.kind === 'turret') {
-        title.textContent = `Tourelle #${d.idx + 1} Niv.${S.turretLv}`; desc.textContent = 'Cadence et dégâts accrus.';
-        acts.appendChild(mkBtn(`Améliorer (${S.turretLv * 70}🪙, 12⚙️)`, () => { if (S.gold < S.turretLv * 70 || S.scrap < 12) return; S.gold -= S.turretLv * 70; S.scrap -= 12; S.turretLv++; save(); openPanel(d); }));
-      } else if (d.kind === 'armory') {
-        title.textContent = `Armurerie • Fusil Niv.${S.gunLv}`; desc.textContent = 'Augmente les tirs de Joe et tes clics.';
-        acts.appendChild(mkBtn(`Améliorer (${S.gunLv * 60}🪙, 8⚙️)`, () => { if (S.gold < S.gunLv * 60 || S.scrap < 8) return; S.gold -= S.gunLv * 60; S.scrap -= 8; S.gunLv++; save(); openPanel(d); }));
-      }
-    }
-
-    function syncHud() {
-      gold.textContent = S.gold; food.textContent = S.food; scrap.textContent = S.scrap;
-      hp.textContent = Math.round(S.hp); def.textContent = Math.round(S.def);
-      wave.textContent = S.wave; zCount.textContent = zombies.length;
-      const hs = 1 + (S.houseLv - 1) * 0.12; house.scale.set(hs, hs, hs); hTier.visible = S.houseLv >= 2;
-      const ts = 1 + (S.turretLv - 1) * 0.16; turrets.forEach(t => t.g.scale.set(ts, ts, ts));
-      const gs = 1 + (S.gunLv - 1) * 0.15; gunBar.scale.set(gs, gs, gs);
-      S.plots.forEach((p, i) => {
-        const pl = plotMeshes[i].plant;
-        if (p.state === 'empty') pl.scale.set(0.01, 0.01, 0.01);
-        else { const s = 0.25 + p.progress * 1.05; pl.scale.set(s, s, s); pl.material.color.setHex(p.state === 'ready' ? 0xf2be5c : 0x6ab04c); }
-      });
-    }
-
-    waveBtn.onclick = spawnWave;
-    eatBtn.onclick = () => { if (S.food < 1) return; S.food--; S.hp = Math.min(100, S.hp + 25); save(); };
-    resetBtn.onclick = () => { localStorage.removeItem(SAVE_KEY); S = defState(); save(); };
-
-    let last = performance.now(), hadZ = false;
     function loop(now) {
-      requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      S.plots.forEach(p => { if (p.state === 'growing') { p.progress += dt * 0.1; if (p.progress >= 1) { p.progress = 1; p.state = 'ready'; } } });
-      const jv = joeTarget.clone().sub(joe.position);
-      if (jv.length() > 0.25) { jv.normalize(); joe.position.addScaledVector(jv, 4.2 * dt); joe.lookAt(joeTarget.x, 0, joeTarget.z); }
-      joeCd -= dt;
-      if (zombies.length && joeCd <= 0) {
-        const z = zombies[0];
-        if (z.mesh.position.distanceTo(joe.position) < 16) {
-          joeCd = 0.5; z.hp -= 12 + S.gunLv * 8;
-          tracer(joe.position.clone().add(new THREE.Vector3(0, 1.2, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
+      rafId = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (!paused) {
+        if (spawnQueue > 0) {
+          spawnTimer -= dt;
+          if (spawnTimer <= 0 && zombies.length < 25) {
+            spawnTimer = 0.45;
+            spawnQueue--;
+            const a = Math.random() * Math.PI * 2;
+            const m = new THREE.Mesh(zGeo, zMat);
+            m.position.set(Math.cos(a) * 16, 0.9, Math.sin(a) * 16);
+            scene.add(m);
+            zombies.push({ m, hp: 30 + wave * 10 });
+          }
         }
-      }
-      turrets.forEach(t => {
-        t.cd -= dt; if (!zombies.length) return;
-        const z = zombies[0];
-        t.head.lookAt(z.mesh.position.x, 2, z.mesh.position.z);
-        if (t.cd <= 0) {
-          t.cd = Math.max(0.28, 1 - S.turretLv * 0.14); z.hp -= 12 + S.turretLv * 9;
-          tracer(t.g.position.clone().add(new THREE.Vector3(0, 2.1, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+
+        for (let i = zombies.length - 1; i >= 0; i--) {
+          const z = zombies[i];
+          const d = z.m.position.length();
+          if (d > 4.2) {
+            z.m.position.multiplyScalar(Math.max(0, (d - 1.8 * dt) / d));
+          } else {
+            hp = Math.max(0, hp - 3 * dt);
+            z.hp -= 22 * dt;
+          }
+          if (z.hp <= 0) {
+            scene.remove(z.m);
+            zombies.splice(i, 1);
+            gold += 15;
+          }
         }
-      });
-      for (let i = zombies.length - 1; i >= 0; i--) {
-        const z = zombies[i];
-        if (z.hp <= 0) { scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 20; S.scrap += 4; continue; }
-        const v = new THREE.Vector3(0, 0, 0).sub(z.mesh.position), d = v.length();
-        if (d > 5) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt); z.mesh.lookAt(0, 0, 0); }
-        else { z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
+
+        if (spawnQueue === 0 && zombies.length === 0) wave++;
       }
-      if (zombies.length > 0) hadZ = true; else if (hadZ) { hadZ = false; S.wave++; S.gold += 70; save(); }
-      for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].life -= dt; if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers.splice(i, 1); } }
-      syncHud(); controls.update(); renderer.render(scene, camera);
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      hudAcc += dt;
+      if (hudAcc >= 0.2) {
+        hudAcc = 0;
+        document.getElementById('gold').textContent = gold;
+        document.getElementById('hp').textContent = Math.round(hp);
+        document.getElementById('wave').textContent = wave;
+        document.getElementById('zCount').textContent = zombies.length;
+      }
     }
-    addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-    syncHud(); spawnWave(); requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
   </script>
 </body>
 </html>
