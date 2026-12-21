@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
-const SAVE_KEY = 'zh_vite_3d_v4';
+const SAVE_KEY = 'zh_vite_3d_v5';
 
 const ART = [
   { key: 'homestead', label: 'Homestead', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20.jpeg` },
@@ -16,6 +16,12 @@ const BUILD_COSTS = {
   plot:   { gold: 45,  scrap: 0,  label: 'Parcelle',     refundGold: 20, refundScrap: 0 },
   farm:   { gold: 110, scrap: 10, label: 'Enclos',       refundGold: 50, refundScrap: 4 },
   turret: { gold: 90,  scrap: 15, label: 'Mitrailleuse', refundGold: 40, refundScrap: 6 },
+};
+
+const ROLE_LABELS = {
+  garden: '🌱 Jardinier',
+  farm:   '🐄 Éleveur',
+  guard:  '🛡️ Garde',
 };
 
 // ================= UI STYLE HOMESTEAD =================
@@ -54,6 +60,7 @@ app.innerHTML = `
     <button class="tab" data-focus="armory">Armurerie</button>
     <button class="tab" data-focus="plots">Potager</button>
     <button class="tab" data-focus="farm">Élevage</button>
+    <button class="tab" data-focus="team">👥 Habitants</button>
   </div>
 
   <!-- Palette Mode Création -->
@@ -72,9 +79,9 @@ app.innerHTML = `
   </div>
 
   <!-- Inspecteur en bas à gauche -->
-  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(16,22,17,.92);border:1px solid #59664d;border-radius:10px;padding:10px 12px;min-width:270px;max-width:360px;font-size:12px;">
+  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(16,22,17,.92);border:1px solid #59664d;border-radius:10px;padding:10px 12px;min-width:270px;max-width:380px;font-size:12px;">
     <div id="inspTitle" style="font-weight:800;color:#f2be5c;margin-bottom:3px;">Homestead</div>
-    <div id="inspDesc" style="color:#d4dac9;margin-bottom:6px;">Clique sur la Maison, l'Armurerie, une Tourelle, une Parcelle, l'Élevage ou un Zombie.</div>
+    <div id="inspDesc" style="color:#d4dac9;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
     <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
     <div id="artGallery" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px;"></div>
   </div>
@@ -113,9 +120,8 @@ function addLog(author, text) {
   campLog.prepend(div);
   while (campLog.children.length > 10) campLog.lastChild.remove();
 }
-addLog('Alex_Gardien', 'Tu démarres niveau 1 : récolte et agrandis ton camp !');
-addLog('Marc_Surv', 'Clique sur la Maison pour agrandir la zone de construction.');
-addLog('Léa_Botaniste', 'Débloque et agrandis les parcelles pour gagner plus.');
+addLog('Alex_Gardien', 'Tu démarres niveau 1 : tes habitants travaillent selon leur rôle !');
+addLog('Léa_Botaniste', 'Ouvre l’onglet Habitants pour assigner Jardiniers, Éleveurs et Gardes.');
 
 // Galerie des 4 illustrations de référence
 const gallery = document.getElementById('artGallery');
@@ -148,11 +154,20 @@ const defaultPlots = () => ([
   { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false },
   { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false },
 ]);
+const defaultSurvivors = () => ([
+  { id: 'joe',   name: 'Joe',   role: 'guard',  modelIdx: 0 },
+  { id: 'lea',   name: 'Léa',   role: 'garden', modelIdx: 4 },
+  { id: 'marc',  name: 'Marc',  role: 'farm',   modelIdx: 1 },
+  { id: 'alex',  name: 'Alex',  role: 'guard',  modelIdx: 2 },
+  { id: 'sara',  name: 'Sara',  role: 'guard',  modelIdx: 5 },
+  { id: 'tom',   name: 'Tom',   role: 'guard',  modelIdx: 3 },
+]);
 const defaultState = () => ({
   gold: 160, food: 3, scrap: 15, hp: 100, def: 100,
   wave: 1, campLv: 1, houseLv: 1, turretLv: 1, gunLv: 1,
   plots: defaultPlots(),
   farm: defaultFarm(),
+  survivors: defaultSurvivors(),
   customBuildings: [] // { id, kind: 'plot'|'farm'|'turret', x, z, rotY, state, progress }
 });
 
@@ -163,6 +178,7 @@ try {
   if (!S.farm) S.farm = defaultFarm();
   else S.farm = { ...defaultFarm(), ...S.farm };
   if (!S.campLv) S.campLv = 1;
+  if (!Array.isArray(S.survivors) || !S.survivors.length) S.survivors = defaultSurvivors();
   if (!Array.isArray(S.customBuildings)) S.customBuildings = [];
 } catch {
   S = defaultState();
@@ -538,26 +554,70 @@ const turrets = [];
   turrets.push({ g, cooldown: 0 });
 });
 
-const joe = new THREE.Group();
-joe.position.set(1.2, 0, 2.2);
-scene.add(joe);
-let joeCd = 0;
-loadCachedGlb(`${BASE}assets/man_1.glb`, (model) => { fitModel(model, 2.1, 0, 0); joe.add(model); });
+// ================= HABITANTS AUTONOMES =================
+const survivorAgents = []; // { data, group, badge, target, cd, workTimer, phase }
 
-const survivorSpots = [
-  { url: SURVIVOR_MODELS[1], x: -8.2, z: 3.4, rot: 0.5 },
-  { url: SURVIVOR_MODELS[2], x: 5.5, z: -2.8, rot: -0.6 },
-  { url: SURVIVOR_MODELS[3], x: 7.4, z: 3.8, rot: -1.1 },
-  { url: SURVIVOR_MODELS[4], x: -3.2, z: 3.2, rot: 0.8 },
-  { url: SURVIVOR_MODELS[5], x: 2.8, z: -1.5, rot: -0.4 },
-];
-survivorSpots.forEach(s => {
-  const sg = new THREE.Group();
-  sg.position.set(s.x, 0, s.z);
-  sg.rotation.y = s.rot;
-  scene.add(sg);
-  loadCachedGlb(s.url, (model) => { fitModel(model, 2.0, 0, 0); sg.add(model); });
-});
+function createRoleColor(role) {
+  if (role === 'garden') return 0x67d96f;
+  if (role === 'farm') return 0xf2c14e;
+  return 0x5da9ff;
+}
+
+function buildSurvivors() {
+  survivorAgents.forEach(a => scene.remove(a.group));
+  survivorAgents.length = 0;
+
+  S.survivors.forEach((data, i) => {
+    const g = new THREE.Group();
+    const angle = (i / S.survivors.length) * Math.PI * 2;
+    g.position.set(Math.cos(angle) * 3.5, 0, Math.sin(angle) * 3.5);
+    g.userData = { kind: 'survivor', extra: { id: data.id } };
+
+    // Petit anneau au pied pour voir le rôle d'un coup d'œil
+    const badge = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.65, 16),
+      new THREE.MeshBasicMaterial({ color: createRoleColor(data.role), side: THREE.DoubleSide })
+    );
+    badge.rotation.x = -Math.PI / 2;
+    badge.position.y = 0.06;
+    g.add(badge);
+
+    // Fallback humain visible pendant le chargement GLB
+    const fb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 1.4, 0.4),
+      new THREE.MeshStandardMaterial({ color: createRoleColor(data.role) })
+    );
+    fb.position.y = 0.7; fb.castShadow = true;
+    g.add(fb);
+
+    const url = SURVIVOR_MODELS[data.modelIdx % SURVIVOR_MODELS.length];
+    loadCachedGlb(url, (model) => {
+      g.remove(fb);
+      fitModel(model, 2.0, 0, 0);
+      g.add(model);
+      tag(g, 'survivor', { id: data.id });
+    });
+
+    scene.add(g);
+    tag(g, 'survivor', { id: data.id });
+    survivorAgents.push({
+      data,
+      group: g,
+      badge,
+      target: new THREE.Vector3(g.position.x, 0, g.position.z),
+      cd: Math.random() * 0.6,
+      workTimer: 0,
+      phase: Math.random() * 6,
+      task: null
+    });
+  });
+}
+buildSurvivors();
+
+function updateSurvivorBadge(data) {
+  const agent = survivorAgents.find(a => a.data.id === data.id);
+  if (agent) agent.badge.material.color.setHex(createRoleColor(data.role));
+}
 
 const vehicleSpots = [
   { x: 6.5, z: 14.5, rot: -0.35 },
@@ -944,8 +1004,9 @@ renderer.domElement.addEventListener('pointerup', e => {
     const hit = zHits[0].object;
     const z = zombies.find(item => item.mesh === hit || item.mesh.children.includes(hit) || hit.parent === item.mesh);
     if (z) {
+      const shooter = survivorAgents[0]?.group || houseGroup;
       z.hp -= 18 + S.gunLv * 12;
-      fireTracer(joe.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff6b6b);
+      fireTracer(shooter.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff6b6b);
       return;
     }
   }
@@ -961,13 +1022,65 @@ function mkBtn(label, fn, cls = '') {
   return b;
 }
 
+function openTeamInspector() {
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  title.textContent = '👥 Gestion des habitants';
+  desc.textContent = 'Assigne chaque habitant au Jardin, à l’Élevage ou à la Défense.';
+  acts.innerHTML = '';
+
+  S.survivors.forEach(sv => {
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
+    const name = document.createElement('span');
+    name.textContent = `${sv.name}`;
+    name.style.fontWeight = '700';
+    row.appendChild(name);
+
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:4px;';
+    ['garden', 'farm', 'guard'].forEach(role => {
+      const b = document.createElement('button');
+      b.className = `btn ${sv.role === role ? (role === 'garden' ? 'btn-g' : role === 'guard' ? 'btn-b' : '') : ''}`;
+      b.style.cssText = `padding:3px 6px;font-size:10px;opacity:${sv.role === role ? '1' : '0.55'};`;
+      b.textContent = role === 'garden' ? '🌱' : role === 'farm' ? '🐄' : '🛡️';
+      b.title = ROLE_LABELS[role];
+      b.onclick = () => {
+        sv.role = role;
+        updateSurvivorBadge(sv);
+        save();
+        addLog('Équipe', `${sv.name} → ${ROLE_LABELS[role]}`);
+        openTeamInspector();
+      };
+      btns.appendChild(b);
+    });
+    row.appendChild(btns);
+    acts.appendChild(row);
+  });
+}
+
 function openInspector(d) {
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
   acts.innerHTML = '';
 
-  if (d.kind === 'custom') {
+  if (d.kind === 'survivor') {
+    const sv = S.survivors.find(x => x.id === d.id);
+    if (!sv) return;
+    title.textContent = `Habitant : ${sv.name}`;
+    desc.textContent = `Rôle actuel : ${ROLE_LABELS[sv.role]}`;
+    ['garden', 'farm', 'guard'].forEach(role => {
+      acts.appendChild(mkBtn(ROLE_LABELS[role], () => {
+        sv.role = role;
+        updateSurvivorBadge(sv);
+        save();
+        addLog('Équipe', `${sv.name} assigné : ${ROLE_LABELS[role]}`);
+        openInspector(d);
+      }, sv.role === role ? 'btn-g' : ''));
+    });
+  } else if (d.kind === 'custom') {
     const b = S.customBuildings.find(x => x.id === d.id);
     if (!b) return;
     const cost = BUILD_COSTS[b.kind];
@@ -1079,7 +1192,7 @@ function openInspector(d) {
     }));
   } else if (d.kind === 'armory') {
     title.textContent = `Armurerie • Fusil Niv.${S.gunLv}`;
-    desc.textContent = 'Augmente les dégâts de Joe et tes clics.';
+    desc.textContent = 'Augmente les dégâts de tes gardes et tes clics.';
     acts.appendChild(mkBtn(`Améliorer (${S.gunLv * 60}🪙, 8⚙️)`, () => {
       if (S.gold < S.gunLv * 60 || S.scrap < 8) return;
       S.gold -= S.gunLv * 60; S.scrap -= 8; S.gunLv++; save(); openInspector(d);
@@ -1092,6 +1205,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     const f = tab.dataset.focus;
+    if (f === 'team') { openTeamInspector(); return; }
     if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
     else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
     else if (f === 'plots') { controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
@@ -1145,8 +1259,117 @@ document.getElementById('resetBtn').onclick = () => {
   refreshPlotVisuals();
   rebuildAnimalsVisual();
   rebuildCustomBuildings();
+  buildSurvivors();
   addLog('Système', 'Partie réinitialisée (Départ Niveau 1).');
 };
+
+// ================= IA DES HABITANTS =================
+function moveAgentToward(agent, tx, tz, speed, dt) {
+  const dx = tx - agent.group.position.x;
+  const dz = tz - agent.group.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d > 0.25) {
+    agent.group.position.x += (dx / d) * Math.min(d, speed * dt);
+    agent.group.position.z += (dz / d) * Math.min(d, speed * dt);
+    agent.group.lookAt(tx, 0, tz);
+    agent.phase += dt * 8;
+    agent.group.position.y = Math.abs(Math.sin(agent.phase)) * 0.09;
+    return false;
+  }
+  agent.group.position.y = 0;
+  return true;
+}
+
+function findGardenTask() {
+  for (let i = 0; i < S.plots.length; i++) {
+    const p = S.plots[i];
+    if (p.unlocked && p.state === 'ready') {
+      return { type: 'base', idx: i, action: 'harvest', pos: plotMeshes[i].g.position };
+    }
+  }
+  for (const rt of customRuntime.values()) {
+    if (rt.data.kind === 'plot' && rt.data.state === 'ready') {
+      return { type: 'custom', id: rt.data.id, action: 'harvest', pos: rt.group.position };
+    }
+  }
+  for (let i = 0; i < S.plots.length; i++) {
+    const p = S.plots[i];
+    if (p.unlocked && p.state === 'empty' && S.gold >= 15) {
+      return { type: 'base', idx: i, action: 'plant', pos: plotMeshes[i].g.position };
+    }
+  }
+  return null;
+}
+
+function updateSurvivorsAI(dt) {
+  let activeFarmers = 0;
+
+  survivorAgents.forEach((agent, idx) => {
+    const role = agent.data.role;
+    agent.cd -= dt;
+
+    if (role === 'garden') {
+      if (!agent.task || (agent.task.type === 'base' && S.plots[agent.task.idx]?.state !== (agent.task.action === 'harvest' ? 'ready' : 'empty'))) {
+        agent.task = findGardenTask();
+      }
+      if (agent.task) {
+        const arrived = moveAgentToward(agent, agent.task.pos.x + 0.8, agent.task.pos.z + 0.8, 3.0, dt);
+        if (arrived) {
+          agent.workTimer += dt;
+          if (agent.workTimer >= 0.7) {
+            agent.workTimer = 0;
+            if (agent.task.type === 'base') {
+              const p = S.plots[agent.task.idx];
+              const sz = p.sizeLv || 1;
+              if (agent.task.action === 'harvest' && p.state === 'ready') {
+                S.gold += 45 * sz; S.food += 2 * sz; p.state = 'empty'; p.progress = 0; save();
+                addLog(agent.data.name, `Récolte auto #${agent.task.idx + 1} (+${45 * sz}🪙, +${2 * sz}🥕)`);
+              } else if (agent.task.action === 'plant' && p.state === 'empty' && S.gold >= 15) {
+                S.gold -= 15; p.state = 'growing'; p.progress = 0.05; save();
+                addLog(agent.data.name, `Plante auto #${agent.task.idx + 1} (-15🪙)`);
+              }
+            } else if (agent.task.type === 'custom') {
+              const b = S.customBuildings.find(x => x.id === agent.task.id);
+              if (b && b.state === 'ready') {
+                S.gold += 45; S.food += 2; b.state = 'growing'; b.progress = 0; save();
+                addLog(agent.data.name, 'Récolte auto sur parcelle ajoutée (+45🪙, +2🥕)');
+              }
+            }
+            agent.task = null;
+          }
+        }
+      } else {
+        // Patrouille tranquille près du potager
+        const px = -4.2 + Math.cos(performance.now() * 0.0007 + idx) * 2.1;
+        const pz = 3.5 + Math.sin(performance.now() * 0.0007 + idx) * 1.8;
+        moveAgentToward(agent, px, pz, 1.8, dt);
+      }
+    } else if (role === 'farm') {
+      activeFarmers++;
+      const t = performance.now() * 0.0009 + idx * 1.7;
+      const fx = farmGroup.position.x + Math.cos(t) * 2.6;
+      const fz = farmGroup.position.z + Math.sin(t) * 2.0;
+      moveAgentToward(agent, fx, fz, 2.2, dt);
+    } else {
+      // Garde : patrouille vers l'entrée et tire sur les zombies
+      const gx = -1.5 + (idx % 3) * 2.5 + Math.sin(performance.now() * 0.0008 + idx) * 1.2;
+      const gz = 5.5 + Math.cos(performance.now() * 0.0007 + idx) * 1.2;
+      if (zombies.length) {
+        const z = zombies[0];
+        agent.group.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
+        if (agent.cd <= 0) {
+          agent.cd = Math.max(0.42, 1.05 - S.gunLv * 0.1);
+          z.hp -= 8 + S.gunLv * 5;
+          fireTracer(agent.group.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
+        }
+      } else {
+        moveAgentToward(agent, gx, gz, 2.1, dt);
+      }
+    }
+  });
+
+  return activeFarmers;
+}
 
 const center = new THREE.Vector3(0, 0, 0);
 let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0;
@@ -1171,8 +1394,11 @@ function loop(now) {
     }
   });
 
+  const activeFarmers = updateSurvivorsAI(dt);
+  const farmBonus = 1 + activeFarmers * 0.35;
+
   const f = S.farm;
-  const farmRate = 0.03 + f.sheep * 0.015 + f.pigs * 0.02 + f.cows * 0.03 + f.horses * 0.025;
+  const farmRate = (0.03 + f.sheep * 0.015 + f.pigs * 0.02 + f.cows * 0.03 + f.horses * 0.025) * farmBonus;
   f.progress += dt * farmRate;
   if (f.progress >= 1) {
     f.progress = 0;
@@ -1199,7 +1425,7 @@ function loop(now) {
         plant.material.color.setHex(data.state === 'ready' ? 0xe6952e : 0x5da83c);
       }
     } else if (data.kind === 'farm') {
-      data.progress = (data.progress || 0) + dt * 0.04;
+      data.progress = (data.progress || 0) + dt * 0.04 * farmBonus;
       if (data.progress >= 1) {
         data.progress = 0;
         S.food += 1;
@@ -1216,15 +1442,6 @@ function loop(now) {
       }
     }
   });
-
-  joeCd -= dt;
-  if (zombies.length && joeCd <= 0) {
-    const z = zombies[0];
-    joe.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
-    joeCd = Math.max(0.32, 0.85 - S.gunLv * 0.1);
-    z.hp -= 10 + S.gunLv * 7;
-    fireTracer(joe.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
-  }
 
   turrets.forEach(t => {
     t.cooldown -= dt;
