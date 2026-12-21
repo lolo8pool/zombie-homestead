@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
-const SAVE_KEY = 'zh_vite_3d_v2';
+const SAVE_KEY = 'zh_vite_3d_v3';
 
 const ART = [
   { key: 'homestead', label: 'Homestead', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20.jpeg` },
@@ -11,6 +11,12 @@ const ART = [
   { key: 'armory', label: 'Armurerie', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20 (2).jpeg` },
   { key: 'missions', label: 'Missions', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20 (3).jpeg` }
 ];
+
+const BUILD_COSTS = {
+  plot:   { gold: 45,  scrap: 0,  label: 'Parcelle',     refundGold: 20, refundScrap: 0 },
+  farm:   { gold: 110, scrap: 10, label: 'Enclos',       refundGold: 50, refundScrap: 4 },
+  turret: { gold: 90,  scrap: 15, label: 'Mitrailleuse', refundGold: 40, refundScrap: 6 },
+};
 
 // ================= UI STYLE HOMESTEAD =================
 const app = document.getElementById('app');
@@ -33,6 +39,7 @@ app.innerHTML = `
       <div class="pill" style="color:#ff9b9b;border-color:#7d3a3a;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
       <button id="waveBtn" class="btn btn-r">⚠ Lancer vague</button>
       <button id="eatBtn" class="btn btn-g">Manger (-1🥕 → +25❤️)</button>
       <button id="repairBtn" class="btn">Réparer (-25🪙 → +50🛡️)</button>
@@ -47,6 +54,15 @@ app.innerHTML = `
     <button class="tab" data-focus="armory">Armurerie</button>
     <button class="tab" data-focus="plots">Potager</button>
     <button class="tab" data-focus="farm">Élevage</button>
+  </div>
+
+  <!-- Palette Mode Création -->
+  <div id="buildBar" style="position:fixed;top:94px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(18,26,20,.94);border:1px solid #6382a6;border-radius:10px;padding:7px 10px;">
+    <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
+    <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
+    <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
+    <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
+    <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
 
   <!-- Panneau droit style Chat / Journal -->
@@ -79,8 +95,11 @@ app.innerHTML = `
     .btn{background:#d9822b;color:#14110b;border:none;border-radius:7px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;}
     .btn-g{background:#4d8b31;color:#fff;}
     .btn-r{background:#b83232;color:#fff;}
+    .btn-b{background:#3c6e9c;color:#fff;}
     .tab{background:rgba(20,27,21,.88);color:#cbd1c0;border:1px solid #4c5742;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;}
     .tab.active{background:#3a4732;color:#f2be5c;border-color:#d9822b;}
+    .build-item{background:rgba(24,33,27,.95);color:#dce5de;border:1px solid #4e6658;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;}
+    .build-item.active{background:#2d5a43;color:#fff;border-color:#74e0a3;}
     .log-item{background:rgba(30,38,30,.9);border:1px solid #3f4a37;border-radius:6px;padding:6px;}
     @media (max-width: 900px){ #rightPanel{ display:none; } }
   </style>
@@ -95,8 +114,8 @@ function addLog(author, text) {
   while (campLog.children.length > 10) campLog.lastChild.remove();
 }
 addLog('Alex_Gardien', 'Ravitaillez les tourelles avant la prochaine vague !');
-addLog('Marc_Surv', 'Les véhicules sont garés le long de la route.');
-addLog('Léa_Botaniste', 'Surveillez les parcelles et l’enclos d’élevage.');
+addLog('Marc_Surv', 'Activez le Mode Création pour agrandir le camp.');
+addLog('Léa_Botaniste', 'Surveillez les parcelles et les enclos.');
 
 // Galerie des 4 illustrations de référence
 const gallery = document.getElementById('artGallery');
@@ -127,7 +146,8 @@ const defaultState = () => ({
   gold: 250, food: 4, scrap: 25, hp: 100, def: 150,
   wave: 1, houseLv: 1, turretLv: 1, gunLv: 1,
   plots: Array.from({ length: 6 }, (_, i) => ({ state: i < 2 ? 'growing' : 'empty', progress: i < 2 ? 0.45 : 0 })),
-  farm: defaultFarm()
+  farm: defaultFarm(),
+  customBuildings: [] // { id, kind: 'plot'|'farm'|'turret', x, z, rotY, state, progress }
 });
 
 let S;
@@ -136,6 +156,7 @@ try {
   if (!Array.isArray(S.plots) || S.plots.length !== 6) S = defaultState();
   if (!S.farm) S.farm = defaultFarm();
   else S.farm = { ...defaultFarm(), ...S.farm };
+  if (!Array.isArray(S.customBuildings)) S.customBuildings = [];
 } catch {
   S = defaultState();
 }
@@ -166,7 +187,7 @@ controls.maxPolarAngle = Math.PI / 2.2;
 controls.minDistance = 9;
 controls.maxDistance = 46;
 
-// Lumières (nuit / crépuscule avec projecteurs chauds)
+// Lumières
 scene.add(new THREE.HemisphereLight(0x88a8c4, 0x263122, 0.95));
 const moon = new THREE.DirectionalLight(0xd9e8ff, 1.2);
 moon.position.set(-18, 28, -14);
@@ -199,6 +220,15 @@ const campGround = new THREE.Mesh(
 campGround.position.y = -0.04;
 campGround.receiveShadow = true;
 scene.add(campGround);
+
+// Plan invisible pour le raycast du Mode Création
+const buildGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(24, 20),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+buildGround.rotation.x = -Math.PI / 2;
+buildGround.position.y = 0.05;
+scene.add(buildGround);
 
 const roadMat = new THREE.MeshStandardMaterial({ color: 0x62503b, roughness: 0.94 });
 const frontRoad = new THREE.Mesh(new THREE.BoxGeometry(50, 0.08, 6.5), roadMat);
@@ -282,14 +312,38 @@ addWatchtower(11.2, -9.2);
 addWatchtower(-11.2, 9.2);
 addWatchtower(11.2, 9.2);
 
-// ================= OUTILS GLB (TOUS CONSERVÉS) =================
+// ================= OUTILS GLB + CACHE =================
 const pickables = [];
 const tag = (obj, kind, extra = {}) => {
   obj.traverse(c => { c.userData = { kind, ...extra }; });
-  pickables.push(obj);
+  if (!pickables.includes(obj)) pickables.push(obj);
 };
 
 const gltfLoader = new GLTFLoader();
+const glbCache = new Map();
+
+function loadCachedGlb(url, onReady) {
+  const key = encodeURI(url);
+  if (glbCache.has(key)) {
+    const cached = glbCache.get(key);
+    if (cached === 'loading') return;
+    onReady(cached.clone(true));
+    return;
+  }
+  glbCache.set(key, 'loading');
+  gltfLoader.load(
+    key,
+    (gltf) => {
+      const root = gltf.scene;
+      root.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+      glbCache.set(key, root);
+      onReady(root.clone(true));
+    },
+    undefined,
+    () => { glbCache.delete(key); }
+  );
+}
+
 function fitModel(obj, targetSize, yOffset = 0, rotY = 0) {
   const box = new THREE.Box3().setFromObject(obj);
   const size = new THREE.Vector3();
@@ -306,19 +360,16 @@ function fitModel(obj, targetSize, yOffset = 0, rotY = 0) {
 
 function tryLoadGlb(url, parent, fallbackMesh, targetSize = 3.5, yOffset = 0, rotY = 0) {
   parent.add(fallbackMesh);
-  gltfLoader.load(url, (gltf) => {
+  loadCachedGlb(url, (model) => {
     parent.remove(fallbackMesh);
-    const model = gltf.scene;
-    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
     fitModel(model, targetSize, yOffset, rotY);
     parent.add(model);
     tag(parent, parent.userData.kind, parent.userData.extra);
-  }, undefined, () => {});
+  });
 }
 
-// ================= NATURE GLB (APRÈS gltfLoader & fitModel) =================
+// ================= NATURE GLB =================
 const NATURE_DIR = `${BASE}assets/nature/`;
-
 const NATURE_TREES = [`${NATURE_DIR}Dead Tree.glb`];
 const NATURE_BUSHES = [
   `${NATURE_DIR}Bush.glb`,
@@ -345,23 +396,11 @@ function placeNatureGlb(url, x, z, size, rotY, fallback) {
   if (fallback) g.add(fallback);
   scene.add(g);
 
-  gltfLoader.load(
-    encodeURI(url),
-    (gltf) => {
-      if (fallback) g.remove(fallback);
-      const model = gltf.scene;
-      model.traverse((c) => {
-        if (c.isMesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-        }
-      });
-      fitModel(model, size, 0, 0);
-      g.add(model);
-    },
-    undefined,
-    () => {}
-  );
+  loadCachedGlb(url, (model) => {
+    if (fallback) g.remove(fallback);
+    fitModel(model, size, 0, 0);
+    g.add(model);
+  });
 }
 
 for (let i = 0; i < 20; i++) {
@@ -424,7 +463,7 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
   const list = Array.isArray(urls) ? urls : [urls];
   const tryNext = (index) => {
     if (index >= list.length) return;
-    gltfLoader.load(list[index], (gltf) => {
+    gltfLoader.load(encodeURI(list[index]), (gltf) => {
       const model = gltf.scene;
       model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
       fitModel(model, targetSize, yOffset, rotY);
@@ -488,12 +527,7 @@ const joe = new THREE.Group();
 joe.position.set(1.2, 0, 2.2);
 scene.add(joe);
 let joeCd = 0;
-gltfLoader.load(`${BASE}assets/man_1.glb`, (gltf) => {
-  const model = gltf.scene;
-  model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-  fitModel(model, 2.1, 0, 0);
-  joe.add(model);
-}, undefined, () => {});
+loadCachedGlb(`${BASE}assets/man_1.glb`, (model) => { fitModel(model, 2.1, 0, 0); joe.add(model); });
 
 const survivorSpots = [
   { url: SURVIVOR_MODELS[1], x: -8.2, z: 3.4, rot: 0.5 },
@@ -507,12 +541,7 @@ survivorSpots.forEach(s => {
   sg.position.set(s.x, 0, s.z);
   sg.rotation.y = s.rot;
   scene.add(sg);
-  gltfLoader.load(s.url, (gltf) => {
-    const model = gltf.scene;
-    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-    fitModel(model, 2.0, 0, 0);
-    sg.add(model);
-  }, undefined, () => {});
+  loadCachedGlb(s.url, (model) => { fitModel(model, 2.0, 0, 0); sg.add(model); });
 });
 
 const vehicleSpots = [
@@ -531,12 +560,7 @@ VEHICLE_MODELS.forEach((url, i) => {
   vGroup.position.set(sp.x, 0, sp.z);
   vGroup.rotation.y = sp.rot;
   scene.add(vGroup);
-  gltfLoader.load(url, (gltf) => {
-    const model = gltf.scene;
-    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-    fitModel(model, 3.6, 0, 0);
-    vGroup.add(model);
-  }, undefined, () => {});
+  loadCachedGlb(url, (model) => { fitModel(model, 3.6, 0, 0); vGroup.add(model); });
 });
 
 function applyVisualUpgrades(state) {
@@ -562,7 +586,7 @@ function applyVisualUpgrades(state) {
   });
 }
 
-// Parcelles (potager devant la maison)
+// Parcelles initiales
 const plotMeshes = [];
 S.plots.forEach((p, i) => {
   const col = i % 3, row = Math.floor(i / 3);
@@ -578,7 +602,7 @@ S.plots.forEach((p, i) => {
   plotMeshes.push({ plant });
 });
 
-// ================= ÉLEVAGE (FARM ANIMAL PACK-GLB) =================
+// ================= ÉLEVAGE PRINCIPAL =================
 const ANIMAL_DIR = `${BASE}assets/Farm Animal Pack-glb/`;
 const ANIMAL_FILES = {
   sheep: `${ANIMAL_DIR}Sheep.glb`,
@@ -595,22 +619,18 @@ const penFloor = new THREE.Mesh(
   new THREE.BoxGeometry(5.6, 0.14, 4.4),
   new THREE.MeshStandardMaterial({ color: 0x4a422c, roughness: 0.95 })
 );
-penFloor.position.y = 0.07;
-penFloor.receiveShadow = true;
+penFloor.position.y = 0.07; penFloor.receiveShadow = true;
 farmGroup.add(penFloor);
 
 const fenceMat = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.88 });
-const fenceParts = [
+[
   [0, -2.15, 5.6, 0.18, 0],
   [0, 2.15, 5.6, 0.18, 0],
   [-2.75, 0, 4.3, 0.18, Math.PI / 2],
   [2.75, 0, 4.3, 0.18, Math.PI / 2],
-];
-fenceParts.forEach(([x, z, len, thick, rot]) => {
+].forEach(([x, z, len, thick, rot]) => {
   const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.65, thick), fenceMat);
-  rail.position.set(x, 0.45, z);
-  rail.rotation.y = rot;
-  rail.castShadow = true;
+  rail.position.set(x, 0.45, z); rail.rotation.y = rot; rail.castShadow = true;
   farmGroup.add(rail);
 });
 
@@ -633,31 +653,86 @@ function rebuildAnimalsVisual() {
     const holder = new THREE.Group();
     holder.position.set(sp.x, 0.14, sp.z);
     holder.rotation.y = idx * 0.85;
-
     const fallback = new THREE.Mesh(
       new THREE.BoxGeometry(sp.size * 0.7, sp.size * 0.5, sp.size * 0.45),
       new THREE.MeshStandardMaterial({ color: sp.color, roughness: 0.85 })
     );
-    fallback.position.y = sp.size * 0.25;
-    fallback.castShadow = true;
+    fallback.position.y = sp.size * 0.25; fallback.castShadow = true;
     holder.add(fallback);
-
-    gltfLoader.load(
-      encodeURI(sp.url),
-      (gltf) => {
-        holder.remove(fallback);
-        const model = gltf.scene;
-        model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-        fitModel(model, sp.size, 0, 0);
-        holder.add(model);
-      },
-      undefined,
-      () => {}
-    );
+    loadCachedGlb(sp.url, (model) => {
+      holder.remove(fallback);
+      fitModel(model, sp.size, 0, 0);
+      holder.add(model);
+    });
     animalsMeshGroup.add(holder);
   });
 }
 rebuildAnimalsVisual();
+
+// ================= STRUCTURES PERSONNALISÉES (MODE CRÉATION) =================
+const customRuntime = new Map(); // id -> { data, group, plant, cooldown }
+
+function removePickableTree(obj) {
+  const idx = pickables.indexOf(obj);
+  if (idx !== -1) pickables.splice(idx, 1);
+}
+
+function buildCustomVisual(data) {
+  const g = new THREE.Group();
+  g.position.set(data.x, 0, data.z);
+  g.rotation.y = data.rotY || 0;
+  let plant = null;
+
+  if (data.kind === 'plot') {
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
+    soil.position.y = 0.12; soil.receiveShadow = true;
+    plant = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
+    plant.position.y = 0.48; plant.scale.set(0.01, 0.01, 0.01);
+    g.add(soil, plant);
+    tag(g, 'custom', { id: data.id });
+  } else if (data.kind === 'farm') {
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a422c, roughness: 0.95 }));
+    floor.position.y = 0.07; floor.receiveShadow = true;
+    g.add(floor);
+    [
+      [0, -1.55, 3.8, 0.16, 0],
+      [0, 1.55, 3.8, 0.16, 0],
+      [-1.85, 0, 3.1, 0.16, Math.PI / 2],
+      [1.85, 0, 3.1, 0.16, Math.PI / 2],
+    ].forEach(([x, z, len, thick, rot]) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, thick), fenceMat);
+      rail.position.set(x, 0.4, z); rail.rotation.y = rot; rail.castShadow = true;
+      g.add(rail);
+    });
+    const fb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8 }));
+    fb.position.set(-0.6, 0.45, 0); fb.castShadow = true;
+    g.add(fb);
+    loadCachedGlb(ANIMAL_FILES.sheep, (m) => { g.remove(fb); fitModel(m, 1.15, 0.14, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
+    tag(g, 'custom', { id: data.id });
+  } else if (data.kind === 'turret') {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
+    pad.position.y = 0.14; pad.receiveShadow = true;
+    g.add(pad);
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
+    fb.position.y = 0.7; fb.castShadow = true;
+    g.add(fb);
+    loadCachedGlb(`${BASE}assets/turret.glb`, (m) => { g.remove(fb); fitModel(m, 2.0, 0.28, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
+    tag(g, 'custom', { id: data.id });
+  }
+
+  scene.add(g);
+  customRuntime.set(data.id, { data, group: g, plant, cooldown: 0 });
+}
+
+function rebuildCustomBuildings() {
+  customRuntime.forEach(({ group }) => {
+    scene.remove(group);
+    removePickableTree(group);
+  });
+  customRuntime.clear();
+  S.customBuildings.forEach(buildCustomVisual);
+}
+rebuildCustomBuildings();
 
 // ================= ZOMBIES & COMBAT =================
 const zombies = [];
@@ -676,13 +751,11 @@ function spawnZombie() {
   scene.add(m);
 
   const zUrl = ZOMBIE_MODELS[Math.floor(Math.random() * ZOMBIE_MODELS.length)];
-  gltfLoader.load(zUrl, (gltf) => {
-    const model = gltf.scene;
-    model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  loadCachedGlb(zUrl, (model) => {
     fitModel(model, 2.1, 0, 0);
     m.remove(body);
     m.add(model);
-  }, undefined, () => {});
+  });
 
   zombies.push({ mesh: m, hp: 35 + S.wave * 15, speed: 1.5 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
 }
@@ -700,233 +773,83 @@ function fireTracer(from, to, color = 0xffd166) {
   tracers.push({ line, life: 0.12 });
 }
 
+// ================= MODE CRÉATION (FANTÔME & GRILLE) =================
+let buildMode = false;
+let buildKind = 'plot';
+let buildRotY = 0;
+let buildGhostPos = null;
+let buildValid = false;
+
+const ghostMat = new THREE.MeshBasicMaterial({ color: 0x4dff88, wireframe: true, transparent: true, opacity: 0.9 });
+const ghostMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 2.2), ghostMat);
+ghostMesh.visible = false;
+scene.add(ghostMesh);
+
+function snapVal(v) {
+  const step = 2.0;
+  return Math.round(v / step) * step;
+}
+
+function canPlaceAt(x, z, kind) {
+  if (Math.abs(x) > 9.6 || Math.abs(z) > 8.0) return false;
+  if (Math.abs(x - 1.2) < 2.2 && z > -1 && z < 9.5) return false;
+  const minDist = kind === 'farm' ? 4.2 : 2.3;
+  const fixed = [
+    houseGroup.position,
+    armoryGroup.position,
+    farmGroup.position,
+    ...turrets.map(t => t.g.position),
+    ...S.customBuildings.map(b => new THREE.Vector3(b.x, 0, b.z)),
+  ];
+  return fixed.every(p => Math.hypot(p.x - x, p.z - z) >= minDist);
+}
+
+function setBuildMode(active) {
+  buildMode = active;
+  document.getElementById('buildBar').style.display = active ? 'flex' : 'none';
+  document.getElementById('buildToggleBtn').classList.toggle('active', active);
+  ghostMesh.visible = active;
+  if (!active) buildGhostPos = null;
+}
+
+document.getElementById('buildToggleBtn').onclick = () => setBuildMode(!buildMode);
+document.getElementById('rotateBuildBtn').onclick = () => {
+  buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
+  ghostMesh.rotation.y = buildRotY;
+};
+document.querySelectorAll('.build-item').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    buildKind = btn.dataset.build;
+    const s = buildKind === 'farm' ? 3.6 : 2.1;
+    ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
+  };
+});
+
+window.addEventListener('keydown', (e) => {
+  if (!buildMode) return;
+  if (e.key === 'Escape') setBuildMode(false);
+  if (e.key.toLowerCase() === 'r') {
+    buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
+    ghostMesh.rotation.y = buildRotY;
+  }
+});
+
 // Raycasting
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let down = { x: 0, y: 0 };
 
-renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-renderer.domElement.addEventListener('pointerup', e => {
-  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!buildMode) return;
   const r = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
   pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-
-  const zHits = raycaster.intersectObjects(zombies.map(z => z.mesh), true);
-  if (zHits.length) {
-    const hit = zHits[0].object;
-    const z = zombies.find(item => item.mesh === hit || item.mesh.children.includes(hit) || hit.parent === item.mesh);
-    if (z) {
-      z.hp -= 18 + S.gunLv * 12;
-      fireTracer(joe.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff6b6b);
-      return;
-    }
-  }
-  const hits = raycaster.intersectObjects(pickables, true);
-  if (hits.length) openInspector(hits[0].object.userData);
-});
-
-function mkBtn(label, fn, cls = '') {
-  const b = document.createElement('button');
-  b.className = `btn ${cls}`;
-  b.textContent = label;
-  b.onclick = fn;
-  return b;
-}
-
-function openInspector(d) {
-  const title = document.getElementById('inspTitle');
-  const desc = document.getElementById('inspDesc');
-  const acts = document.getElementById('inspActions');
-  acts.innerHTML = '';
-
-  if (d.kind === 'plot') {
-    const p = S.plots[d.idx];
-    title.textContent = `Parcelle #${d.idx + 1}`;
-    desc.textContent = p.state === 'empty' ? 'Vide.' : p.state === 'ready' ? 'Mûre !' : `Croissance ${Math.round(p.progress * 100)}%`;
-    if (p.state === 'empty') acts.appendChild(mkBtn('Planter (15🪙)', () => { if (S.gold < 15) return; S.gold -= 15; p.state = 'growing'; p.progress = 0.05; save(); }));
-    if (p.state === 'ready') acts.appendChild(mkBtn('Récolter (+45🪙 +2🥕)', () => { S.gold += 45; S.food += 2; p.state = 'empty'; p.progress = 0; save(); addLog('Potager', 'Récolte terminée (+45🪙, +2🥕).'); }, 'btn-g'));
-  } else if (d.kind === 'farm') {
-    const f = S.farm;
-    title.textContent = `Élevage • Cycle ${Math.round(f.progress * 100)}%`;
-    desc.textContent = `🐑 ${f.sheep} • 🐷 ${f.pigs} • 🐄 ${f.cows} • 🐎 ${f.horses}`;
-    acts.appendChild(mkBtn('+ Mouton (30🪙)', () => { if (S.gold < 30) return; S.gold -= 30; f.sheep++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    acts.appendChild(mkBtn('+ Cochon (55🪙)', () => { if (S.gold < 55) return; S.gold -= 55; f.pigs++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    acts.appendChild(mkBtn('+ Vache (95🪙, 5⚙️)', () => { if (S.gold < 95 || S.scrap < 5) return; S.gold -= 95; S.scrap -= 5; f.cows++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    acts.appendChild(mkBtn('+ Cheval (120🪙, 8⚙️)', () => { if (S.gold < 120 || S.scrap < 8) return; S.gold -= 120; S.scrap -= 8; f.horses++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-  } else if (d.kind === 'house') {
-    title.textContent = `Maison Niv.${S.houseLv}`;
-    desc.textContent = 'Renforce la défense et fait évoluer le bâtiment.';
-    acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️)`, () => {
-      if (S.gold < S.houseLv * 80 || S.scrap < 10) return;
-      S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def = Math.min(350, S.def + 45); save(); openInspector(d);
-    }));
-  } else if (d.kind === 'turret') {
-    title.textContent = `Tourelle #${d.idx + 1} Niv.${S.turretLv}`;
-    desc.textContent = 'Cadence et dégâts accrus.';
-    acts.appendChild(mkBtn(`Améliorer (${S.turretLv * 70}🪙, 12⚙️)`, () => {
-      if (S.gold < S.turretLv * 70 || S.scrap < 12) return;
-      S.gold -= S.turretLv * 70; S.scrap -= 12; S.turretLv++; save(); openInspector(d);
-    }));
-  } else if (d.kind === 'armory') {
-    title.textContent = `Armurerie • Fusil Niv.${S.gunLv}`;
-    desc.textContent = 'Augmente les dégâts de Joe et tes clics.';
-    acts.appendChild(mkBtn(`Améliorer (${S.gunLv * 60}🪙, 8⚙️)`, () => {
-      if (S.gold < S.gunLv * 60 || S.scrap < 8) return;
-      S.gold -= S.gunLv * 60; S.scrap -= 8; S.gunLv++; save(); openInspector(d);
-    }));
-  }
-}
-
-document.querySelectorAll('.tab').forEach(tab => {
-  tab.onclick = () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    const f = tab.dataset.focus;
-    if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
-    else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
-    else if (f === 'plots') { controls.target.set(-3.5, 0.5, 3.3); camera.position.set(4, 10, 14); }
-    else if (f === 'farm') { controls.target.set(6.2, 0.8, 2.5); camera.position.set(14, 8, 11); }
-    else { controls.target.set(0, 1.2, 0); camera.position.set(22, 18, 24); }
-  };
-});
-
-function syncHud() {
-  document.getElementById('gold').textContent = S.gold;
-  document.getElementById('food').textContent = S.food;
-  document.getElementById('scrap').textContent = S.scrap;
-  document.getElementById('hp').textContent = Math.round(S.hp);
-  document.getElementById('def').textContent = Math.round(S.def);
-  document.getElementById('wave').textContent = S.wave;
-  document.getElementById('zCount').textContent = zombies.length;
-
-  S.plots.forEach((p, i) => {
-    const pl = plotMeshes[i].plant;
-    if (p.state === 'empty') pl.scale.set(0.01, 0.01, 0.01);
-    else {
-      const s = 0.45 + p.progress * 0.9;
-      pl.scale.set(s, s * 0.8, s);
-      pl.material.color.setHex(p.state === 'ready' ? 0xe6952e : 0x5da83c);
-    }
-  });
-}
-
-document.getElementById('waveBtn').onclick = queueWave;
-document.getElementById('eatBtn').onclick = () => {
-  if (S.food < 1) return;
-  S.food--;
-  S.hp = Math.min(100, S.hp + 25);
-  if (S.hp > 0) window._gameOverLogged = false;
-  save();
-};
-document.getElementById('repairBtn').onclick = () => {
-  if (S.gold < 25 || S.def >= 150) return;
-  S.gold -= 25;
-  S.def = Math.min(150, S.def + 50);
-  save();
-};
-document.getElementById('resetBtn').onclick = () => {
-  localStorage.removeItem(SAVE_KEY);
-  S = defaultState();
-  window._gameOverLogged = false;
-  save();
-  applyVisualUpgrades(S);
-  rebuildAnimalsVisual();
-  addLog('Système', 'Partie réinitialisée.');
-};
-
-const center = new THREE.Vector3(0, 0, 0);
-let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0;
-
-function loop(now) {
-  requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-
-  upgradeAcc += dt;
-  if (upgradeAcc >= 1) { upgradeAcc = 0; applyVisualUpgrades(S); }
-
-  if (spawnQueue > 0) {
-    spawnTimer -= dt;
-    if (spawnTimer <= 0) { spawnTimer = 0.35; spawnQueue--; spawnZombie(); }
-  }
-
-  S.plots.forEach(p => { if (p.state === 'growing') { p.progress += dt * 0.12; if (p.progress >= 1) { p.progress = 1; p.state = 'ready'; } } });
-
-  const f = S.farm;
-  const farmRate = 0.03 + f.sheep * 0.015 + f.pigs * 0.02 + f.cows * 0.03 + f.horses * 0.025;
-  f.progress += dt * farmRate;
-  if (f.progress >= 1) {
-    f.progress = 0;
-    const foodGain = 1 + Math.floor(f.sheep * 0.5) + f.cows;
-    const goldGain = f.pigs * 12 + f.cows * 18 + f.horses * 24;
-    const scrapGain = (f.cows + f.horses) >= 2 ? 2 : 0;
-    S.food += foodGain;
-    S.gold += goldGain;
-    S.scrap += scrapGain;
-    addLog('Élevage', `Récolte : +${foodGain}🥕, +${goldGain}🪙${scrapGain ? `, +${scrapGain}⚙️` : ''}.`);
-  }
-
-  joeCd -= dt;
-  if (zombies.length && joeCd <= 0) {
-    const z = zombies[0];
-    joe.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
-    joeCd = Math.max(0.32, 0.85 - S.gunLv * 0.1);
-    z.hp -= 10 + S.gunLv * 7;
-    fireTracer(joe.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
-  }
-
-  turrets.forEach(t => {
-    t.cooldown -= dt;
-    if (!zombies.length) return;
-    const z = zombies[0];
-    t.g.lookAt(z.mesh.position.x, t.g.position.y, z.mesh.position.z);
-    if (t.cooldown <= 0) {
-      t.cooldown = Math.max(0.28, 1.1 - S.turretLv * 0.15);
-      z.hp -= 12 + S.turretLv * 9;
-      fireTracer(t.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
-    }
-  });
-
-  for (let i = zombies.length - 1; i >= 0; i--) {
-    const z = zombies[i];
-    if (z.hp <= 0) { scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 18; S.scrap += 3; continue; }
-    const v = center.clone().sub(z.mesh.position), d = v.length();
-    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt); z.mesh.lookAt(0, 0, 0); z.phase += dt * 7; z.mesh.position.y = Math.abs(Math.sin(z.phase)) * 0.12; }
-    else { z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
-  }
-
-  if (S.hp <= 0) {
-    S.hp = 0;
-    if (!window._gameOverLogged) {
-      window._gameOverLogged = true;
-      addLog('Alerte', 'Le camp est tombé ! Clique sur Reset ou soigne-toi.');
-    }
-  }
-
-  if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
-  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; save(); addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); }
-
-  for (let i = tracers.length - 1; i >= 0; i--) {
-    tracers[i].life -= dt;
-    if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers.splice(i, 1); }
-  }
-
-  controls.update();
-  renderer.render(scene, camera);
-
-  hudAcc += dt;
-  if (hudAcc >= 0.15) { hudAcc = 0; syncHud(); }
-}
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-applyVisualUpgrades(S);
-syncHud();
-queueWave();
-requestAnimationFrame(loop);
+  const hit = raycaster.intersectObject(buildGround)[0];
+  if (!hit) { ghostMesh.visible = false; buildGhostPos = null; return; }
+  const x = snapVal(hit.point.x);
+  const z = snapVal(hit.point.z);
+  buildGhostPos = { x, z };
+  buildValid = canPlaceAt(x, z, buildKind);
