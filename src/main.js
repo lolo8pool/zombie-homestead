@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
-const SAVE_KEY = 'zh_vite_3d_v5';
+const SAVE_KEY = 'zh_vite_3d_v6';
 
 const ART = [
   { key: 'homestead', label: 'Homestead', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20.jpeg` },
@@ -24,7 +24,7 @@ const ROLE_LABELS = {
   guard:  '🛡️ Garde',
 };
 
-// ================= UI STYLE HOMESTEAD =================
+// ================= UI =================
 const app = document.getElementById('app');
 app.style.cssText = 'position:fixed;inset:0;overflow:hidden;background:#0c110d;color:#f2eee4;font-family:system-ui,sans-serif;';
 
@@ -53,7 +53,7 @@ app.innerHTML = `
     </div>
   </div>
 
-  <!-- Onglets de navigation -->
+  <!-- Onglets -->
   <div style="position:fixed;top:56px;left:12px;z-index:22;display:flex;gap:6px;flex-wrap:wrap;">
     <button class="tab active" data-focus="all">Tableau de bord</button>
     <button class="tab" data-focus="house">Maison</button>
@@ -72,17 +72,17 @@ app.innerHTML = `
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
 
-  <!-- Panneau droit style Chat / Journal -->
+  <!-- Journal -->
   <div id="rightPanel" style="position:fixed;top:56px;right:12px;bottom:72px;width:230px;z-index:20;background:rgba(16,22,17,.88);border:1px solid #4d5943;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:11px;backdrop-filter:blur(4px);">
     <div style="font-weight:800;color:#f2be5c;border-bottom:1px solid #3c4635;padding-bottom:6px;">Journal du camp [Vigilants]</div>
     <div id="campLog" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;color:#d6dccb;"></div>
   </div>
 
-  <!-- Inspecteur en bas à gauche -->
-  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(16,22,17,.92);border:1px solid #59664d;border-radius:10px;padding:10px 12px;min-width:270px;max-width:380px;font-size:12px;">
+  <!-- Inspecteur -->
+  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(16,22,17,.94);border:1px solid #59664d;border-radius:10px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;">
     <div id="inspTitle" style="font-weight:800;color:#f2be5c;margin-bottom:3px;">Homestead</div>
     <div id="inspDesc" style="color:#d4dac9;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
-    <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px;"></div>
     <div id="artGallery" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px;"></div>
   </div>
 
@@ -120,10 +120,10 @@ function addLog(author, text) {
   campLog.prepend(div);
   while (campLog.children.length > 10) campLog.lastChild.remove();
 }
-addLog('Alex_Gardien', 'Tu démarres niveau 1 : tes habitants travaillent selon leur rôle !');
-addLog('Léa_Botaniste', 'Ouvre l’onglet Habitants pour assigner Jardiniers, Éleveurs et Gardes.');
+addLog('Alex_Gardien', 'Camp prêt : tes habitants travaillent selon leur rôle.');
+addLog('Léa_Botaniste', 'Clique sur un habitant ou l’onglet Habitants pour changer son métier.');
 
-// Galerie des 4 illustrations de référence
+// Galerie
 const gallery = document.getElementById('artGallery');
 const modal = document.getElementById('artModal');
 const modalImg = document.getElementById('modalImg');
@@ -146,7 +146,7 @@ gallery.querySelectorAll('button').forEach(btn => {
   };
 });
 
-// ================= ÉTAT PERSISTANT (DÉPART NIVEAU 1) =================
+// ================= ÉTAT PERSISTANT =================
 const defaultFarm = () => ({ level: 1, penLv: 1, sheep: 1, pigs: 0, cows: 0, horses: 0, progress: 0 });
 const defaultPlots = () => ([
   { state: 'growing', progress: 0.35, sizeLv: 1, unlocked: true },
@@ -168,7 +168,7 @@ const defaultState = () => ({
   plots: defaultPlots(),
   farm: defaultFarm(),
   survivors: defaultSurvivors(),
-  customBuildings: [] // { id, kind: 'plot'|'farm'|'turret', x, z, rotY, state, progress }
+  customBuildings: []
 });
 
 let S;
@@ -210,7 +210,6 @@ controls.maxPolarAngle = Math.PI / 2.2;
 controls.minDistance = 9;
 controls.maxDistance = 46;
 
-// Lumières
 scene.add(new THREE.HemisphereLight(0x88a8c4, 0x263122, 0.95));
 const moon = new THREE.DirectionalLight(0xd9e8ff, 1.2);
 moon.position.set(-18, 28, -14);
@@ -226,7 +225,7 @@ const warmGlow = new THREE.PointLight(0xffcb80, 2.2, 22);
 warmGlow.position.set(-4, 5, -3);
 scene.add(warmGlow);
 
-// ================= DÉCOR DU CAMP FORTIFIÉ =================
+// ================= DÉCOR =================
 const outerGround = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 140),
   new THREE.MeshStandardMaterial({ color: 0x293326, roughness: 0.96 })
@@ -244,7 +243,6 @@ campGround.position.y = -0.04;
 campGround.receiveShadow = true;
 scene.add(campGround);
 
-// Plan invisible pour le raycast du Mode Création
 const buildGround = new THREE.Mesh(
   new THREE.PlaneGeometry(34, 28),
   new THREE.MeshBasicMaterial({ visible: false })
@@ -335,7 +333,7 @@ addWatchtower(11.2, -9.2);
 addWatchtower(-11.2, 9.2);
 addWatchtower(11.2, 9.2);
 
-// ================= OUTILS GLB + CACHE =================
+// ================= GLB + CACHE =================
 const pickables = [];
 const tag = (obj, kind, extra = {}) => {
   obj.traverse(c => { c.userData = { kind, ...extra }; });
@@ -384,6 +382,11 @@ function fitModel(obj, targetSize, yOffset = 0, rotY = 0) {
 function tryLoadGlb(url, parent, fallbackMesh, targetSize = 3.5, yOffset = 0, rotY = 0) {
   parent.add(fallbackMesh);
   loadCachedGlb(url, (model) => {
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const ratio = Math.max(size.x, size.z) / Math.max(0.01, size.y);
+    if (ratio > 6.5) return; // garde-fou contre modèles écrasés/bunkers
     parent.remove(fallbackMesh);
     fitModel(model, targetSize, yOffset, rotY);
     parent.add(model);
@@ -391,23 +394,12 @@ function tryLoadGlb(url, parent, fallbackMesh, targetSize = 3.5, yOffset = 0, ro
   });
 }
 
-// ================= NATURE GLB =================
+// ================= NATURE =================
 const NATURE_DIR = `${BASE}assets/nature/`;
 const NATURE_TREES = [`${NATURE_DIR}Dead Tree.glb`];
-const NATURE_BUSHES = [
-  `${NATURE_DIR}Bush.glb`,
-  `${NATURE_DIR}Bush with Flowers.glb`,
-  `${NATURE_DIR}Fern.glb`,
-];
-const NATURE_ROCKS = [
-  `${NATURE_DIR}Pebble Round.glb`,
-  `${NATURE_DIR}Pebble Square.glb`,
-];
-const NATURE_GRASS = [
-  `${NATURE_DIR}Grass.glb`,
-  `${NATURE_DIR}Grass Wispy.glb`,
-  `${NATURE_DIR}Clover.glb`,
-];
+const NATURE_BUSHES = [`${NATURE_DIR}Bush.glb`, `${NATURE_DIR}Bush with Flowers.glb`, `${NATURE_DIR}Fern.glb`];
+const NATURE_ROCKS = [`${NATURE_DIR}Pebble Round.glb`, `${NATURE_DIR}Pebble Square.glb`];
+const NATURE_GRASS = [`${NATURE_DIR}Grass.glb`, `${NATURE_DIR}Grass Wispy.glb`, `${NATURE_DIR}Clover.glb`];
 
 const treeMat = new THREE.MeshStandardMaterial({ color: 0x263d24, roughness: 0.9 });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x565b53, roughness: 0.94 });
@@ -418,7 +410,6 @@ function placeNatureGlb(url, x, z, size, rotY, fallback) {
   g.rotation.y = rotY;
   if (fallback) g.add(fallback);
   scene.add(g);
-
   loadCachedGlb(url, (model) => {
     if (fallback) g.remove(fallback);
     fitModel(model, size, 0, 0);
@@ -431,7 +422,6 @@ for (let i = 0; i < 20; i++) {
   const rx = Math.cos(a) * (20 + (i % 3) * 3.5);
   const rz = Math.sin(a) * (17 + (i % 3) * 3.5);
   if (rz > 9 && Math.abs(rx) < 16) continue;
-
   if (i % 3 === 0) {
     const fb = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), rockMat);
     fb.position.y = 0.5;
@@ -482,7 +472,7 @@ function getVariantChain(models, level) {
   return models.slice(0, idx + 1).reverse();
 }
 
-function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
+function setUpgradeModel(parent, urls, targetSize, yOffset, rotY, maxAspect = 3.2) {
   const list = Array.isArray(urls) ? urls : [urls];
   const tryNext = (index) => {
     if (index >= list.length) return;
@@ -494,9 +484,8 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
-      if (Math.max(size.x, size.y, size.z) > targetSize * 2.5) {
-        return tryNext(index + 1);
-      }
+      const aspect = Math.max(size.x, size.z) / Math.max(0.01, size.y);
+      if (aspect > maxAspect) return tryNext(index + 1);
       const old = parent.userData._glbModel;
       if (old) parent.remove(old);
       parent.userData._glbModel = model;
@@ -507,55 +496,54 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
   tryNext(0);
 }
 
-// ================= BÂTIMENTS DU CAMP =================
+// ================= BÂTIMENTS =================
 const houseGroup = new THREE.Group();
 houseGroup.position.set(-5.0, 0, -3.5);
 houseGroup.userData = { kind: 'house' };
 const houseFallback = new THREE.Group();
-const hBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.6, 3.8), new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.85 }));
-hBody.position.y = 1.3; hBody.castShadow = true;
-const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.9, 4), new THREE.MeshStandardMaterial({ color: 0x5c3624 }));
-hRoof.position.y = 3.4; hRoof.rotation.y = Math.PI / 4; hRoof.castShadow = true;
+const hBody = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 3.4), new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.85 }));
+hBody.position.y = 1.2; hBody.castShadow = true;
+const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.7, 4), new THREE.MeshStandardMaterial({ color: 0x5c3624 }));
+hRoof.position.y = 3.2; hRoof.rotation.y = Math.PI / 4; hRoof.castShadow = true;
 houseFallback.add(hBody, hRoof);
-tryLoadGlb(`${BASE}assets/house.glb`, houseGroup, houseFallback, 7.2, 0, 0);
+tryLoadGlb(`${BASE}assets/house.glb`, houseGroup, houseFallback, 5.4, 0, 0);
 scene.add(houseGroup);
 tag(houseGroup, 'house');
 
 const armoryGroup = new THREE.Group();
 armoryGroup.position.set(5.4, 0, -5.2);
 armoryGroup.userData = { kind: 'armory' };
-const armoryStand = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 2.8), new THREE.MeshStandardMaterial({ color: 0x2f352a, roughness: 0.9 }));
+const armoryStand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 2.6), new THREE.MeshStandardMaterial({ color: 0x2f352a, roughness: 0.9 }));
 armoryStand.position.y = 0.12; armoryStand.receiveShadow = true;
 armoryGroup.add(armoryStand);
 const armoryFallback = new THREE.Group();
-const aBase = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.4, 2.0), new THREE.MeshStandardMaterial({ color: 0x4f5946, metalness: 0.4 }));
-aBase.position.y = 0.7; aBase.castShadow = true;
+const aBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 1.8), new THREE.MeshStandardMaterial({ color: 0x4f5946, metalness: 0.4 }));
+aBase.position.y = 0.65; aBase.castShadow = true;
 armoryFallback.add(aBase);
-tryLoadGlb(`${BASE}assets/armory.glb`, armoryGroup, armoryFallback, 2.3, 0.25, Math.PI / 2);
+tryLoadGlb(`${BASE}assets/armory.glb`, armoryGroup, armoryFallback, 2.2, 0.25, Math.PI / 2);
 scene.add(armoryGroup);
 tag(armoryGroup, 'armory');
 
-// 1 seule tourelle de base pour le départ niveau 1
 const turrets = [];
 [[-8.4, 5.2]].forEach(([x, z], idx) => {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.userData = { kind: 'turret', extra: { idx } };
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 0.3, 12), postMat);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.3, 12), postMat);
   pad.position.y = 0.15; pad.receiveShadow = true;
   g.add(pad);
   const fb = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
-  base.position.y = 0.75; base.castShadow = true;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
+  base.position.y = 0.7; base.castShadow = true;
   fb.add(base);
-  tryLoadGlb(`${BASE}assets/turret.glb`, g, fb, 2.1, 0.3, 0);
+  tryLoadGlb(`${BASE}assets/turret.glb`, g, fb, 2.0, 0.3, 0);
   scene.add(g);
   tag(g, 'turret', { idx });
   turrets.push({ g, cooldown: 0 });
 });
 
 // ================= HABITANTS AUTONOMES =================
-const survivorAgents = []; // { data, group, badge, target, cd, workTimer, phase }
+const survivorAgents = [];
 
 function createRoleColor(role) {
   if (role === 'garden') return 0x67d96f;
@@ -570,19 +558,17 @@ function buildSurvivors() {
   S.survivors.forEach((data, i) => {
     const g = new THREE.Group();
     const angle = (i / S.survivors.length) * Math.PI * 2;
-    g.position.set(Math.cos(angle) * 3.5, 0, Math.sin(angle) * 3.5);
+    g.position.set(1.2 + Math.cos(angle) * 2.4, 0, 5.2 + Math.sin(angle) * 2.0);
     g.userData = { kind: 'survivor', extra: { id: data.id } };
 
-    // Petit anneau au pied pour voir le rôle d'un coup d'œil
     const badge = new THREE.Mesh(
-      new THREE.RingGeometry(0.45, 0.65, 16),
+      new THREE.RingGeometry(0.38, 0.52, 16),
       new THREE.MeshBasicMaterial({ color: createRoleColor(data.role), side: THREE.DoubleSide })
     );
     badge.rotation.x = -Math.PI / 2;
-    badge.position.y = 0.06;
+    badge.position.y = 0.05;
     g.add(badge);
 
-    // Fallback humain visible pendant le chargement GLB
     const fb = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 1.4, 0.4),
       new THREE.MeshStandardMaterial({ color: createRoleColor(data.role) })
@@ -593,7 +579,7 @@ function buildSurvivors() {
     const url = SURVIVOR_MODELS[data.modelIdx % SURVIVOR_MODELS.length];
     loadCachedGlb(url, (model) => {
       g.remove(fb);
-      fitModel(model, 2.0, 0, 0);
+      fitModel(model, 1.95, 0, 0);
       g.add(model);
       tag(g, 'survivor', { id: data.id });
     });
@@ -604,7 +590,6 @@ function buildSurvivors() {
       data,
       group: g,
       badge,
-      target: new THREE.Vector3(g.position.x, 0, g.position.z),
       cd: Math.random() * 0.6,
       workTimer: 0,
       phase: Math.random() * 6,
@@ -646,22 +631,22 @@ function applyVisualUpgrades(state) {
 
   if (houseGroup.userData._appliedLv !== houseLv) {
     houseGroup.userData._appliedLv = houseLv;
-    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 7.2, 0, 0);
+    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 5.4, 0, 0, 2.6);
   }
   if (armoryGroup.userData._appliedLv !== armoryLv) {
     armoryGroup.userData._appliedLv = armoryLv;
-    setUpgradeModel(armoryGroup, getVariantChain(ARMORY_MODELS, armoryLv), 2.3 + (armoryLv - 1) * 0.12, 0.25, Math.PI / 2);
+    setUpgradeModel(armoryGroup, getVariantChain(ARMORY_MODELS, armoryLv), 2.2, 0.25, Math.PI / 2, 3.5);
   }
   turrets.forEach((t) => {
     const g = t.g;
     if (g && g.userData._appliedLv !== turretLv) {
       g.userData._appliedLv = turretLv;
-      setUpgradeModel(g, getVariantChain(TURRET_MODELS, turretLv), 2.1 + (turretLv - 1) * 0.15, 0.3, 0);
+      setUpgradeModel(g, getVariantChain(TURRET_MODELS, turretLv), 2.0, 0.3, 0, 3.5);
     }
   });
 }
 
-// ================= PARCELLES ÉVOLUTIVES (DÉBLOCAGE + AGRANDISSEMENT) =================
+// ================= PARCELLES =================
 const plotMeshes = [];
 S.plots.forEach((p, i) => {
   const col = i % 2, row = Math.floor(i / 2);
@@ -691,7 +676,7 @@ function refreshPlotVisuals() {
 }
 refreshPlotVisuals();
 
-// ================= ÉLEVAGE PRINCIPAL AGRANDISSABLE =================
+// ================= ÉLEVAGE =================
 const ANIMAL_DIR = `${BASE}assets/Farm Animal Pack-glb/`;
 const ANIMAL_FILES = {
   sheep: `${ANIMAL_DIR}Sheep.glb`,
@@ -771,7 +756,7 @@ function rebuildAnimalsVisual() {
 }
 rebuildAnimalsVisual();
 
-// ================= STRUCTURES PERSONNALISÉES (MODE CRÉATION) =================
+// ================= STRUCTURES PERSONNALISÉES =================
 const customRuntime = new Map();
 
 function removePickableTree(obj) {
@@ -791,7 +776,6 @@ function buildCustomVisual(data) {
     plant = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
     plant.position.y = 0.48; plant.scale.set(0.01, 0.01, 0.01);
     g.add(soil, plant);
-    tag(g, 'custom', { id: data.id });
   } else if (data.kind === 'farm') {
     const floor = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a422c, roughness: 0.95 }));
     floor.position.y = 0.07; floor.receiveShadow = true;
@@ -810,7 +794,6 @@ function buildCustomVisual(data) {
     fb.position.set(-0.6, 0.45, 0); fb.castShadow = true;
     g.add(fb);
     loadCachedGlb(ANIMAL_FILES.sheep, (m) => { g.remove(fb); fitModel(m, 1.15, 0.14, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
-    tag(g, 'custom', { id: data.id });
   } else if (data.kind === 'turret') {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
     pad.position.y = 0.14; pad.receiveShadow = true;
@@ -819,10 +802,10 @@ function buildCustomVisual(data) {
     fb.position.y = 0.7; fb.castShadow = true;
     g.add(fb);
     loadCachedGlb(`${BASE}assets/turret.glb`, (m) => { g.remove(fb); fitModel(m, 2.0, 0.28, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
-    tag(g, 'custom', { id: data.id });
   }
 
   scene.add(g);
+  tag(g, 'custom', { id: data.id });
   customRuntime.set(data.id, { data, group: g, plant, cooldown: 0 });
 }
 
@@ -875,7 +858,7 @@ function fireTracer(from, to, color = 0xffd166) {
   tracers.push({ line, life: 0.12 });
 }
 
-// ================= MODE CRÉATION (FANTÔME & GRILLE) =================
+// ================= MODE CRÉATION =================
 let buildMode = false;
 let buildKind = 'plot';
 let buildRotY = 0;
@@ -887,10 +870,7 @@ const ghostMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 2.2), ghostMat)
 ghostMesh.visible = false;
 scene.add(ghostMesh);
 
-function snapVal(v) {
-  const step = 1.5;
-  return Math.round(v / step) * step;
-}
+function snapVal(v) { return Math.round(v / 1.5) * 1.5; }
 
 function canPlaceAt(x, z, kind) {
   const maxX = 9.8 + (S.campLv - 1) * 2.5;
@@ -940,7 +920,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Raycasting
+// ================= RAYCASTING =================
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let down = { x: 0, y: 0 };
@@ -1034,7 +1014,7 @@ function openTeamInspector() {
     const row = document.createElement('div');
     row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
     const name = document.createElement('span');
-    name.textContent = `${sv.name}`;
+    name.textContent = sv.name;
     name.style.fontWeight = '700';
     row.appendChild(name);
 
@@ -1263,7 +1243,29 @@ document.getElementById('resetBtn').onclick = () => {
   addLog('Système', 'Partie réinitialisée (Départ Niveau 1).');
 };
 
-// ================= IA DES HABITANTS =================
+// ================= IA + COLLISIONS HABITANTS =================
+const OBSTACLES = [
+  { x: houseGroup.position.x, z: houseGroup.position.z, r: 4.1 },
+  { x: armoryGroup.position.x, z: armoryGroup.position.z, r: 2.3 },
+  { x: farmGroup.position.x, z: farmGroup.position.z, r: 2.8 },
+];
+
+function applyAgentCollisions(pos) {
+  pos.x = Math.max(-10.2, Math.min(10.2, pos.x));
+  pos.z = Math.max(-8.2, Math.min(8.2, pos.z));
+  for (const ob of OBSTACLES) {
+    const dx = pos.x - ob.x;
+    const dz = pos.z - ob.z;
+    const d = Math.hypot(dx, dz);
+    if (d < ob.r) {
+      const nx = d > 0.001 ? dx / d : 1;
+      const nz = d > 0.001 ? dz / d : 0;
+      pos.x = ob.x + nx * ob.r;
+      pos.z = ob.z + nz * ob.r;
+    }
+  }
+}
+
 function moveAgentToward(agent, tx, tz, speed, dt) {
   const dx = tx - agent.group.position.x;
   const dz = tz - agent.group.position.z;
@@ -1271,11 +1273,13 @@ function moveAgentToward(agent, tx, tz, speed, dt) {
   if (d > 0.25) {
     agent.group.position.x += (dx / d) * Math.min(d, speed * dt);
     agent.group.position.z += (dz / d) * Math.min(d, speed * dt);
+    applyAgentCollisions(agent.group.position);
     agent.group.lookAt(tx, 0, tz);
     agent.phase += dt * 8;
-    agent.group.position.y = Math.abs(Math.sin(agent.phase)) * 0.09;
+    agent.group.position.y = Math.abs(Math.sin(agent.phase)) * 0.08;
     return false;
   }
+  applyAgentCollisions(agent.group.position);
   agent.group.position.y = 0;
   return true;
 }
@@ -1313,7 +1317,7 @@ function updateSurvivorsAI(dt) {
         agent.task = findGardenTask();
       }
       if (agent.task) {
-        const arrived = moveAgentToward(agent, agent.task.pos.x + 0.8, agent.task.pos.z + 0.8, 3.0, dt);
+        const arrived = moveAgentToward(agent, agent.task.pos.x + 1.1, agent.task.pos.z + 1.1, 3.0, dt);
         if (arrived) {
           agent.workTimer += dt;
           if (agent.workTimer >= 0.7) {
@@ -1339,21 +1343,19 @@ function updateSurvivorsAI(dt) {
           }
         }
       } else {
-        // Patrouille tranquille près du potager
         const px = -4.2 + Math.cos(performance.now() * 0.0007 + idx) * 2.1;
-        const pz = 3.5 + Math.sin(performance.now() * 0.0007 + idx) * 1.8;
+        const pz = 4.6 + Math.sin(performance.now() * 0.0007 + idx) * 1.4;
         moveAgentToward(agent, px, pz, 1.8, dt);
       }
     } else if (role === 'farm') {
       activeFarmers++;
       const t = performance.now() * 0.0009 + idx * 1.7;
-      const fx = farmGroup.position.x + Math.cos(t) * 2.6;
-      const fz = farmGroup.position.z + Math.sin(t) * 2.0;
+      const fx = farmGroup.position.x + Math.cos(t) * 3.1;
+      const fz = farmGroup.position.z + Math.sin(t) * 2.5;
       moveAgentToward(agent, fx, fz, 2.2, dt);
     } else {
-      // Garde : patrouille vers l'entrée et tire sur les zombies
       const gx = -1.5 + (idx % 3) * 2.5 + Math.sin(performance.now() * 0.0008 + idx) * 1.2;
-      const gz = 5.5 + Math.cos(performance.now() * 0.0007 + idx) * 1.2;
+      const gz = 6.2 + Math.cos(performance.now() * 0.0007 + idx) * 1.0;
       if (zombies.length) {
         const z = zombies[0];
         agent.group.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
@@ -1371,6 +1373,7 @@ function updateSurvivorsAI(dt) {
   return activeFarmers;
 }
 
+// ================= BOUCLE PRINCIPALE =================
 const center = new THREE.Vector3(0, 0, 0);
 let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0;
 
@@ -1411,7 +1414,6 @@ function loop(now) {
     addLog('Élevage', `Récolte : +${foodGain}🥕, +${goldGain}🪙${scrapGain ? `, +${scrapGain}⚙️` : ''}.`);
   }
 
-  // Mise à jour des structures personnalisées
   customRuntime.forEach((rt) => {
     const { data, group, plant } = rt;
     if (data.kind === 'plot') {
