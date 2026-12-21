@@ -463,10 +463,17 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY) {
   const list = Array.isArray(urls) ? urls : [urls];
   const tryNext = (index) => {
     if (index >= list.length) return;
-    gltfLoader.load(encodeURI(list[index]), (gltf) => {
+    const url = encodeURI(list[index]);
+    gltfLoader.load(url, (gltf) => {
       const model = gltf.scene;
       model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
       fitModel(model, targetSize, yOffset, rotY);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      if (Math.max(size.x, size.y, size.z) > targetSize * 2.5) {
+        return tryNext(index + 1);
+      }
       const old = parent.userData._glbModel;
       if (old) parent.remove(old);
       parent.userData._glbModel = model;
@@ -571,7 +578,7 @@ function applyVisualUpgrades(state) {
 
   if (houseGroup.userData._appliedLv !== houseLv) {
     houseGroup.userData._appliedLv = houseLv;
-    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 7.2 + (houseLv - 1) * 0.25, 0, 0);
+    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 7.2, 0, 0);
   }
   if (armoryGroup.userData._appliedLv !== armoryLv) {
     armoryGroup.userData._appliedLv = armoryLv;
@@ -786,14 +793,14 @@ ghostMesh.visible = false;
 scene.add(ghostMesh);
 
 function snapVal(v) {
-  const step = 2.0;
+  const step = 1.5;
   return Math.round(v / step) * step;
 }
 
 function canPlaceAt(x, z, kind) {
-  if (Math.abs(x) > 9.6 || Math.abs(z) > 8.0) return false;
-  if (Math.abs(x - 1.2) < 2.2 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'farm' ? 4.2 : 2.3;
+  if (Math.abs(x) > 9.8 || Math.abs(z) > 8.2) return false;
+  if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
+  const minDist = kind === 'farm' ? 3.8 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
