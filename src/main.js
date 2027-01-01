@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h15</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -521,7 +521,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-22h';
+const BUILD_TAG = 'v01/01-22h15';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -626,9 +626,9 @@ const save = () => {
 const wrap = document.getElementById('canvasWrap');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8c8e8);
-scene.fog = new THREE.FogExp2(0xb9c9b4, 0.0068);
+scene.fog = new THREE.FogExp2(0xb9c9b4, 0.0052);
 
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 240);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 600);
 camera.position.set(22, 18, 24);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -751,7 +751,7 @@ const waterTex = canvasTexture(256, (ctx, s) => {
 
 // Ciel en dégradé (dôme) : bleu en haut, horizon chaud et pâle.
 const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(170, 24, 12),
+  new THREE.SphereGeometry(380, 24, 12),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(0x5f97d6) }, mid: { value: new THREE.Color(0xa8c8e8) }, bot: { value: new THREE.Color(0xe9e2c8) } },
@@ -762,9 +762,13 @@ const skyDome = new THREE.Mesh(
 scene.add(skyDome);
 
 // ================= DÉCOR =================
+// Carte immense (demande de Laurent : « on voit un carré et le vide, ce n'est
+// pas réaliste ») : la prairie s'étend à 700 m, la brume fond l'horizon, une
+// forêt lointaine et des collines ferment le paysage. Plus aucun bord visible.
+const outerTex = grassTex.clone(); outerTex.repeat.set(120, 120); outerTex.needsUpdate = true;
 const outerGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(140, 140),
-  new THREE.MeshStandardMaterial({ map: grassTex, color: 0xb9c4a4, roughness: 0.96 })
+  new THREE.PlaneGeometry(700, 700),
+  new THREE.MeshStandardMaterial({ map: outerTex, color: 0xb9c4a4, roughness: 0.96 })
 );
 outerGround.rotation.x = -Math.PI / 2;
 outerGround.position.y = -0.05;
@@ -786,7 +790,7 @@ const TREE_SPOTS = [
 ];
 // La rivière derrière le camp (au nord) : source d'eau brute à purifier (Étape 6).
 const river = new THREE.Mesh(
-  new THREE.PlaneGeometry(140, 5.5),
+  new THREE.PlaneGeometry(700, 5.5),
   new THREE.MeshStandardMaterial({ map: waterTex, color: 0xd6ecff, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.94 })
 );
 river.rotation.x = -Math.PI / 2;
@@ -803,7 +807,7 @@ for (let i = 0; i < 7; i++) {
   riverFlow.push(f);
 }
 const riverBank = new THREE.Mesh(
-  new THREE.PlaneGeometry(140, 1.2),
+  new THREE.PlaneGeometry(700, 1.2),
   new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xd8cbb0, roughness: 1 })
 );
 riverBank.rotation.x = -Math.PI / 2;
@@ -923,6 +927,33 @@ const LOT_RECTS = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x
   { x0: -23, z0: 19, x1: -15, z1: 27 }, { x0: -14.5, z0: 19, x1: -6.5, z1: 27 }, { x0: -6, z0: 19, x1: 6, z1: 27 }, { x0: 6.5, z0: 19, x1: 14.5, z1: 27 }, { x0: 15, z0: 19, x1: 23, z1: 27 },
   { x0: -14.5, z0: 27.5, x1: -6.5, z1: 35.5 }, { x0: -6, z0: 27.5, x1: 6, z1: 35.5 }, { x0: 6.5, z0: 27.5, x1: 14.5, z1: 35.5 }];
 const inLot = (x, z, m = 0.4) => LOT_RECTS.some(r => inRect(x, z, r, m));
+// Horizon vivant : au-delà de la forêt exploitable, une ceinture d'arbres
+// lointains et des collines ferment le paysage (aucun bord de carte visible).
+// Décor pur : non suivi, sans ombres, jamais coupé par les Bûcherons.
+(function buildHorizon() {
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x7d9070, roughness: 1 });
+  [[-215, -120, 95, 17], [190, -160, 120, 21], [30, -265, 140, 24], [-250, 60, 105, 15], [245, 95, 90, 14], [-90, 250, 130, 19], [150, 235, 100, 16]].forEach(([x, z, r, h]) => {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12), hillMat);
+    hill.scale.y = h / r;
+    hill.position.set(x, 0, z);
+    scene.add(hill);
+  });
+  const place = (minR, maxR, count, sMin, sMax) => {
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const d = minR + rand() * (maxR - minR);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.88;
+      if (z > -19.5 && z < -11.5) continue; // jamais dans la bande de la rivière
+      const t = rand() < 0.5 ? makeLeafyTree(sMin + rand() * (sMax - sMin), Math.floor(rand() * 9)) : makePineTree(sMin + rand() * (sMax - sMin), Math.floor(rand() * 9));
+      t.position.set(x, 0, z);
+      t.rotation.y = rand() * Math.PI;
+      t.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+      scene.add(t);
+    }
+  };
+  place(58, 82, 34, 1.3, 2.0);   // bosquets intermédiaires
+  place(85, 165, 110, 2.1, 3.3); // la grande forêt d'horizon
+})();
 function scatterPos(minR, maxR) {
   for (let tries = 0; tries < 24; tries++) {
     const a = rand() * Math.PI * 2;
@@ -6137,7 +6168,7 @@ function loop(now) {
     }
   }
 
-  riverFlow.forEach((f, i) => { f.position.x += dt * (0.7 + (i % 3) * 0.25); if (f.position.x > 70) f.position.x = -70; });
+  riverFlow.forEach((f, i) => { f.position.x += dt * (0.7 + (i % 3) * 0.25); if (f.position.x > 340) f.position.x = -340; });
   waterTex.offset.x -= dt * 0.015;
   clouds.forEach(cl => { cl.position.x += dt * cl.userData.speed; if (cl.position.x > 95) cl.position.x = -95; });
   smokeGroup.position.set(houseGroup.position.x + 1.23, 3.95, houseGroup.position.z + 0.5);
