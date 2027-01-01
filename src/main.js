@@ -31,7 +31,13 @@ const BUILD_COSTS = {
   eolienne:     { gold: 140, scrap: 20, wood: 10, label: 'Éolienne',        refundGold: 70, refundScrap: 8, refundWood: 4 },
   batterie:     { gold: 80,  scrap: 20, wood: 0,  label: 'Batterie',        refundGold: 40, refundScrap: 8 },
   road:         { gold: 10,  scrap: 0,  wood: 2,  label: 'Route',           refundGold: 4,  refundScrap: 0, refundWood: 1 },
+  cabane:       { gold: 100, scrap: 5,  wood: 25, label: 'Cabane', icon: '🏠', refundGold: 50, refundScrap: 2, refundWood: 10 },
 };
+
+// Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
+function buildDurationNew(cost) { return Math.round(10 + (cost.gold || 0) * 0.22); }
+// Durée d'un chantier d'amélioration vers le niveau N : petit temps au début, de plus en plus long.
+function buildDurationUpgrade(targetLv) { return 12 + targetLv * targetLv * 6; }
 
 const ROLE_LABELS = {
   garden:    '🌱 Fermier',
@@ -53,6 +59,7 @@ const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞
 function xpNext(sv) { return (sv.level || 1) * 40; }
 function gainXP(sv, amt) {
   if (!sv || (sv.stage && sv.stage !== 'adulte')) return;
+  if (S.village?.ecole) amt = Math.round(amt * 1.5); // 📚 École du village : +50 % d'XP pour tout le monde
   sv.xp = (sv.xp || 0) + amt;
   while ((sv.level || 1) < 10 && sv.xp >= xpNext(sv)) {
     sv.xp -= xpNext(sv);
@@ -60,8 +67,12 @@ function gainXP(sv, amt) {
     addLog('Équipe', `⭐ ${sv.name} passe niveau ${sv.level} en tant que ${ROLE_LABELS[sv.role]} !`);
   }
 }
-function bedCapacity() { return 4 + S.houseLv * 2; }
-function hasBuilding(kind) { return S.customBuildings.some(b => b.kind === kind); }
+function bedCapacity() {
+  // Maison principale : 4 + 2/niveau. Chaque Cabane construite : 2 lits + 1 par niveau supplémentaire.
+  const cabanes = S.customBuildings.filter(b => b.kind === 'cabane' && b.state !== 'building').reduce((t, b) => t + 2 + ((b.level || 1) - 1), 0);
+  return 4 + S.houseLv * 2 + cabanes;
+}
+function hasBuilding(kind) { return S.customBuildings.some(b => b.kind === kind && b.state !== 'building'); }
 function avgMorale() {
   if (!S.survivors.length) return 0;
   return S.survivors.reduce((t, sv) => t + (sv.morale ?? 75), 0) / S.survivors.length;
@@ -167,7 +178,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-14h20</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-15h</span>
     </div>
   </div>
 
@@ -202,6 +213,7 @@ app.innerHTML = `
     <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
     <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
     <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
+    <button class="build-item" data-build="cabane">🏠 Cabane (100🪙, 5⚙️, 25🪵) • +2🛏️ lits</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#5a5344;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -359,12 +371,13 @@ try {
   if (!Array.isArray(S.lots)) S.lots = [];
   if (S.bridge === undefined) S.bridge = false;
   if (S.shop === undefined) S.shop = null;
+  if (S.houseUp === undefined) S.houseUp = null;
 } catch {
   S = defaultState();
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-14h20';
+const BUILD_TAG = 'v01/01-15h';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
@@ -1262,6 +1275,7 @@ function makeWatchtower(lv) {
 }
 
 const houseGroup = new THREE.Group();
+let houseScaffold = null; // échafaudage visible pendant l'amélioration de la Maison
 houseGroup.position.set(-5.0, 0, -3.5);
 if (S.basePos?.house) houseGroup.position.set(S.basePos.house.x, 0, S.basePos.house.z);
 houseGroup.userData = { kind: 'house' };
@@ -1831,7 +1845,10 @@ function applyVisualUpgrades(state) {
   houseLabel.setText(`🏠 Maison • niv. ${Math.max(1, Math.min(8, state.houseLv || 1))}`);
   armoryLabel.setText(`🔫 Armurerie • niv. ${Math.max(1, Math.min(6, state.gunLv || 1))}`);
   customRuntime.forEach((rt) => {
-    if (rt.label && rt.data) rt.label.setText(`${BUILD_COSTS[rt.data.kind]?.icon || ''} ${BUILD_COSTS[rt.data.kind]?.label || rt.data.kind} • niv. ${rt.data.level || 1}`);
+    if (rt.label && rt.data) {
+      if (rt.data.state === 'building' || rt.data.upgrading) rt.label.setText(`🔨 Chantier ${Math.floor((rt.data.buildP || 0) * 100)}% — ${BUILD_COSTS[rt.data.kind]?.label || rt.data.kind}`);
+      else rt.label.setText(`${BUILD_COSTS[rt.data.kind]?.icon || ''} ${BUILD_COSTS[rt.data.kind]?.label || rt.data.kind} • niv. ${rt.data.level || 1}`);
+    }
   });
   const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
   const armoryLv = Math.max(1, Math.min(6, state.gunLv || 1));
@@ -1991,6 +2008,29 @@ function removePickableTree(obj) {
   const idx = pickables.indexOf(obj);
   if (idx !== -1) pickables.splice(idx, 1);
 }
+
+// Échafaudage de chantier : poteaux en bois + cadres + planche, posé autour d'un bâtiment
+// pendant sa construction ou son amélioration — on VOIT le chantier.
+function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
+  const g = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb08d5a, roughness: 0.95 });
+  const hw = w / 2, hd = d / 2;
+  [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([x, z]) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.14), poleMat);
+    p.position.set(x, h / 2, z); p.castShadow = true; g.add(p);
+  });
+  [0.55, 1].forEach(f => {
+    const y = h * f;
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.15, 0.1, 0.1), poleMat); r1.position.set(0, y, -hd); g.add(r1);
+    const r2 = r1.clone(); r2.position.z = hd; g.add(r2);
+    const r3 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, d + 0.15), poleMat); r3.position.set(-hw, y, 0); g.add(r3);
+    const r4 = r3.clone(); r4.position.x = hw; g.add(r4);
+  });
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.07, 0.5), poleMat);
+  plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
+  return g;
+}
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6] };
 
 function buildCustomVisual(data) {
   const g = new THREE.Group();
@@ -2188,6 +2228,11 @@ function buildCustomVisual(data) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.22, 0.92), new THREE.MeshStandardMaterial({ color: 0x53d769, emissive: 0x1d7a2e, emissiveIntensity: 0.7 }));
     strip.position.y = 0.95;
     g.add(boxBat, strip);
+  } else if (data.kind === 'cabane') {
+    // Petite maison d'habitation : +2 lits (puis +1 par niveau) pour accueillir de nouveaux habitants.
+    const cab = makeCabin(1 + ((data.level || 1) - 1) * 0.6);
+    cab.scale.setScalar(0.8);
+    g.add(cab);
   } else if (data.kind === 'road') {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 2.3), new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 1 }));
     slab.position.y = 0.035; slab.receiveShadow = true;
@@ -2409,10 +2454,13 @@ function ensureWorkforce() {
     if (!pick) return;
     pick.role = role;
     changed = true;
-    addLog('Village', `${label} ${pick.name} devient ${label === '🪓' ? 'Bûcheron' : 'Ferrailleur'} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
+    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur' }[role] || role;
+    addLog('Village', `${label} ${pick.name} devient ${roleName} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
   };
   fillRole('lumberjack', '🪓', 'le village manquait de bois');
   if (adults.length >= 5) fillRole('scavenger', '🎒', 'personne ne partait en expédition chercher de la ferraille');
+  // Un chantier sans Constructeur avance au ralenti : on en nomme un dès qu'un chantier démarre.
+  if (S.customBuildings.some(b => b.state === 'building' || b.upgrading) || S.houseUp) fillRole('builder', '🔨', 'un chantier attendait un Constructeur pour avancer vite');
   if (changed) { buildSurvivors(); save(); }
 }
 
@@ -2606,7 +2654,7 @@ const DOG_STAGES = {
   combat: { label: '🐺 Chien de combat', size: 0.95, dps: 10 },
 };
 const dogAgents = [];
-function dogCapacity() { return S.customBuildings.filter(b => b.kind === 'chenil').reduce((t, b) => t + 2 + (b.level || 1), 0); }
+function dogCapacity() { return S.customBuildings.filter(b => b.kind === 'chenil' && b.state !== 'building').reduce((t, b) => t + 2 + (b.level || 1), 0); }
 function rebuildDogs() {
   dogAgents.forEach(a => scene.remove(a.group));
   dogAgents.length = 0;
@@ -2670,6 +2718,9 @@ const VILLAGE_UPGRADES = [
   { key: 'grenier',  label: '🧺 Grand Grenier',   desc: 'Prix de vente +10 % sur tout.', gold: 180, scrap: 0, wood: 0 },
   { key: 'four',     label: '🔥 Four amélioré',   desc: 'La Boulangerie produit 2× plus vite.', gold: 160, scrap: 0, wood: 10 },
   { key: 'comptoir', label: '⚖️ Comptoir',        desc: 'Avec un Marché construit : prix de vente +15 %.', gold: 220, scrap: 0, wood: 0 },
+  { key: 'charrette', label: '🛒 Charrette',       desc: 'Les habitants se déplacent 15 % plus vite, partout.', gold: 160, scrap: 10, wood: 15 },
+  { key: 'ecole',    label: '📚 École du village', desc: 'Tous les habitants gagnent 50 % d\'XP en plus : ils montent de niveau bien plus vite.', gold: 200, scrap: 0, wood: 20 },
+  { key: 'fondations', label: '🧱 Bonnes fondations', desc: 'Tous les chantiers (constructions et améliorations) avancent 50 % plus vite.', gold: 140, scrap: 15, wood: 25 },
 ];
 
 const QUEST_TEMPLATES = [
@@ -2677,6 +2728,7 @@ const QUEST_TEMPLATES = [
   { type: 'kill',     label: n => `Éliminer ${n} zombies`,             targets: [8, 12, 16],  rewardGold: 50, rewardScrap: 0 },
   { type: 'sellGold', label: n => `Vendre pour ${n}🪙 au Grenier`,     targets: [60, 100, 150], rewardGold: 0, rewardScrap: 8 },
   { type: 'wood',     label: n => `Rapporter ${n}🪵 de bois`,          targets: [6, 10, 14],  rewardGold: 35, rewardScrap: 0 },
+  { type: 'build',    label: n => `Terminer ${n} chantier(s) (construction ou amélioration)`, targets: [1, 2, 3], rewardGold: 50, rewardScrap: 5 },
   { type: 'produce',  label: n => `Produire ${n} produits d'élevage`,  targets: [4, 6, 8],    rewardGold: 30, rewardScrap: 0 },
 ];
 function rollDailyQuests() {
@@ -2766,9 +2818,9 @@ function rollWeather() {
   S.weatherDay = S.day;
   addLog('Météo', `${weatherIcon()} Météo du Jour ${S.day} : ${S.weather}${S.weather === 'Pluie' ? ' — les récupérateurs se remplissent et les cultures boivent toutes seules !' : S.weather === 'Vent' ? ' — les éoliennes tournent à plein !' : ''}`);
 }
-function waterCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'reservoir').length; }
-function energyCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'batterie').length; }
-function powerUnits(kind) { return S.customBuildings.filter(b => b.kind === kind).reduce((t, b) => t + 1 + 0.2 * ((b.level || 1) - 1), 0); }
+function waterCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'reservoir' && b.state !== 'building').length; }
+function energyCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'batterie' && b.state !== 'building').length; }
+function powerUnits(kind) { return S.customBuildings.filter(b => b.kind === kind && b.state !== 'building').reduce((t, b) => t + 1 + 0.2 * ((b.level || 1) - 1), 0); }
 
 let thirstAlertT = 0, powerAlertT = 0;
 function tickWaterEnergy() {
@@ -3050,7 +3102,7 @@ function openAdvisorInspector() {
   if (!hasBuilding('purificateur') && (S.water?.potable || 0) < 15) sugg.push({ prio: 1, text: `💧 Eau potable fragile (${Math.floor(S.water?.potable || 0)} unités, pas de Purificateur) : un coup de soif peut vite arriver.`, go: () => setBuildMode(true) });
   if (!hasMarket() && S.gold >= 120) sugg.push({ prio: 1, text: `🏪 Tu vends tout à -30 % : un Marché (120🪙, 20⚙️) te ferait vendre au plein prix.`, go: () => setBuildMode(true) });
   if (S.gold > 1000 && S.scrap < 20) sugg.push({ prio: 1, text: `🪙 Tu dors sur ${S.gold}🪙 mais la ferraille bloque (${S.scrap}⚙️) : achète-en au Grenier (arrivage du jour à ${shopPrice('scrap')}🪙/u).`, go: () => openGrenierInspector() });
-  if (nb >= bedCapacity() && avgMorale() >= 50) sugg.push({ prio: 1, text: `🛏️ Lits pleins (${nb}/${bedCapacity()}) : améliore la Maison (+2 lits par niveau) pour accueillir de nouveaux habitants.`, go: focusHouse });
+  if (nb >= bedCapacity() && avgMorale() >= 50) sugg.push({ prio: 1, text: `🛏️ Lits pleins (${nb}/${bedCapacity()}) : construis une 🏠 Cabane (Mode Création, +2 lits) ou améliore la Maison (+2 lits par niveau) pour accueillir de nouveaux habitants.`, go: focusHouse });
   const openQuests = (S.quests?.list || []).filter(q => !q.done).length;
   if (openQuests > 0) sugg.push({ prio: 2, text: `📜 ${openQuests} quête(s) du jour en cours : les récompenses tombent toutes seules quand l'objectif est atteint.`, go: () => openVillageInspector() });
   const nextUp = VILLAGE_UPGRADES.filter(u => !S.village?.[u.key]).sort((a, b) => a.gold - b.gold)[0];
@@ -3358,15 +3410,17 @@ renderer.domElement.addEventListener('pointerup', e => {
       x: buildGhostPos.x,
       z: buildGhostPos.z,
       rotY: buildRotY,
-      state: buildKind === 'plot' ? 'growing' : 'active',
+      state: 'building',
       progress: 0.1,
+      buildP: 0,
+      buildDur: buildDurationNew(cost),
       crop: buildKind === 'plot' ? (chooseCropAuto() || 'salades') : 'salades',
       level: 1,
     };
     S.customBuildings.push(item);
     buildCustomVisual(item);
     save();
-    addLog('Création', `${cost.label} posé (-${cost.gold}🪙${cost.scrap ? `, -${cost.scrap}⚙️` : ''}${cost.wood ? `, -${cost.wood}🪵` : ''}).`);
+    addLog('Création', `🏗️ Chantier lancé : ${cost.label} se construit (environ ${item.buildDur} s, plus vite avec un Constructeur dessus) (-${cost.gold}🪙${cost.scrap ? `, -${cost.scrap}⚙️` : ''}${cost.wood ? `, -${cost.wood}🪵` : ''}).`);
     return;
   }
 
@@ -3728,15 +3782,21 @@ function openInspector(d) {
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
-    if ((b.level || 1) < 5) {
+    if (b.state === 'building') {
+      desc.textContent += ` 🏗️ En construction : ${Math.floor((b.buildP || 0) * 100)}% — regarde-le grandir ! Un Constructeur dessus accélère le chantier ×3.`;
+    } else if (b.upgrading) {
+      desc.textContent += ` 🔨 Amélioration vers le niveau ${b.upgrading} en cours : ${Math.floor((b.buildP || 0) * 100)}% — un Constructeur dessus accélère le chantier ×3.`;
+    } else if ((b.level || 1) < 5) {
       const lv = b.level || 1;
       const uGold = Math.round(cost.gold * 0.8 * lv), uScrap = Math.round(cost.scrap * 0.8 * lv), uWood = Math.round((cost.wood || 0) * 0.8 * lv);
-      acts.appendChild(mkBtn(`⬆️ Améliorer → Niv.${lv + 1} (${uGold}🪙${uScrap ? `, ${uScrap}⚙️` : ''}${uWood ? `, ${uWood}🪵` : ''})`, () => {
+      acts.appendChild(mkBtn(`⬆️ Améliorer → Niv.${lv + 1} (${uGold}🪙${uScrap ? `, ${uScrap}⚙️` : ''}${uWood ? `, ${uWood}🪵` : ''}) • chantier ~${buildDurationUpgrade(lv + 1)}s`, () => {
         if (S.gold < uGold || S.scrap < uScrap || S.wood < uWood) return;
         S.gold -= uGold; S.scrap -= uScrap; S.wood -= uWood;
-        b.level = lv + 1;
+        b.upgrading = lv + 1;
+        b.buildP = 0;
+        b.buildDur = buildDurationUpgrade(lv + 1);
         save(); openInspector(d);
-        addLog('Camp', `${cost.label} amélioré au niveau ${b.level} : effets renforcés !`);
+        addLog('Camp', `🏗️ Chantier lancé : ${cost.label} vers le niveau ${lv + 1} — regarde l'échafaudage monter !`);
       }, 'btn-b'));
     }
     acts.appendChild(mkBtn(`Retirer (+${cost.refundGold}🪙${cost.refundScrap ? ` +${cost.refundScrap}⚙️` : ''}${cost.refundWood ? ` +${cost.refundWood}🪵` : ''})`, () => {
@@ -3813,10 +3873,13 @@ function openInspector(d) {
     }
   } else if (d.kind === 'house') {
     title.textContent = `Maison Niv.${S.houseLv} • Camp Niv.${S.campLv}`;
-    desc.textContent = `Améliore la défense ou agrandis la zone de construction. 🛏️ Lits : ${S.survivors.length}/${bedCapacity()} — chaque niveau de Maison ajoute 2 lits. 🛡️ Palissade Niv.${S.palissade?.level || 1} : ${Math.round(S.def)}/${maxDef()} PV.`;
-    acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️)`, () => {
+    desc.textContent = `Améliore la défense ou agrandis la zone de construction. 🛏️ Lits : ${S.survivors.length}/${bedCapacity()} — chaque niveau de Maison ajoute 2 lits, et chaque 🏠 Cabane construite (Mode Création) aussi : +2 lits, +1 par niveau. 🛡️ Palissade Niv.${S.palissade?.level || 1} : ${Math.round(S.def)}/${maxDef()} PV.${S.houseUp ? ` 🔨 Amélioration de la Maison en cours : ${Math.floor((S.houseUp.p || 0) * 100)}% — un Constructeur dessus accélère le chantier ×3.` : ''}`;
+    if (!S.houseUp) acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️) • chantier ~${15 + (S.houseLv + 1) * 20}s`, () => {
       if (S.gold < S.houseLv * 80 || S.scrap < 10) return;
-      S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def = Math.min(maxDef(), S.def + 45); save(); openInspector(d);
+      S.gold -= S.houseLv * 80; S.scrap -= 10;
+      S.houseUp = { p: 0, dur: 15 + (S.houseLv + 1) * 20 };
+      save(); openInspector(d);
+      addLog('Camp', `🏗️ Chantier lancé : la Maison passe niveau ${S.houseLv + 1} — regarde l'échafaudage autour !`);
     }));
     const palLv = S.palissade?.level || 1;
     if (palLv < 3) {
@@ -4114,6 +4177,7 @@ function moveAgentToward(agent, tx, tz, speed, dt) {
   // Les routes accélèrent tout le monde de 30 % ; la palissade ne se traverse plus (passage par la porte).
   const p = agent.group.position;
   if (S.customBuildings.some(b => b.kind === 'road' && Math.abs(b.x - p.x) < 1.5 && Math.abs(b.z - p.z) < 1.5)) speed *= 1.3;
+  if (S.village?.charrette) speed *= 1.15; // 🛒 Charrette : tout le monde se déplace plus vite
   // Navigation par chemin complet (porte, coins, pont) : voir findPath/navTarget.
   const st = navTarget(agent, p.x, p.z, tx, tz);
   const isWaypoint = st.x !== tx || st.z !== tz;
@@ -4362,6 +4426,21 @@ function updateSurvivorsAI(dt) {
         agent.wood.tree = Math.floor(Math.random() * TREE_SPOTS.length);
       }
       }
+    } else if (role === 'builder') {
+      // Constructeur : il va MARTELER sur le chantier en cours (bâtiment neuf, amélioration,
+      // Maison en travaux) et le fait avancer ×3. Sans chantier, il vit autour du camp
+      // (ses réparations de palissade passent par le tick des métiers).
+      const cb = S.customBuildings.find(b => b.state === 'building' || b.upgrading);
+      const site = cb ? { x: cb.x, z: cb.z, target: cb } : (S.houseUp ? { x: houseGroup.position.x, z: houseGroup.position.z, target: S.houseUp } : null);
+      if (site) {
+        if (moveAgentToward(agent, site.x + 2.0, site.z + 2.0, 3.2 * lvlMul, dt)) {
+          agent.working = 'chop';
+          site.target._helped = true;
+        }
+      } else {
+        const t2 = performance.now() * 0.0008 + idx * 1.9;
+        moveAgentToward(agent, Math.cos(t2) * 3.4, 1.5 + Math.sin(t2) * 3.0, 2.0 * lvlMul, dt);
+      }
     } else {
       // Autres métiers : ils vivent et travaillent autour du camp (leurs effets passent par le tick des métiers).
       const t2 = performance.now() * 0.0008 + idx * 1.9;
@@ -4400,7 +4479,7 @@ function loop(now) {
   });
 
   // Multiplicateurs de défense (tours de guet, projecteur la nuit réelle).
-  towerMul = 1 + Math.min(0.45, S.customBuildings.filter(b => b.kind === 'watchtower').length * 0.15);
+  towerMul = 1 + Math.min(0.45, S.customBuildings.filter(b => b.kind === 'watchtower' && b.state !== 'building').length * 0.15);
   const hrNow = new Date().getHours();
   spotlightNight = hasBuilding('spotlight') && (hrNow >= 19 || hrNow < 7) && (S.energy?.stock || 0) > 0;
   if (spotlightNight) towerMul *= 1.15;
@@ -4410,6 +4489,69 @@ function loop(now) {
 
   needsAcc += dt;
   if (needsAcc >= 1) { needsAcc = 0; tickNeeds(); }
+
+  // CHANTIERS : les bâtiments se construisent sous les yeux du joueur — le bâtiment grandit,
+  // un échafaudage l'entoure, et un Constructeur qui martèle dessus fait avancer le chantier ×3.
+  const fondMul = S.village?.fondations ? 1.5 : 1;
+  S.customBuildings.forEach(b => {
+    const rt = customRuntime.get(b.id);
+    const building = b.state === 'building';
+    const upgrading = !!b.upgrading;
+    if (!building && !upgrading) return;
+    const helped = b._helped ? 3 : 1;
+    b._helped = false;
+    b.buildP = Math.min(1, (b.buildP || 0) + (dt / (b.buildDur || 30)) * fondMul * helped);
+    if (rt) {
+      if (!rt.scaffold) {
+        const [sw, sd, sh] = SCAFFOLD_SIZE[b.kind] || [3.6, 3.6, 3.2];
+        rt.scaffold = makeScaffold(sw, sd, sh);
+        rt.group.add(rt.scaffold);
+      }
+      if (building) rt.group.scale.set(0.7 + 0.3 * b.buildP, 0.25 + 0.75 * b.buildP, 0.7 + 0.3 * b.buildP);
+    }
+    if (b.buildP >= 1) {
+      const label = BUILD_COSTS[b.kind]?.label || b.kind;
+      if (building) {
+        b.state = b.kind === 'plot' ? 'growing' : 'active';
+        if (b.kind === 'plot') b.progress = 0.02;
+        addLog('Camp', `✅ Construction terminée : ${label} est prêt !`);
+      } else {
+        b.level = b.upgrading;
+        b.upgrading = null;
+        addLog('Camp', `✅ Amélioration terminée : ${label} passe niveau ${b.level} !`);
+      }
+      b.buildP = 0;
+      questProgress('build', 1);
+      if (rt) {
+        rt.group.scale.set(1, 1, 1);
+        if (rt.scaffold) { rt.group.remove(rt.scaffold); rt.scaffold = null; }
+      }
+      rebuildCustomBuildings();
+      save();
+    }
+  });
+  // Maison en travaux : même principe pour l'amélioration de la Maison principale.
+  if (S.houseUp) {
+    const hu = S.houseUp;
+    const helped = hu._helped ? 3 : 1;
+    hu._helped = false;
+    hu.p = Math.min(1, (hu.p || 0) + (dt / hu.dur) * fondMul * helped);
+    if (!houseScaffold) {
+      houseScaffold = makeScaffold(5.4, 4.4, 3.8);
+      houseScaffold.position.copy(houseGroup.position);
+      scene.add(houseScaffold);
+    }
+    if (hu.p >= 1) {
+      S.houseLv++;
+      S.def = Math.min(maxDef(), S.def + 45);
+      scene.remove(houseScaffold);
+      houseScaffold = null;
+      S.houseUp = null;
+      addLog('Camp', `✅ Maison améliorée au niveau ${S.houseLv} (+2 🛏️ lits, +45 PV de palissade) !`);
+      questProgress('build', 1);
+      save();
+    }
+  }
 
   // Défrichage des lots : progresse tout seul, plus vite avec Bûcherons, Ferrailleurs et Constructeurs au travail.
   S.lots.filter(l => l.state === 'clearing').forEach(l => {
@@ -4483,7 +4625,7 @@ function loop(now) {
         rt.plant.scale.set(s, s, s);
       }
     } else if (data.kind === 'farm') {
-      if (!movePaused) data.progress = (data.progress || 0) + dt * 0.04 * farmBonus * (1 + 0.25 * (bLevel(data) - 1));
+      if (!movePaused && data.state !== 'building') data.progress = (data.progress || 0) + dt * 0.04 * farmBonus * (1 + 0.25 * (bLevel(data) - 1));
       if (data.progress >= 1) {
         data.progress = 0;
         S.stock.oeufs = (S.stock.oeufs || 0) + 1;
@@ -4491,7 +4633,7 @@ function loop(now) {
       }
     } else if (data.kind === 'bakery') {
       const bakers = S.survivors.filter(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
-      if ((S.stock.ble || 0) >= 3 && !movePaused) {
+      if ((S.stock.ble || 0) >= 3 && !movePaused && data.state !== 'building') {
         data.progress = (data.progress || 0) + dt / ((bakers.length ? 7 : 20) / ((S.village?.four ? 2 : 1) * (1 + 0.25 * (bLevel(data) - 1))));
         if (data.progress >= 1) {
           data.progress = 0;
@@ -4506,7 +4648,7 @@ function loop(now) {
       }
     } else if (data.kind === 'turret') {
       rt.cooldown -= dt;
-      if (zombies.length && rt.cooldown <= 0) {
+      if (zombies.length && rt.cooldown <= 0 && data.state !== 'building') {
         const z = zombies[0];
         group.lookAt(z.mesh.position.x, group.position.y, z.mesh.position.z);
         rt.cooldown = Math.max(0.32, 1.15 - S.turretLv * 0.15);
@@ -4515,7 +4657,7 @@ function loop(now) {
       }
     } else if (data.kind === 'watchtower') {
       rt.cooldown -= dt;
-      if (zombies.length && rt.cooldown <= 0) {
+      if (zombies.length && rt.cooldown <= 0 && data.state !== 'building') {
         const z = zombies[0];
         rt.cooldown = 0.9;
         z.hp -= (6 + S.turretLv * 3) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
@@ -4523,7 +4665,7 @@ function loop(now) {
       }
     } else if (data.kind === 'traps') {
       rt.cooldown -= dt;
-      if (rt.cooldown <= 0) {
+      if (rt.cooldown <= 0 && data.state !== 'building') {
         let hit = false;
         zombies.forEach(z => {
           const dx = z.mesh.position.x - group.position.x, dz = z.mesh.position.z - group.position.z;
