@@ -271,7 +271,7 @@ app.innerHTML = `
     </div>
     <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
       <div class="pill">💀 Jour <span id="day">1</span></div>
-      <div class="pill" style="color:#a86e14;border-color:#d9a94e;background:#fdf3d3;">🕐 Prochaine attaque à 19h00 — dans <span id="countdown">--:--:--</span></div>
+      <div class="pill" style="color:#a86e14;border-color:#d9a94e;background:#fdf3d3;">🕐 Prochaine attaque à <span id="nextAttackHour">19h00</span> — dans <span id="countdown">--:--:--</span></div>
       <div class="pill" style="color:#b3372c;border-color:#d98a80;background:#fbe9e4;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
       <div class="pill"><span id="weatherPill">☀️ Soleil</span></div>
       <div class="pill" id="arrivalPill" style="display:none;color:#1d6b35;border-color:#7fb069;background:#e5f4dd;font-weight:800;">🚶 <span id="arrivalName"></span> veut rejoindre le village ! → onglet 👥 Habitants pour l'accepter</div>
@@ -299,7 +299,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-16h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h</span>
     </div>
   </div>
 
@@ -494,12 +494,14 @@ try {
   if (S.shop === undefined) S.shop = null;
   if (S.houseUp === undefined) S.houseUp = null;
   if (S.arrivalsToday === undefined) S.arrivalsToday = 0;
+  if (S.lastAttackSlot === undefined) S.lastAttackSlot = null;
+  if (S.lastDayStr === undefined) S.lastDayStr = null;
 } catch {
   S = defaultState();
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-16h30';
+const BUILD_TAG = 'v01/01-17h';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
@@ -2435,11 +2437,11 @@ function spawnZombie() {
   m.remove(body);
   m.add(zombieFigure.group);
 
-  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, moving: false, working: null, speedNow: 0, hp: 30 + S.wave * 14, speed: 1.4 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
+  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, moving: false, working: null, speedNow: 0, hp: 30 + S.wave * 5, speed: 1.4 + Math.min(1.6, S.wave * 0.05), atkCd: 0, phase: Math.random() * 6 }); // PV et vitesse : montée ~3× plus lente
 }
 
 function queueWave() {
-  spawnQueue = Math.min(24, 2 + S.wave * 2);
+  spawnQueue = Math.min(24, 3 + Math.round(S.wave * 0.7)); // montée en nombre ~3× plus lente (attaques 8× plus fréquentes)
   spawnTimer = 0;
   addLog('Système', `Vague ${S.wave} lancée (${spawnQueue} zombies).`);
 }
@@ -2452,44 +2454,75 @@ function fireTracer(from, to, color = 0xffd166) {
 }
 
 // ================= ATTAQUE QUOTIDIENNE 19H00 (Étape 1) =================
-const ATTACK_HOUR = 19;
+// ATTAQUES TOUTES LES 3 HEURES (demande de Laurent, 01/01/2027 : « on ne les voit
+// jamais » avec la seule attaque de 19h) : créneaux fixes 01h, 04h, 07h, 10h, 13h,
+// 16h, 19h, 22h (heure réelle). En échange, la force des vagues monte ~3× moins vite
+// qu'avant (voir queueWave/spawnZombie), et les 3 heures entre deux attaques laissent
+// le temps de réparer et d'améliorer les défenses — comme Laurent l'a demandé.
+const ATTACK_SLOTS = [1, 4, 7, 10, 13, 16, 19, 22];
 let dailyAttackInProgress = false;
-let dailyAttackDate = null;
+let dailyAttackDate = null; // clé du créneau en cours, ex. « 2027-01-01@16 »
 
 function dayStr(d) {
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+function slotKey(d, h) { return `${dayStr(d)}@${h}`; }
+function slotStart(d, h) { const t = new Date(d); t.setHours(h, 0, 0, 0); return t; }
+function currentSlot(now) {
+  let cur = null;
+  for (const h of ATTACK_SLOTS) { const t = slotStart(now, h); if (t <= now) cur = { h, t }; }
+  if (!cur) { const y = new Date(now); y.setDate(y.getDate() - 1); cur = { h: 22, t: slotStart(y, 22) }; }
+  return cur;
+}
+function nextSlot(now) {
+  for (const h of ATTACK_SLOTS) { const t = slotStart(now, h); if (t > now) return { h, t }; }
+  const tm = new Date(now); tm.setDate(tm.getDate() + 1);
+  return { h: 1, t: slotStart(tm, 1) };
+}
 function nextAttackMoment() {
   const now = new Date();
-  const today19 = new Date(now);
-  today19.setHours(ATTACK_HOUR, 0, 0, 0);
-  if (now < today19) return today19;
-  if (S.lastAttack !== dayStr(now)) return today19; // attaque du jour pas encore faite : imminente
-  const t = new Date(today19);
-  t.setDate(t.getDate() + 1);
-  return t;
+  const cur = currentSlot(now);
+  if (S.lastAttackSlot !== slotKey(cur.t, cur.h)) return now; // créneau courant pas encore joué : imminent
+  return nextSlot(now).t;
 }
 
 function checkDailyAttack() {
   const now = new Date();
-  const today19 = new Date(now);
-  today19.setHours(ATTACK_HOUR, 0, 0, 0);
-  if (now >= today19 && S.lastAttack !== dayStr(now) && !dailyAttackInProgress && zombies.length === 0 && spawnQueue === 0) {
-    dailyAttackInProgress = true;
-    dailyAttackDate = dayStr(now);
-    S.pendingDaily = dailyAttackDate;
+  // Changement de date réelle : nouveau jour de jeu + tirages quotidiens (population,
+  // quêtes, météo, boutique) — découplé des attaques, qui ont leur propre rythme de 3 h.
+  if (S.lastDayStr && dayStr(now) !== S.lastDayStr) {
+    S.lastDayStr = dayStr(now);
+    S.day++;
+    addLog('Système', `☀️ Jour ${S.day} — un nouveau jour commence au village.`);
+    rollDailyPopulation();
     save();
-    addLog('Système', `🧟 19h00 ! L'attaque du Jour ${S.day} commence !`);
-    queueWave();
+  }
+  const cur = currentSlot(now);
+  const key = slotKey(cur.t, cur.h);
+  if (S.lastAttackSlot !== key && !dailyAttackInProgress && zombies.length === 0 && spawnQueue === 0) {
+    if (now - cur.t < 45 * 60000) {
+      // Créneau récent : on joue l'attaque en direct.
+      dailyAttackInProgress = true;
+      dailyAttackDate = key;
+      S.pendingDaily = key;
+      save();
+      addLog('Système', `🧟 Attaque de ${cur.h}h00 ! Les zombies arrivent (Vague ${S.wave}) !`);
+      queueWave();
+    } else {
+      // Créneau ancien (page restée fermée) : déjà rattrapé en simulation au chargement.
+      S.lastAttackSlot = key;
+      save();
+    }
   }
 }
 setInterval(checkDailyAttack, 1000);
 
 function simulateMissedAttack() {
   // Une attaque subie pendant l'absence : jamais de game over, le camp garde au moins 25 PV (règle Lovable validée).
-  const dmg = 12 + S.wave * 2;
+  // Dégâts adoucis : avec 8 attaques par jour au lieu d'une, la montée en puissance est ~3× plus lente.
+  const dmg = 8 + Math.round(S.wave * 0.8);
   if (S.def >= dmg) {
     S.def -= dmg;
     S.gold += 40;
@@ -2509,39 +2542,43 @@ function simulateMissedAttack() {
 }
 
 function initDailySystem() {
+  const now = new Date();
+  if (!S.lastDayStr) { S.lastDayStr = dayStr(now); save(); }
+  // Ancien format (attaque unique de 19h) : on repart proprement sur les créneaux de 3 h,
+  // sans rattrapage surprise.
+  if (S.pendingDaily && !String(S.pendingDaily).includes('@')) S.pendingDaily = null;
+  if (S.lastAttackSlot === null || S.lastAttackSlot === undefined) {
+    const cur = currentSlot(now);
+    S.lastAttackSlot = slotKey(cur.t, cur.h);
+    save();
+  }
   // Attaque interrompue par une fermeture de page : elle est comptée comme tenue.
-  if (S.pendingDaily && S.lastAttack !== S.pendingDaily) {
-    S.lastAttack = S.pendingDaily;
+  if (S.pendingDaily && S.lastAttackSlot !== S.pendingDaily) {
+    S.lastAttackSlot = S.pendingDaily;
     S.pendingDaily = null;
-    S.day++;
     save();
     addLog('Système', 'Le camp a tenu pendant ton absence (attaque interrompue comptée).');
   }
-  // Dernier jour d'attaque échu : aujourd'hui si 19h est passé, sinon hier.
-  const now = new Date();
-  const due = new Date(now);
-  if (now.getHours() < ATTACK_HOUR) due.setDate(due.getDate() - 1);
-  if (S.lastAttack === null) {
-    // Première partie : on ne rattrape rien, la première attaque sera celle du prochain 19h00.
-    const start = new Date(due);
-    start.setDate(start.getDate() - 1);
-    S.lastAttack = (now.getHours() >= ATTACK_HOUR) ? dayStr(start) : dayStr(due);
-    save();
-  } else {
-    const owedTotal = Math.round((Date.parse(dayStr(due)) - Date.parse(S.lastAttack)) / 86400000);
-    if (owedTotal > 0) {
-      const owed = Math.min(7, owedTotal);
-      let repelled = 0, pillaged = 0;
-      for (let i = 0; i < owed; i++) {
-        const r = simulateMissedAttack();
-        if (r === 'pillaged') pillaged++; else repelled++;
-        S.wave++;
-      }
-      S.day += owed;
-      S.lastAttack = dayStr(due);
-      save();
-      addLog('Système', `Pendant ton absence : ${owed} attaque(s) du soir — ${repelled} repoussée(s), ${pillaged} avec pillage. Le camp tient toujours.`);
+  // Rattrapage des créneaux manqués pendant l'absence : simulation douce (jamais de
+  // game over, plancher 25 PV), 6 créneaux maximum. Le créneau courant de moins de
+  // 45 minutes sera joué EN DIRECT par checkDailyAttack juste après.
+  const [dPart, hPart] = String(S.lastAttackSlot).split('@');
+  const from = slotStart(new Date(dPart + 'T12:00:00'), parseInt(hPart, 10) || 0);
+  const missed = [];
+  for (let t = new Date(from.getTime() + 3600000); t <= now; t = new Date(t.getTime() + 3600000)) {
+    if (ATTACK_SLOTS.includes(t.getHours())) missed.push(new Date(t));
+  }
+  const toSimulate = missed.filter(t => now - t >= 45 * 60000).slice(-6);
+  if (toSimulate.length) {
+    let repelled = 0, pillaged = 0;
+    for (const t of toSimulate) {
+      const r = simulateMissedAttack();
+      if (r === 'pillaged') pillaged++; else repelled++;
+      S.wave++;
+      S.lastAttackSlot = slotKey(t, t.getHours());
     }
+    save();
+    addLog('Système', `Pendant ton absence : ${toSimulate.length} attaque(s) — ${repelled} repoussée(s), ${pillaged} avec pillage. Le camp tient toujours.`);
   }
   checkDailyAttack();
 }
@@ -3267,7 +3304,7 @@ function openAdvisorInspector() {
   if (S.thirst) sugg.push({ prio: 0, text: `💧 URGENT — Plus d'eau potable : les habitants perdent santé et moral. Construis un Purificateur (l'eau de la rivière est brute).`, go: () => openWaterInspector() });
   if (foodPoints() < nb * 2) sugg.push({ prio: 0, text: `🍽️ URGENT — Nourriture basse : ${foodPoints()} points pour ${nb} habitants (vise au moins ${nb * 2}). Plante des salades (graines illimitées) et récolte !`, go: () => openGrenierInspector() });
   if (S.dogsHungry) sugg.push({ prio: 0, text: `🐕 URGENT — Les chiens sont affamés (pas assez de 🍖 Viande) : ils ne défendent plus le camp. Élève des cochons ou achète de quoi produire.`, go: () => openGrenierInspector() });
-  if (S.def < maxDef() * 0.35) sugg.push({ prio: 0, text: `🛡️ URGENT — Palissade à ${Math.round(S.def)}/${maxDef()} PV avant l'attaque de 19h00 : répare (bouton Réparer, 25🪙) ou assigne un Constructeur.`, go: focusHouse });
+  if (S.def < maxDef() * 0.35) sugg.push({ prio: 0, text: `🛡️ URGENT — Palissade à ${Math.round(S.def)}/${maxDef()} PV avant la prochaine attaque (toutes les 3 h) : répare (bouton Réparer, 25🪙) ou assigne un Constructeur.`, go: focusHouse });
   if ((S.energy?.stock || 0) <= 2 && hasBuilding('spotlight')) sugg.push({ prio: 0, text: `⚡ URGENT — Batterie vide : les projecteurs vont s'éteindre cette nuit. Ajoute éoliennes et batteries.`, go: () => openWaterInspector() });
   if (S.pendingArrival) sugg.push({ prio: 1, text: `🚶 ${S.pendingArrival.name} attend aux portes du camp : accepte-le (onglet Habitants) avant la fin du jour.`, go: () => openTeamInspector() });
   if (!hasBuilding('purificateur') && (S.water?.potable || 0) < 15) sugg.push({ prio: 1, text: `💧 Eau potable fragile (${Math.floor(S.water?.potable || 0)} unités, pas de Purificateur) : un coup de soif peut vite arriver.`, go: () => setBuildMode(true) });
@@ -3844,7 +3881,7 @@ function openTutorialInspector() {
   const acts = document.getElementById('inspActions');
   acts.innerHTML = '';
   title.textContent = '❓ Tutoriel — bienvenue à Zombie Homestead';
-  desc.textContent = '🎯 But : fais grandir ton village et survive à l\'attaque de zombies qui tombe TOUS LES SOIRS à 19h00 (heure réelle). 🏗️ Mode Création pour construire, ✥ Déplacer pour tout réorganiser (même la Maison et les parcelles d\'origine). 🌱 Tes habitants travaillent tout seuls selon leur métier (onglet Habitants) : plante, récolte, nourris-les via le Grenier. 💧 Puise l\'eau à la rivière, purifie-la, produis de l\'électricité (panneaux le jour, éoliennes et batteries la nuit). 🖱️ Caméra : glisser pour pivoter, molette pour zoomer, ZQSD/flèches pour se déplacer, double-clic pour centrer. 🗺️ Agrandis le village avec les lots de terrain (onglet Village). Bonne survie !';
+  desc.textContent = '🎯 But : fais grandir ton village et survive aux attaques de zombies qui tombent TOUTES LES 3 HEURES (1h, 4h, 7h, 10h, 13h, 16h, 19h, 22h — heure réelle). Entre deux attaques, répare et améliore tes défenses ! 🏗️ Mode Création pour construire, ✥ Déplacer pour tout réorganiser (même la Maison et les parcelles d\'origine). 🌱 Tes habitants travaillent tout seuls selon leur métier (onglet Habitants) : plante, récolte, nourris-les via le Grenier. 💧 Puise l\'eau à la rivière, purifie-la, produis de l\'électricité (panneaux le jour, éoliennes et batteries la nuit). 🖱️ Caméra : glisser pour pivoter, molette pour zoomer, ZQSD/flèches pour se déplacer, double-clic pour centrer. 🗺️ Agrandis le village avec les lots de terrain (onglet Village). Bonne survie !';
   acts.appendChild(mkBtn('💡 Voir le Conseiller', () => openAdvisorInspector()));
   acts.appendChild(mkBtn('📋 Tableau de bord', () => openDashboardInspector()));
 }
@@ -3857,7 +3894,7 @@ function openDashboardInspector() {
   acts.innerHTML = '';
   title.textContent = '📋 Tableau de bord';
   const nextIn = Math.max(0, Math.round((nextAttackMoment() - new Date()) / 60000));
-  desc.textContent = `Jour ${S.day} • 🧟 Vague ${S.wave} • ⏳ Attaque 19h00 dans ${Math.floor(nextIn / 60)} h ${String(nextIn % 60).padStart(2, '0')} • 👥 ${S.survivors.length} habitants • 🛡️ ${Math.round(S.def)}/${maxDef()} PV • 🪙 ${Math.floor(S.gold)} • ⚙️ ${Math.floor(S.scrap)} • 🪵 ${Math.floor(S.wood || 0)}`;
+  desc.textContent = `Jour ${S.day} • 🧟 Vague ${S.wave} • ⏳ Prochaine attaque dans ${Math.floor(nextIn / 60)} h ${String(nextIn % 60).padStart(2, '0')} • 👥 ${S.survivors.length} habitants • 🛡️ ${Math.round(S.def)}/${maxDef()} PV • 🪙 ${Math.floor(S.gold)} • ⚙️ ${Math.floor(S.scrap)} • 🪵 ${Math.floor(S.wood || 0)}`;
   acts.appendChild(mkBtn('🧺 Grenier', () => openGrenierInspector()));
   acts.appendChild(mkBtn('👥 Habitants', () => openTeamInspector()));
   acts.appendChild(mkBtn('🏡 Village & lots', () => openVillageInspector()));
@@ -4158,6 +4195,8 @@ function syncHud() {
   if (dayEl) dayEl.textContent = S.day;
   const cdEl = document.getElementById('countdown');
   if (cdEl) {
+    const nahEl = document.getElementById('nextAttackHour');
+    if (nahEl) { const ns = nextSlot(new Date()); const cur = currentSlot(new Date()); nahEl.textContent = (S.lastAttackSlot !== slotKey(cur.t, cur.h)) ? `${cur.h}h00 (en cours !)` : `${ns.h}h00`; }
     const ms = Math.max(0, nextAttackMoment() - new Date());
     const s = Math.floor(ms / 1000);
     const hh = String(Math.floor(s / 3600)).padStart(2, '0');
@@ -5059,7 +5098,7 @@ function loop(now) {
   }
 
   if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
-  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttack = dailyAttackDate; S.pendingDaily = null; S.day++; addLog('Système', `Attaque du soir repoussée ! +60🪙 — le Jour ${S.day} commence, les zombies reviendront à 19h00.`); rollDailyPopulation(); } else { addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); } save(); }
+  else if (hadZ) { hadZ = false; S.wave++; S.gold += 40; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttackSlot = dailyAttackDate; S.pendingDaily = null; const ns = nextSlot(new Date()); addLog('Système', `Attaque repoussée ! +40🪙 — prochaine attaque à ${ns.h}h00 : tu as 3 heures pour réparer et améliorer tes défenses.`); } else { addLog('Système', `Vague repoussée ! +40🪙 (Vague ${S.wave}).`); } save(); }
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
