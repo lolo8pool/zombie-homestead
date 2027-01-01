@@ -330,7 +330,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-23h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-23h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -546,7 +546,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-23h30';
+const BUILD_TAG = 'v01/01-23h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -3287,6 +3287,115 @@ function rebuildCustomBuildings() {
 }
 rebuildCustomBuildings();
 if (window.__zhSetProgress) window.__zhSetProgress(70, 'Construction des bâtiments…');
+
+// ============ ANIMAUX SAUVAGES (idées de Laurent, 01/01/2027) ============
+// La survie ne s'arrête pas aux zombies : la nuit, des LOUPS visent l'élevage ;
+// le jour, un SANGLIER peut foncer ravager une parcelle. Les chiens adultes et
+// les gardes les combattent automatiquement (dégâts abstraits quand ils sont à
+// portée) ; un animal qui tient assez longtemps réussit son méfait puis fuit,
+// sinon il finit au Grenier. Ils entrent par les portes, comme tout le monde.
+const wildAnimals = [];
+let wildAcc = 0;
+function spawnWild(kind) {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = villageExtent() + 5 + Math.random() * 4;
+  const dm = makeAnimal(kind === 'wolf' ? 'dog' : 'pig');
+  dm.traverse(o => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.multiplyScalar(kind === 'wolf' ? 0.40 : 0.5); } });
+  dm.scale.setScalar(kind === 'wolf' ? 1.3 : 1.15);
+  const g = new THREE.Group();
+  g.add(dm);
+  g.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+  scene.add(g);
+  wildAnimals.push({ kind, group: g, rig: dm.rig, hp: kind === 'wolf' ? 45 : 55, state: 'approach', wait: 0, phase: Math.random() * 6, target: null, doneT: 0 });
+}
+function tickWildAnimals(dt) {
+  wildAcc += dt;
+  if (wildAcc >= 20) {
+    wildAcc = 0;
+    const h = new Date().getHours();
+    const isNight = h >= 21 || h < 5;
+    const totalFarm = (S.farm.chickens || 0) + (S.farm.sheep || 0) + (S.farm.pigs || 0) + (S.farm.cows || 0) + (S.farm.horses || 0);
+    if (isNight && totalFarm > 0 && !wildAnimals.some(w => w.kind === 'wolf') && Math.random() < 0.30) {
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) spawnWild('wolf');
+      addLog('Alerte', `🐺 Une meute de ${n} loups rôde autour de l'élevage ! Les chiens et les gardes s'en occupent…`);
+    }
+    if (!isNight && !wildAnimals.some(w => w.kind === 'boar') && Math.random() < 0.22) {
+      if (S.customBuildings.some(b => b.kind === 'plot' && b.state === 'growing')) { spawnWild('boar'); addLog('Alerte', '🐗 Un sanglier fonce vers les parcelles !'); }
+    }
+  }
+  for (let i = wildAnimals.length - 1; i >= 0; i--) {
+    const w = wildAnimals[i];
+    const wp = w.group.position;
+    // Défense automatique : les gardes tirent à 18 m, les chiens adultes mordent à 9 m.
+    let dps = 0;
+    for (const a of survivorAgents) { if (a.data.role === 'guard' && (!a.data.stage || a.data.stage === 'adulte') && Math.hypot(a.group.position.x - wp.x, a.group.position.z - wp.z) < 18) { dps += 14; break; } }
+    for (const da of dogAgents) { if (da.data.stage !== 'chiot' && Math.hypot(da.group.position.x - wp.x, da.group.position.z - wp.z) < 9) dps += 22; }
+    if (dps > 0 && w.state !== 'flee') {
+      w.hp -= dps * dt;
+      if (w.hp <= 0) {
+        scene.remove(w.group); wildAnimals.splice(i, 1);
+        const gain = w.kind === 'wolf' ? 1 : 2;
+        S.stock.viande = (S.stock.viande || 0) + gain;
+        addLog('Village', `${w.kind === 'wolf' ? '🐺 Loup abattu' : '🐗 Sanglier abattu'} par les défenseurs : +${gain}🍖 de viande au Grenier.`);
+        save();
+        continue;
+      }
+      if (w.hp < 18 && w.state === 'attack') { w.state = 'flee'; addLog('Village', `${w.kind === 'wolf' ? '🐺 Un loup blessé' : '🐗 Le sanglier blessé'} s'enfuit dans la forêt !`); }
+    }
+    let tx, tz;
+    if (w.state === 'flee') {
+      const d = Math.hypot(wp.x, wp.z) || 1;
+      tx = wp.x / d * (villageExtent() + 16); tz = wp.z / d * (villageExtent() + 16);
+      if (d > villageExtent() + 13) { scene.remove(w.group); wildAnimals.splice(i, 1); continue; }
+    } else if (w.kind === 'wolf') {
+      const champ = S.customBuildings.find(b => b.kind === 'champ' && b.state !== 'building');
+      tx = champ ? champ.x : farmGroup.position.x; tz = champ ? champ.z : farmGroup.position.z;
+    } else {
+      if (!w.target || w.target.state !== 'growing') { const growing = S.customBuildings.filter(b => b.kind === 'plot' && b.state === 'growing'); w.target = growing.length ? growing[Math.floor(Math.random() * growing.length)] : null; }
+      if (!w.target) { w.state = 'flee'; continue; }
+      tx = w.target.x; tz = w.target.z;
+    }
+    const atTarget = w.state !== 'flee' && Math.hypot(tx - wp.x, tz - wp.z) < 1.7;
+    if (!atTarget) {
+      const st = navTarget(w, wp.x, wp.z, tx, tz);
+      const dx = st.x - wp.x, dz = st.z - wp.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.15) {
+        const sp = (w.kind === 'wolf' ? 3.3 : 2.9) * dt;
+        tryStepPos(wp, wp.x + (dx / dist) * Math.min(sp, dist), wp.z + (dz / dist) * Math.min(sp, dist));
+        w.group.lookAt(st.x, 0, st.z);
+        w.phase += dt * 11;
+        poseQuadrupedWalk(w.rig, w.phase, 0.5);
+      }
+      if (w.state !== 'flee') w.state = 'approach';
+    } else {
+      w.state = 'attack';
+      w.phase += dt * 3;
+      poseQuadrupedWalk(w.rig, w.phase, 0.15);
+      w.doneT += dt;
+      const need = w.kind === 'wolf' ? 11 : 6;
+      if (w.doneT >= need) {
+        if (w.kind === 'wolf') {
+          const f = S.farm;
+          let victim = null;
+          if ((f.chickens || 0) > 0) { f.chickens--; victim = 'une poule'; }
+          else if ((f.sheep || 0) > 0) { f.sheep--; victim = 'un mouton'; }
+          else if ((f.pigs || 0) > 0) { f.pigs--; victim = 'un cochon'; }
+          else if ((f.cows || 0) > 0) { f.cows--; victim = 'une vache'; }
+          else if ((f.horses || 0) > 0) { f.horses--; victim = 'un cheval'; }
+          if (victim) { addLog('Alerte', `🐺 Les loups ont emporté ${victim} ! Des chiens adultes près de l'élevage les auraient chassés.`); rebuildAnimalsVisual(); }
+          else addLog('Village', '🐺 Les loups repartent bredouilles : plus rien à manger ici.');
+        } else if (w.target) {
+          w.target.progress = 0.05;
+          addLog('Alerte', `🐗 Le sanglier a ravagé une parcelle de ${CROPS[w.target.crop]?.label || 'cultures'} ! La pousse repart presque de zéro… Un chien ou un garde à proximité l'aurait chassé.`);
+        }
+        save();
+        w.state = 'flee';
+      }
+    }
+  }
+}
 
 // ================= ZOMBIES & COMBAT =================
 const zombies = [];
@@ -6572,6 +6681,7 @@ function loop(now) {
     if (da.rig && da.rig.neck) da.rig.neck.rotation.y = Math.sin(now * 0.0006 + da.phase) * 0.3;
   });
 
+  tickWildAnimals(dt);
   updateAnimalPoses(dt, now);
 
   for (let i = zombies.length - 1; i >= 0; i--) {
