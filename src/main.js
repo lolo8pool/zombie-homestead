@@ -45,6 +45,11 @@ const BUILD_COSTS = {
   cloture:      { gold: 120, scrap: 20, wood: 10, label: 'Clôture électrique', icon: '⚡', refundGold: 60, refundScrap: 8, refundWood: 4 },
   epouvantail:  { gold: 40,  scrap: 2,  wood: 8,  label: 'Épouvantail sonore', icon: '🔔', refundGold: 20, refundScrap: 1, refundWood: 3 },
   citerne:      { gold: 130, scrap: 15, wood: 10, stone: 15, label: 'Grande Citerne', icon: '🛢️', refundGold: 65, refundScrap: 6, refundWood: 4, refundStone: 6 },
+  sniper:       { gold: 220, scrap: 30, wood: 20, label: 'Tour de sniper', icon: '🎯', refundGold: 110, refundScrap: 12, refundWood: 8 },
+  grenade:      { gold: 200, scrap: 35, wood: 10, label: 'Tourelle lance-grenades', icon: '💥', refundGold: 100, refundScrap: 14, refundWood: 4 },
+  barbeles:     { gold: 60,  scrap: 15, wood: 0,  label: 'Barbelés', icon: '🌀', refundGold: 30, refundScrap: 6, refundWood: 0 },
+  fosse:        { gold: 80,  scrap: 5,  wood: 15, label: 'Fossé à pieux', icon: '⚠️', refundGold: 40, refundScrap: 2, refundWood: 6 },
+  sirene:       { gold: 150, scrap: 25, wood: 10, label: 'Sirène d’alerte', icon: '🚨', refundGold: 75, refundScrap: 10, refundWood: 4 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -269,7 +274,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps', 'grange', 'citerne', 'cloture'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps', 'grange', 'citerne', 'cloture', 'sniper', 'grenade', 'sirene'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -334,7 +339,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -407,6 +412,11 @@ app.innerHTML = `
       <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️, 6🪵)</button>
       <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️, 5🪵)</button>
       <button class="build-item" data-build="campmil">🎖️ Camp militaire (200🪙, 30⚙️, 30🪵, 20🪨)</button>
+        <button class="build-item" data-build="sniper">🎯 Tour de sniper (220🪙, 30⚙️, 20🪵)</button>
+        <button class="build-item" data-build="grenade">💥 Lance-grenades (200🪙, 35⚙️, 10🪵)</button>
+        <button class="build-item" data-build="barbeles">🌀 Barbelés (60🪙, 15⚙️)</button>
+        <button class="build-item" data-build="fosse">⚠️ Fossé à pieux (80🪙, 5⚙️, 15🪵)</button>
+        <button class="build-item" data-build="sirene">🚨 Sirène d’alerte (150🪙, 25⚙️, 10🪵)</button>
     </div>
     <div class="build-group" data-cat="amenagement">
       <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
@@ -554,7 +564,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-24h15';
+const BUILD_TAG = 'v01/01-24h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2479,7 +2489,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6], sniper: [3.0, 3.0, 6.4], grenade: [3.0, 3.0, 2.8], barbeles: [3.2, 3.2, 1.2], fosse: [3.4, 3.4, 1.2], sirene: [1.6, 1.6, 4.6] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2555,7 +2565,7 @@ function buildCustomVisual(data) {
   g.rotation.y = data.rotY || 0;
   let plant = null, light = null, blades = null;
   const label = makeLabel(3.6);
-  label.position.y = data.kind === 'watchtower' ? 7.0 : data.kind === 'turret' ? 3.6 : data.kind === 'plot' || data.kind === 'farm' || data.kind === 'champ' ? 2.2 : 3.2;
+  label.position.y = data.kind === 'sniper' ? 7.6 : data.kind === 'watchtower' ? 7.0 : data.kind === 'turret' ? 3.6 : data.kind === 'plot' || data.kind === 'farm' || data.kind === 'champ' ? 2.2 : 3.2;
   g.add(label);
 
   if (data.kind === 'plot') {
@@ -2885,7 +2895,44 @@ function buildCustomVisual(data) {
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 6), M(0x546e7a)); pipe.position.set(1.45, 0.8, 0); g.add(pipe);
       const tap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), M(0xffb300)); tap.position.set(1.45, 0.35, 0); g.add(tap);
       const sign = emojiSign('💧', 0.9); sign.position.set(0, 3.1, 0.9); g.add(sign);
-  } else if (data.kind === 'champ') {
+  } else if (data.kind === 'sniper') {
+      const legM = M(0x5d4037);
+      [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]].forEach(([lx, lz]) => { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 5.2, 6), legM); leg.position.set(lx, 2.6, lz); g.add(leg); });
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.3, 1.9), M(0x6d7c5f)); cab.position.y = 5.85; g.add(cab);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.8, 4), M(0x455a3c)); roof.position.y = 6.9; roof.rotation.y = Math.PI / 4; g.add(roof);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), M(0x263238)); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 5.95, 1.6); g.add(barrel);
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 6), M(0x111111)); scope.rotation.x = Math.PI / 2; scope.position.set(0, 6.2, 1.1); g.add(scope);
+      [-0.7, 0, 0.7].forEach(sx => { const bag = new THREE.Mesh(new THREE.SphereGeometry(0.32, 7, 6), M(0xa08c5a)); bag.scale.y = 0.55; bag.position.set(sx, 5.05, 0.95); g.add(bag); });
+      const sign = emojiSign('🎯', 0.9); sign.position.set(0, 7.5, 0); g.add(sign);
+    } else if (data.kind === 'grenade') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.8, 10), M(0x546e7a)); base.position.y = 0.4; g.add(base);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.5, 8), M(0x37474f)); barrel.rotation.x = -0.7; barrel.position.set(0, 1.35, 0.3); g.add(barrel);
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), M(0x795548)); crate.position.set(1.2, 0.25, 0.4); g.add(crate);
+      const crate2 = crate.clone(); crate2.position.set(1.2, 0.72, 0.4); crate2.scale.setScalar(0.8); g.add(crate2);
+      [-0.35, 0.35].forEach(gx => { const shell = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), M(0x8bc34a)); shell.position.set(gx, 0.16, 1.1); g.add(shell); });
+      const sign = emojiSign('💥', 0.9); sign.position.set(0, 2.6, 0); g.add(sign);
+    } else if (data.kind === 'barbeles') {
+      const frameM = M(0x4e342e), wireM = M(0x9e9e9e, 0.35);
+      [-1.2, 0, 1.2].forEach(fx => {
+        const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), frameM); d1.position.set(fx, 0.5, 0); d1.rotation.z = 0.6; g.add(d1);
+        const d2 = d1.clone(); d2.rotation.z = -0.6; g.add(d2);
+        for (let r = 0; r < 3; r++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.028, 5, 10), wireM); ring.position.set(fx - 0.45 + r * 0.45, 0.55, 0); ring.rotation.y = Math.PI / 2; g.add(ring); }
+      });
+      const sign = emojiSign('🌀', 0.7); sign.position.set(0, 1.5, 0); g.add(sign);
+    } else if (data.kind === 'fosse') {
+      const pit = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 3.0), M(0x2e2118)); pit.position.y = 0.06; g.add(pit);
+      const spikeM = M(0x8d6e63);
+      for (let sx = -1; sx <= 1; sx++) for (let sz = -1; sz <= 1; sz++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.55, 5), spikeM); sp.position.set(sx * 0.95 + (sz % 2) * 0.2, 0.3, sz * 0.95); sp.rotation.z = (sx * 0.12); g.add(sp); }
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.08, 0.3), M(0x6d4c41)); plank.position.set(0, 0.1, 1.65); g.add(plank);
+      const plank2 = plank.clone(); plank2.position.z = -1.65; g.add(plank2);
+      const sign = emojiSign('⚠️', 0.8); sign.position.set(0, 1.3, 1.8); g.add(sign);
+    } else if (data.kind === 'sirene') {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 4.2, 6), M(0x607d8b, 0.4)); pole.position.y = 2.1; g.add(pole);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.4), M(0x37474f)); box.position.y = 0.4; g.add(box);
+      [-0.45, 0.45].forEach(hx => { const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), M(0xffb300)); horn.rotation.z = hx > 0 ? -Math.PI / 2 : Math.PI / 2; horn.position.set(hx, 4.15, 0); g.add(horn); });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0x881111, emissive: 0xff2222, emissiveIntensity: 1.6 })); lamp.position.y = 4.55; g.add(lamp);
+      const sign = emojiSign('🚨', 0.8); sign.position.set(0, 5.2, 0); g.add(sign);
+    } else if (data.kind === 'champ') {
     // GRAND CHAMP : vaste pâture clôturée (9,6 × 7,2 m) pour les gros animaux —
     // râtelier à foin, abreuvoir, abri ouvert, bottes de foin, enseigne 🐴 au portail.
     const W = 9.6, D = 7.2;
@@ -3531,6 +3578,8 @@ function queueWave() {
   const fullMoon = isFullMoonDay() && new Date().getHours() >= 18;
   if (fullMoon) total = Math.min(44, Math.round(total * 1.5));
   S._fullMoonWave = fullMoon;
+  S._sirenWave = fullMoon && hasBuilding('sirene');
+  if (S._sirenWave) addLog('Combat', '🚨 La sirène d’alerte hurle : les gardes sont à leurs postes et frappent +10 % plus fort pour cette vague de pleine lune !');
   // Composition de la horde selon la vague : les spéciaux arrivent petit à petit.
   const runners = S.wave >= 2 ? Math.round(total * 0.25) : 0;
   const brutes = S.wave >= 3 ? Math.min(3, 1 + Math.floor(S.wave / 4)) : 0;
@@ -4886,7 +4935,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture') ? 3.4 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture' || kind === 'sniper' || kind === 'grenade' || kind === 'barbeles' || kind === 'fosse') ? 3.4 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -4962,7 +5011,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne' || buildKind === 'grange') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture' || buildKind === 'citerne' || buildKind === 'cloture') ? 3.0 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne' || buildKind === 'grange') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture' || buildKind === 'citerne' || buildKind === 'cloture' || buildKind === 'sniper' || buildKind === 'grenade' || buildKind === 'barbeles' || buildKind === 'fosse') ? 3.0 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -5459,7 +5508,12 @@ function openInspector(d) {
       desc.textContent = `Le cœur social du village ! Chaque soir, les habitants s'y retrouvent : moral en hausse pour tout le monde, et les couples s'y forment beaucoup plus facilement 💕. La taverne consomme un peu de nourriture et d'orge (la bière !) chaque jour.`;
     } else if (b.kind === 'puits') {
       desc.textContent = `Un puits d'eau souterraine : il alimente le village en eau brute en continu, même sans pluie et sans aller à la rivière. Idéal en secours les jours secs. Pense au Purificateur pour la rendre potable.`;
-    } else if (b.kind === 'grange') { body = `<p>🏚️ <b>Grange fermée</b> (Niv.${b.level || 1}) — la nuit, tout le bétail dort DEDANS, à l'abri : les loups repartent bredouilles. Elle débloque aussi le Chien de berger au Chenil.</p>` + upgradeBtn(b); }
+    } else if (b.kind === 'sniper') { body = `<p>🎯 <b>Tour de sniper</b> (Niv.${b.level || 1}) — portée 45 m, un tir lent mais 26 dégâts : LA réponse aux Cracheurs qui restent loin, et elle entame les Costauds de très loin.</p>` + upgradeBtn(b); }
+    else if (b.kind === 'grenade') { body = `<p>💥 <b>Tourelle lance-grenades</b> (Niv.${b.level || 1}) — portée 24 m, dégâts de zone dans un rayon de 3,5 m : parfaite contre les hordes serrées et les vagues de pleine lune.</p>` + upgradeBtn(b); }
+    else if (b.kind === 'barbeles') { body = `<p>🌀 <b>Barbelés</b> (Niv.${b.level || 1}) — à poser DEVANT la palissade : les zombies qui traversent avancent 2× moins vite et perdent 2 PV/s. Les Coureurs détestent.</p>` + upgradeBtn(b); }
+    else if (b.kind === 'fosse') { body = `<p>⚠️ <b>Fossé à pieux</b> (Niv.${b.level || 1}) — les zombies dedans avancent à 30 % de leur vitesse et perdent 6 PV/s. Idéal devant les portes et contre les Costauds.</p>` + upgradeBtn(b); }
+    else if (b.kind === 'sirene') { body = `<p>🚨 <b>Sirène d'alerte</b> (Niv.${b.level || 1}) — les soirs de pleine lune, elle hurle dès le lancement de la vague : tes gardes frappent +10 % plus fort pendant toute l'attaque.</p>` + upgradeBtn(b); }
+    else if (b.kind === 'grange') { body = `<p>🏚️ <b>Grange fermée</b> (Niv.${b.level || 1}) — la nuit, tout le bétail dort DEDANS, à l'abri : les loups repartent bredouilles. Elle débloque aussi le Chien de berger au Chenil.</p>` + upgradeBtn(b); }
   else if (b.kind === 'cloture') { body = `<p>⚡ <b>Clôture électrique</b> (Niv.${b.level || 1}) — 60 % de chances de repousser loups et sangliers d'une bonne décharge avant qu'ils n'attaquent l'élevage ou les parcelles.</p>` + upgradeBtn(b); }
   else if (b.kind === 'epouvantail') { body = `<p>🔔 <b>Épouvantail sonore</b> (Niv.${b.level || 1}) — ses boîtes de conserve font un vacarme d'enfer : 1 sanglier sur 2 détale au dernier moment, sans ravager la parcelle.</p>` + upgradeBtn(b); }
   else if (b.kind === 'citerne') { body = `<p>🛢️ <b>Grande Citerne</b> (Niv.${b.level || 1}) — +120 de capacité d'eau brute. LA réserve à remplir avant l'été (la soif) et l'hiver (la rivière gelée).</p>` + upgradeBtn(b); }
@@ -6090,7 +6144,7 @@ function updateSurvivorsAI(dt) {
         if (agent.cd <= 0) {
           agent.cd = Math.max(0.42, 1.05 - S.gunLv * 0.1);
           const trainerBonus = S.survivors.some(x => x.role === 'trainer' && (!x.stage || x.stage === 'adulte')) ? 1.1 : 1;
-          zNear.hp -= (8 + S.gunLv * 5) * (1 + 0.05 * ((sv.level || 1) - 1)) * trainerBonus * towerMul * (trained ? 1.5 : 1);
+          zNear.hp -= (8 + S.gunLv * 5) * (1 + 0.05 * ((sv.level || 1) - 1)) * trainerBonus * towerMul * (trained ? 1.5 : 1) * (S.armorUp ? 1.25 : 1) * (S._sirenWave ? 1.1 : 1);
           fireTracer(agent.group.position.clone().add(new THREE.Vector3(0, 1.3, 0)), zNear.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
         }
       } else if (zombies.length) {
@@ -6709,6 +6763,28 @@ function loop(now) {
           fireTracer(group.position.clone().add(new THREE.Vector3(0, 5.0, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfff2b0);
         }
       }
+    } else if (data.kind === 'sniper') {
+      rt.cooldown -= dt;
+      if (zombies.length && rt.cooldown <= 0 && data.state !== 'building') {
+        const z = nearestZombieInRange(group.position, 45); // 🎯 45 m de portée : LA réponse aux Cracheurs et aux Costauds
+        if (z) {
+          group.lookAt(z.mesh.position.x, group.position.y, z.mesh.position.z);
+          rt.cooldown = 2.2;
+          z.hp -= 26 * towerMul * (1 + 0.25 * (bLevel(data) - 1));
+          fireTracer(group.position.clone().add(new THREE.Vector3(0, 5.6, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xff5252);
+        }
+      }
+    } else if (data.kind === 'grenade') {
+      rt.cooldown -= dt;
+      if (zombies.length && rt.cooldown <= 0 && data.state !== 'building') {
+        const z = nearestZombieInRange(group.position, 24); // 💥 dégâts de zone : les hordes serrées détestent
+        if (z) {
+          rt.cooldown = 2.6;
+          const dmg = 12 * (1 + 0.2 * (bLevel(data) - 1));
+          zombies.forEach(z2 => { if (Math.hypot(z2.mesh.position.x - z.mesh.position.x, z2.mesh.position.z - z.mesh.position.z) < 3.5) z2.hp -= dmg; });
+          fireTracer(group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xff9800);
+        }
+      }
     } else if (data.kind === 'traps') {
       rt.cooldown -= dt;
       if (rt.cooldown <= 0 && data.state !== 'building') {
@@ -6821,8 +6897,18 @@ function loop(now) {
     const zdx = stand.x - z.mesh.position.x, zdz = stand.z - z.mesh.position.z;
     const zd = Math.hypot(zdx, zdz);
     const stopDist = z.type === 'spitter' ? 5.8 : 0.3;
+    // 🌀⚠️ Défenses de terrain : barbelés (vitesse ÷2, 2 PV/s) et fossé à pieux
+    // (vitesse ×0,3, 6 PV/s) — à poser DEVANT la palissade pour user la horde.
+    let zoneMul = 1;
+    for (const fb of S.customBuildings) {
+      if (fb.state === 'building') continue;
+      if (fb.kind !== 'barbeles' && fb.kind !== 'fosse') continue;
+      const fdx = z.mesh.position.x - fb.x, fdz = z.mesh.position.z - fb.z, fd2 = fdx * fdx + fdz * fdz;
+      if (fb.kind === 'barbeles' && fd2 < 5.3) { zoneMul = Math.min(zoneMul, 0.5); z.hp -= 2 * dt * (1 + 0.2 * (bLevel(fb) - 1)); }
+      else if (fb.kind === 'fosse' && fd2 < 3.2) { zoneMul = Math.min(zoneMul, 0.3); z.hp -= 6 * dt * (1 + 0.2 * (bLevel(fb) - 1)); }
+    }
     if (zd > stopDist) {
-      const zStep = Math.min(zd - (z.type === 'spitter' ? 5.8 : 0), z.speed * dt * (spotlightNight ? 0.82 : 1));
+      const zStep = Math.min(zd - (z.type === 'spitter' ? 5.8 : 0), z.speed * dt * (spotlightNight ? 0.82 : 1) * zoneMul);
       tryStepPosSegs(z.mesh.position, z.mesh.position.x + (zdx / zd) * zStep, z.mesh.position.z + (zdz / zd) * zStep, zombieSegments());
       z.mesh.lookAt(stand.x, 0, stand.z);
       z.phase += dt * (4.5 + z.speed * 1.7); z.moving = true; z.working = null;
@@ -6844,7 +6930,7 @@ function loop(now) {
   }
 
   if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
-  else if (hadZ) { hadZ = false; S.wave++; const reward = S._fullMoonWave ? 80 : 40; S.gold += reward; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttackSlot = dailyAttackDate; S.pendingDaily = null; const ns = nextSlot(new Date()); addLog('Système', `Attaque repoussée ! +${reward}🪙${S._fullMoonWave ? ' (récompense de pleine lune doublée 🌕)' : ''} — prochaine attaque à ${ns.h}h00 : tu as 3 heures pour réparer et améliorer tes défenses.`); } else { addLog('Système', `Vague repoussée ! +${reward}🪙 (Vague ${S.wave}).`); } S._fullMoonWave = false; save(); }
+  else if (hadZ) { hadZ = false; S.wave++; const reward = S._fullMoonWave ? 80 : 40; S.gold += reward; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttackSlot = dailyAttackDate; S.pendingDaily = null; const ns = nextSlot(new Date()); addLog('Système', `Attaque repoussée ! +${reward}🪙${S._fullMoonWave ? ' (récompense de pleine lune doublée 🌕)' : ''} — prochaine attaque à ${ns.h}h00 : tu as 3 heures pour réparer et améliorer tes défenses.`); } else { addLog('Système', `Vague repoussée ! +${reward}🪙 (Vague ${S.wave}).`); } S._fullMoonWave = false; S._sirenWave = false; save(); }
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
