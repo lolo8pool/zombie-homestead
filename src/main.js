@@ -391,7 +391,7 @@ controls.enableDamping = true;
 controls.target.set(0, 1.2, 0);
 controls.maxPolarAngle = Math.PI / 2.2;
 controls.minDistance = 9;
-controls.maxDistance = 46;
+controls.maxDistance = 54;
 
 scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x5f7347, 1.3));
 const moon = new THREE.DirectionalLight(0xffe9c4, 1.75);
@@ -471,6 +471,7 @@ const woodTex = canvasTexture(256, (ctx, s) => {
     ctx.beginPath(); ctx.ellipse(kx, ky, 4.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
   }
 }, 1, 1);
+const woodTexPlank = woodTex.clone(); woodTexPlank.repeat.set(0.28, 1); woodTexPlank.needsUpdate = true;
 const stoneTex = canvasTexture(256, (ctx, s) => {
   ctx.fillStyle = '#83837c'; ctx.fillRect(0, 0, s, s);
   for (let i = 0; i < 42; i++) {
@@ -709,10 +710,10 @@ for (let i = 0; i < 42; i++) {
   if (!inCampF && Math.abs(x) < 13 && Math.abs(z) < 11) continue;
   if (z < -11.8 && z > -19.2) continue;
   const fl = new THREE.Group();
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.24, 5), stemMat);
-  stem.position.y = 0.12;
-  const headF = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 6), flowerMats[i % 4]);
-  headF.position.y = 0.26; headF.scale.y = 0.75;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.30, 5), stemMat);
+  stem.position.y = 0.15;
+  const headF = new THREE.Mesh(new THREE.SphereGeometry(0.068, 7, 6), flowerMats[i % 4]);
+  headF.position.y = 0.33; headF.scale.y = 0.75;
   fl.add(stem, headF);
   fl.position.set(x, 0, z);
   scene.add(fl);
@@ -751,7 +752,7 @@ for (let i = 0; i < 7; i++) {
     s.scale.y = 0.42;
     cl.add(s);
   }
-  cl.position.set(-80 + rand() * 160, 27 + rand() * 7, -45 + rand() * 60);
+  cl.position.set(-70 + rand() * 140, 20 + rand() * 5, -38 + rand() * 48);
   cl.userData.speed = 0.25 + rand() * 0.35;
   scene.add(cl);
   clouds.push(cl);
@@ -2513,7 +2514,7 @@ function buildPalissade() {
   } else {
     // Bois façon Lovable : planches verticales jointives, 2 rangées de traverses, gros poteaux
     const H = lv === 2 ? 1.55 : 1.2;
-    const plankMats = [0xd8c096, 0xcbb086, 0xe0c8a2].map(c => new THREE.MeshStandardMaterial({ map: woodTex, color: c, roughness: 0.95 }));
+    const plankMats = [0xd8c096, 0xcbb086, 0xe0c8a2].map(c => new THREE.MeshStandardMaterial({ map: woodTexPlank, color: c, roughness: 0.95 }));
     const railMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa8895e, roughness: 0.95 });
     const postMatP = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7c52, roughness: 0.95 });
     let n = 0;
@@ -4398,10 +4399,10 @@ function loop(now) {
   smokeGroup.position.set(houseGroup.position.x + 1.23, 3.95, houseGroup.position.z + 0.5);
   smokePuffs.forEach((sp, i) => {
     const tt = (now * 0.00007 + sp.userData.off) % 1;
-    sp.position.set(Math.sin(tt * 5 + i) * 0.22 * tt + tt * 0.8, tt * 2.4, Math.cos(tt * 4 + i) * 0.12 * tt);
-    const sc = 0.45 + tt * 1.7;
+    sp.position.set(Math.sin(tt * 5 + i) * 0.22 * tt + tt * 0.9, tt * 2.9, Math.cos(tt * 4 + i) * 0.12 * tt);
+    const sc = 0.55 + tt * 2.0;
     sp.scale.set(sc, sc, 1);
-    sp.material.opacity = 0.30 * (1 - tt) * Math.min(1, tt * 7);
+    sp.material.opacity = 0.40 * (1 - tt) * Math.min(1, tt * 7);
   });
   motes.rotation.y = now * 0.000008;
   motes.position.y = Math.sin(now * 0.0004) * 0.15;
