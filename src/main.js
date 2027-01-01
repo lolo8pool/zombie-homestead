@@ -33,6 +33,7 @@ const BUILD_COSTS = {
   atelier:      { gold: 130, scrap: 15, wood: 15, label: 'Atelier de pierre', icon: '🧱', refundGold: 65, refundScrap: 6, refundWood: 6 },
   entrepot:     { gold: 160, scrap: 20, wood: 40, label: 'Entrepôt', icon: '📦', refundGold: 80, refundScrap: 8, refundWood: 16 },
   campmil:      { gold: 200, scrap: 30, wood: 30, stone: 20, label: 'Camp militaire', icon: '🎖️', refundGold: 100, refundScrap: 12, refundWood: 12, refundStone: 8 },
+  ecole:        { gold: 140, scrap: 15, wood: 25, label: 'École', icon: '📚', refundGold: 70, refundScrap: 6, refundWood: 10 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -58,9 +59,10 @@ const ROLE_LABELS = {
   scieur:    '🪚 Scieur',
   macon:     '🧱 Maçon',
   logisticien: '📦 Logisticien',
+  teacher:   '🎓 Enseignant',
 };
 const ROLES = Object.keys(ROLE_LABELS);
-const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒', carrier: '⛏️', scieur: '🪚', macon: '🧱', logisticien: '📦' };
+const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒', carrier: '⛏️', scieur: '🪚', macon: '🧱', logisticien: '📦', teacher: '🎓' };
 
 function xpNext(sv) { return (sv.level || 1) * 40; }
 function gainXP(sv, amt) {
@@ -245,7 +247,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'champ', 'traps'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'champ', 'traps'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -310,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-20h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-20h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -352,6 +354,7 @@ app.innerHTML = `
     <button class="build-item" data-build="atelier">🧱 Atelier de pierre (130🪙, 15⚙️, 15🪵)</button>
     <button class="build-item" data-build="entrepot">📦 Entrepôt (160🪙, 20⚙️, 40🪵)</button>
     <button class="build-item" data-build="campmil">🎖️ Camp militaire (200🪙, 30⚙️, 30🪵, 20🪨)</button>
+    <button class="build-item" data-build="ecole">📚 École (140🪙, 15⚙️, 25🪵)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#5a5344;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -489,7 +492,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-20h15';
+const BUILD_TAG = 'v01/01-20h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -1582,6 +1585,7 @@ function createRoleColor(role) {
     builder: 0xd97b38, architect: 0x4a6fa5, cook: 0xf2f0e6, smith: 0xb8b0a4, merchant: 0xffd94d,
     healer: 0xff6b6b, trainer: 0xa678d8, lumberjack: 0x3f9e57, scavenger: 0x8a9a5b,
     carrier: 0x9a8f7a, scieur: 0xc98a4b, macon: 0xa8a29a, logisticien: 0x4f9da6,
+    teacher: 0x7a5fa0,
   };
   return colors[role] ?? 0x5da9ff;
 }
@@ -1665,6 +1669,12 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
       const capLM = new THREE.MeshStandardMaterial({ color: 0xe07b39, roughness: 0.8 });
       const domeL = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), capLM); domeL.position.y = 0.015; hat.add(domeL);
       const visorL = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.02, 0.13), capLM); visorL.position.set(0, 0.01, 0.19); hat.add(visorL);
+    } else if (role === 'teacher') {
+      // Chapeau de diplômé : planche noire plate + pompon doré.
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.025, 0.30), new THREE.MeshStandardMaterial({ color: 0x23232a, roughness: 0.7 }));
+      board.position.y = 0.10; board.rotation.y = 0.4; hat.add(board);
+      const tassel = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 6), new THREE.MeshStandardMaterial({ color: 0xe8b93b, roughness: 0.6 }));
+      tassel.position.set(0.15, 0.08, 0.15); hat.add(tassel);
     }
   } else {
     headP.rotation.z = 0.14; headP.rotation.x = 0.10;
@@ -2324,7 +2334,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2505,6 +2515,33 @@ function buildCustomVisual(data) {
       bar.position.set(bx, 0.4, bz); bar.castShadow = true; g.add(bar);
     });
     const signE = emojiSign('📦', 0.6); signE.position.set(-0.5, 2.35, 1.85); g.add(signE);
+  } else if (data.kind === 'ecole') {
+    // ÉCOLE : murs crème, toit en pente, petit clocher avec sa cloche dorée, drapeau,
+    // tableau noir de cour et enseigne 📚 — on la reconnaît au premier coup d'œil.
+    const bodyS = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.9, 2.6), new THREE.MeshStandardMaterial({ color: 0xf3e6c8, roughness: 0.95 }));
+    bodyS.position.y = 0.95; bodyS.castShadow = true; bodyS.receiveShadow = true; g.add(bodyS);
+    const roofSc = prismRoof(3.8, 1.1, 3.0, new THREE.MeshStandardMaterial({ color: 0x9c4a38, roughness: 0.85 }));
+    roofSc.position.y = 1.9; g.add(roofSc);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.55), new THREE.MeshStandardMaterial({ color: 0xf3e6c8, roughness: 0.95 }));
+    tower.position.set(0, 2.9, 0); tower.castShadow = true; g.add(tower);
+    const towerRoof = prismRoof(0.8, 0.5, 0.8, new THREE.MeshStandardMaterial({ color: 0x9c4a38, roughness: 0.85 }));
+    towerRoof.position.set(0, 3.45, 0); g.add(towerRoof);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.13, 9, 7), new THREE.MeshStandardMaterial({ color: 0xd8a92c, metalness: 0.75, roughness: 0.3 }));
+    bell.position.set(0, 2.78, 0.3); g.add(bell);
+    const doorS = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.06), new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.9 }));
+    doorS.position.set(-0.7, 0.58, 1.31); g.add(doorS);
+    const winM = new THREE.MeshStandardMaterial({ color: 0xbfd9e8, roughness: 0.25, metalness: 0.3 });
+    [[0.75, 1.31], [-1.35, 1.31]].forEach(([wx, wz]) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 0.05), winM);
+      w.position.set(wx, 1.15, wz); g.add(w);
+    });
+    const poleS = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 7), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 }));
+    poleS.position.set(1.95, 1.2, 1.3); g.add(poleS);
+    const flagS = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36, 0.02), new THREE.MeshStandardMaterial({ color: 0x3f6d9e, roughness: 0.8 }));
+    flagS.position.set(2.27, 2.2, 1.3); g.add(flagS);
+    const boardS = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 0.05), new THREE.MeshStandardMaterial({ color: 0x2e4a3a, roughness: 0.9 }));
+    boardS.position.set(1.35, 0.75, 1.55); boardS.rotation.y = -0.25; g.add(boardS);
+    const signSc = emojiSign('📚', 0.55); signSc.position.set(-0.7, 1.75, 1.42); g.add(signSc);
   } else if (data.kind === 'campmil') {
     // CAMP MILITAIRE : deux tentes kaki, mât avec drapeau rouge, ligne de sacs de
     // sable, mannequin d'entraînement au tir, enseigne 🎖️.
@@ -3197,7 +3234,10 @@ function maybeArrival() {
 
 function rollDailyPopulation() {
   S.arrivalsToday = 0;
-  // Vieillissement des enfants : bébé (2 j) → enfant (3 j) → adulte.
+  // Vieillissement des enfants : bébé (2 j) → enfant (3 j) → adulte. Avec une École
+  // et un Enseignant, les enfants sont SCOLARISÉS : ils accumulent des jours d'école
+  // et démarrent leur vie d'adulte au niveau 2, déjà formés (demande de Laurent).
+  const schooled = hasBuilding('ecole') && S.survivors.some(sv => sv.role === 'teacher' && (!sv.stage || sv.stage === 'adulte'));
   let grew = false;
   S.survivors.forEach(sv => {
     if (sv.stage === 'bebe') {
@@ -3205,18 +3245,47 @@ function rollDailyPopulation() {
       if (sv.ageDays >= 2) { sv.stage = 'enfant'; sv.ageDays = 0; grew = true; addLog('Village', `👶 ${sv.name} grandit : c'est maintenant un enfant du village.`); }
     } else if (sv.stage === 'enfant') {
       sv.ageDays = (sv.ageDays || 0) + 1;
-      if (sv.ageDays >= 3) { sv.stage = 'adulte'; sv.ageDays = 0; sv.role = 'garden'; grew = true; addLog('Village', `🎉 ${sv.name} devient adulte et prend le métier de Fermier !`); }
+      if (schooled) sv.schoolDays = (sv.schoolDays || 0) + 1;
+      if (sv.ageDays >= 3) {
+        sv.stage = 'adulte'; sv.ageDays = 0; sv.role = 'garden';
+        if ((sv.schoolDays || 0) >= 2) { sv.level = 2; addLog('Village', `🎓 ${sv.name} devient adulte — formé à l'École, il démarre directement au niveau 2 !`); }
+        else addLog('Village', `🎉 ${sv.name} devient adulte et prend le métier de Fermier !`);
+        grew = true;
+      }
     }
   });
   if (grew) buildSurvivors();
-  // Naissance : couple d'adultes, nourriture suffisante, 20 % de chance par jour.
-  const adults = S.survivors.filter(sv => !sv.stage || sv.stage === 'adulte');
-  if (adults.length >= 2 && foodPoints() >= 15 && S.survivors.length < 14 && Math.random() < 0.20) {
-    const freeNames = CHILD_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
-    const name = freeNames.length ? freeNames[Math.floor(Math.random() * freeNames.length)] : `Bébé du Jour ${S.day}`;
-    S.survivors.push({ id: 'bb' + Date.now(), name, role: 'garden', modelIdx: Math.floor(Math.random() * 6), ...freshSurvivorStats(), stage: 'bebe', hunger: 10, morale: 90 });
-    buildSurvivors();
-    addLog('Village', `🍼 Naissance au village : bienvenue à ${name} ! (bébé → enfant dans 2 jours → adulte dans 5 jours)`);
+  // 💕 COUPLES (demande de Laurent) : chaque matin, deux adultes célibataires peuvent
+  // tomber amoureux et former un couple. Seuls les couples ont des bébés — c'est la
+  // vie du village qui fait grandir la population, en plus des arrivées.
+  const adultsNow = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+  const singles = adultsNow.filter(sv => !sv.partnerId);
+  if (singles.length >= 2 && Math.random() < 0.5) {
+    const a = singles[Math.floor(Math.random() * singles.length)];
+    const others = singles.filter(sv => sv.id !== a.id);
+    const b = others[Math.floor(Math.random() * others.length)];
+    a.partnerId = b.id; b.partnerId = a.id;
+    a.morale = Math.min(100, (a.morale ?? 80) + 10); b.morale = Math.min(100, (b.morale ?? 80) + 10);
+    addLog('Village', `💕 ${a.name} et ${b.name} forment un couple ! Le village s'agrandit… peut-être bientôt un bébé.`);
+  }
+  // 🍼 NAISSANCES : réservées aux couples, s'il reste un lit et de quoi manger.
+  const couples = [];
+  const seenP = new Set();
+  for (const sv of adultsNow) {
+    if (sv.partnerId && !seenP.has(sv.id)) {
+      const p = S.survivors.find(x => x.id === sv.partnerId);
+      if (p && (!p.stage || p.stage === 'adulte')) { couples.push([sv, p]); seenP.add(sv.id); seenP.add(p.id); }
+    }
+  }
+  for (const [pa, pb] of couples) {
+    if (foodPoints() < 15 || S.survivors.length >= bedCapacity()) break;
+    if (Math.random() < 0.30) {
+      const freeNames = CHILD_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
+      const name = freeNames.length ? freeNames[Math.floor(Math.random() * freeNames.length)] : `Bébé du Jour ${S.day}`;
+      S.survivors.push({ id: 'bb' + Date.now() + Math.floor(Math.random() * 999), name, role: 'garden', modelIdx: Math.floor(Math.random() * 6), ...freshSurvivorStats(), stage: 'bebe', hunger: 10, morale: 90, parents: [pa.name, pb.name] });
+      buildSurvivors();
+      addLog('Village', `🍼 Naissance au village : ${pa.name} et ${pb.name} accueillent ${name} ! (bébé → enfant dans 2 jours → adulte dans 5 jours)`);
+    }
   }
   maybeArrival();
   dailyDogCare();
@@ -3244,7 +3313,7 @@ function ensureWorkforce() {
     if (!pick) return;
     pick.role = role;
     changed = true;
-    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte', carrier: 'Carrier', scieur: 'Scieur', macon: 'Maçon', logisticien: 'Logisticien' }[role] || role;
+    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte', carrier: 'Carrier', scieur: 'Scieur', macon: 'Maçon', logisticien: 'Logisticien', teacher: 'Enseignant' }[role] || role;
     addLog('Village', `${label} ${pick.name} devient ${roleName} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
   };
   fillRole('lumberjack', '🪓', 'le village manquait de bois');
@@ -3260,6 +3329,7 @@ function ensureWorkforce() {
   if (hasBuilding('atelier')) fillRole('macon', '🧱', 'l\'Atelier de pierre attendait son Maçon pour tailler des blocs');
   if (hasBuilding('atelier') && adults.length >= 6) fillRole('carrier', '⛏️', 'personne ne cassait les rochers pour fournir la pierre');
   if (hasBuilding('entrepot')) fillRole('logisticien', '📦', 'l\'Entrepôt attendait son Logisticien pour booster les ventes du Marchand');
+  if (hasBuilding('ecole')) fillRole('teacher', '🎓', 'l\'École attendait son Enseignant pour former les enfants du village');
   if (changed) { buildSurvivors(); save(); }
 }
 
@@ -3597,7 +3667,7 @@ const VILLAGE_UPGRADES = [
   { key: 'four',     label: '🔥 Four amélioré',   desc: 'La Boulangerie produit 2× plus vite.', gold: 160, scrap: 0, wood: 10 },
   { key: 'comptoir', label: '⚖️ Comptoir',        desc: 'Avec un Marché construit : prix de vente +15 %.', gold: 220, scrap: 0, wood: 0 },
   { key: 'charrette', label: '🛒 Charrette',       desc: 'Les habitants se déplacent 15 % plus vite, partout.', gold: 160, scrap: 10, wood: 15 },
-  { key: 'ecole',    label: '📚 École du village', desc: 'Tous les habitants gagnent 50 % d\'XP en plus : ils montent de niveau bien plus vite.', gold: 200, scrap: 0, wood: 20 },
+  { key: 'ecole',    label: '📚 Bibliothèque du village', desc: 'Tous les habitants gagnent 50 % d\'XP en plus : ils montent de niveau bien plus vite.', gold: 200, scrap: 0, wood: 20 },
   { key: 'fondations', label: '🧱 Bonnes fondations', desc: 'Tous les chantiers (constructions et améliorations) avancent 50 % plus vite.', gold: 140, scrap: 15, wood: 25 },
 ];
 
@@ -4205,7 +4275,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier') ? 3.4 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole') ? 3.4 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -4273,7 +4343,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil') ? 3.6 : buildKind === 'atelier' ? 3.0 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole') ? 3.6 : buildKind === 'atelier' ? 3.0 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -4353,7 +4423,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       else if (ud.kind === 'plot' || ud.kind === 'turret') movingRef = { kind: ud.kind, idx: ud.idx ?? ud.extra?.idx ?? 0 };
       else movingRef = { kind: ud.kind };
       const customKind = movingRef.kind === 'custom' ? S.customBuildings.find(b => b.id === movingRef.id)?.kind : null;
-      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : (movingRef.kind === 'scierie' || customKind === 'scierie' || movingRef.kind === 'entrepot' || customKind === 'entrepot' || movingRef.kind === 'campmil' || customKind === 'campmil') ? 3.6 : (movingRef.kind === 'atelier' || customKind === 'atelier') ? 3.0 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
+      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : (movingRef.kind === 'scierie' || customKind === 'scierie' || movingRef.kind === 'entrepot' || customKind === 'entrepot' || movingRef.kind === 'campmil' || customKind === 'campmil' || movingRef.kind === 'ecole' || customKind === 'ecole') ? 3.6 : (movingRef.kind === 'atelier' || customKind === 'atelier') ? 3.0 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
       ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
       ghostMesh.visible = true;
       const label = movingRef.kind === 'custom' ? (BUILD_COSTS[customKind]?.label || 'Bâtiment') : MOVABLE_LABELS[movingRef.kind];
@@ -4587,7 +4657,7 @@ function openTeamInspector() {
     const head = document.createElement('span');
     head.style.fontSize = '11px';
     const adult = !sv.stage || sv.stage === 'adulte';
-    head.innerHTML = `<strong>${sv.name}</strong> — ${adult ? `${ROLE_LABELS[sv.role]} • Niv. ${sv.level || 1}/10 (XP ${Math.floor(sv.xp || 0)}/${xpNext(sv)})` : (sv.stage === 'bebe' ? '🍼 Bébé' : '🧒 Enfant')} • 🍽️ Faim ${Math.round(sv.hunger ?? 0)}% • 😊 Moral ${Math.round(sv.morale ?? 0)}% • ❤️ Santé ${Math.round(sv.health ?? 100)}%${adult && (sv.health ?? 100) <= 25 ? ' • 🩹 Blessé : au repos' : ''}`;
+    head.innerHTML = `<strong>${sv.name}</strong> — ${adult ? `${ROLE_LABELS[sv.role]} • Niv. ${sv.level || 1}/10 (XP ${Math.floor(sv.xp || 0)}/${xpNext(sv)})` : (sv.stage === 'bebe' ? '🍼 Bébé' : '🧒 Enfant')} • 🍽️ Faim ${Math.round(sv.hunger ?? 0)}% • 😊 Moral ${Math.round(sv.morale ?? 0)}% • ❤️ Santé ${Math.round(sv.health ?? 100)}%${adult && (sv.health ?? 100) <= 25 ? ' • 🩹 Blessé : au repos' : ''}${sv.partnerId ? ` • 💕 En couple avec ${(S.survivors.find(x => x.id === sv.partnerId) || {}).name || '?'}` : ''}${sv.parents ? ` • 👨‍👩‍👧 Enfant de ${sv.parents[0]} et ${sv.parents[1]}` : ''}${sv.stage === 'enfant' && (sv.schoolDays || 0) > 0 ? ` • 🎓 ${sv.schoolDays} j d'école` : ''}`;
     row.appendChild(head);
 
     if (adult) {
@@ -4754,6 +4824,10 @@ function openInspector(d) {
     } else if (b.kind === 'campmil') {
       const nbG = S.survivors.filter(sv => sv.role === 'guard' && (!sv.stage || sv.stage === 'adulte')).length;
       desc.textContent = `Tes ${nbG} Guerrier(s) y sont entraînés comme des soldats : +50 % de dégâts, rondes plus rapides, et leurs patrouilles couvrent aussi tes lots défrichés. Sans ce camp, les gardes patrouillent déjà le camp — avec, ils deviennent une vraie armée.`;
+    } else if (b.kind === 'ecole') {
+      const kids = S.survivors.filter(sv => sv.stage === 'enfant');
+      const hasTeacher = S.survivors.some(sv => sv.role === 'teacher' && (!sv.stage || sv.stage === 'adulte'));
+      desc.textContent = `Les enfants du village y sont formés par un Enseignant : scolarisés au moins 2 jours, ils deviennent adultes directement au NIVEAU 2. Enfants en âge d'y aller : ${kids.length}${kids.length ? ` (${kids.map(k => `${k.name} : ${k.schoolDays || 0} j d'école`).join(', ')})` : ''}${hasTeacher ? ' • L\'Enseignant fait classe devant l\'école.' : ' • ⚠️ Aucun Enseignant assigné (il sera nommé tout seul au prochain matin).'}`;
     } else if (b.kind === 'cuisine') {
       desc.textContent = `Un Cuisinier y prépare des repas : 1 🍖 Viande + 1 🥕 Carotte → 1 🍲 Repas (mangé en priorité, gros bonus de moral). Repas prêts : ${S.stock.repas || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Cuisinier assigné !'}`;
     } else if (b.kind === 'infirmary') {
@@ -5534,6 +5608,15 @@ function updateSurvivorsAI(dt) {
         if (moveAgentToward(agent, b.x + 1.7, b.z + 1.7, 2.6 * lvlMul, dt)) agent.working = 'chop';
       } else {
         moveAgentToward(agent, -3 + idx * 1.3, 5.2, 1.8, dt);
+      }
+    } else if (role === 'teacher') {
+      // Enseignant : il fait classe devant l'École (les enfants scolarisés y gagnent
+      // leurs jours d'école chaque matin — voir rollDailyPopulation).
+      const b = S.customBuildings.find(x => x.kind === 'ecole' && x.state !== 'building');
+      if (b) {
+        if (moveAgentToward(agent, b.x + 0.6, b.z + 2.3, 2.4 * lvlMul, dt)) agent.working = 'garden';
+      } else {
+        moveAgentToward(agent, -2 + idx, 4.6, 1.8, dt);
       }
     } else if (role === 'merchant') {
       // Marchand : il fait la navette entre le Marché (ou le Grenier) et la maison pour vendre.
