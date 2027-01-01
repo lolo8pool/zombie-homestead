@@ -34,6 +34,7 @@ const BUILD_COSTS = {
   entrepot:     { gold: 160, scrap: 20, wood: 40, label: 'Entrepôt', icon: '📦', refundGold: 80, refundScrap: 8, refundWood: 16 },
   campmil:      { gold: 200, scrap: 30, wood: 30, stone: 20, label: 'Camp militaire', icon: '🎖️', refundGold: 100, refundScrap: 12, refundWood: 12, refundStone: 8 },
   ecole:        { gold: 140, scrap: 15, wood: 25, label: 'École', icon: '📚', refundGold: 70, refundScrap: 6, refundWood: 10 },
+  chasse:       { gold: 130, scrap: 10, wood: 30, label: 'Cabane de chasse', icon: '🏹', refundGold: 65, refundScrap: 4, refundWood: 12 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -60,9 +61,13 @@ const ROLE_LABELS = {
   macon:     '🧱 Maçon',
   logisticien: '📦 Logisticien',
   teacher:   '🎓 Enseignant',
+  hunter:    '🏹 Chasseur',
+  fisher:    '🎣 Pêcheur',
+  gatherer:  '🧺 Cueilleur',
+  herbalist: '🌿 Herboriste',
 };
 const ROLES = Object.keys(ROLE_LABELS);
-const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒', carrier: '⛏️', scieur: '🪚', macon: '🧱', logisticien: '📦', teacher: '🎓' };
+const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒', carrier: '⛏️', scieur: '🪚', macon: '🧱', logisticien: '📦', teacher: '🎓', hunter: '🏹', fisher: '🎣', gatherer: '🧺', herbalist: '🌿' };
 
 function xpNext(sv) { return (sv.level || 1) * 40; }
 function gainXP(sv, amt) {
@@ -108,19 +113,22 @@ const PRODUCTS = {
   repas:   { label: 'Repas cuisiné', icon: '🍲', price: 20, food: 5 },
   planches:{ label: 'Planches', icon: '🪵', price: 9,  food: 0 },
   blocs:   { label: 'Blocs de pierre', icon: '🧱', price: 12, food: 0 },
+  cuir:    { label: 'Cuir',    icon: '🧥', price: 15, food: 0 },
+  baies:   { label: 'Baies',   icon: '🫐', price: 7,  food: 1 },
+  champignons: { label: 'Champignons', icon: '🍄', price: 9, food: 1 },
 };
 const ITEM_DEFS = {
   ...Object.fromEntries(Object.entries(CROPS).map(([k, v]) => [k, { label: v.label, icon: v.icon, price: v.price, food: v.food }])),
   ...PRODUCTS,
 };
-const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0, repas: 0, planches: 0, blocs: 0 });
+const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0, repas: 0, planches: 0, blocs: 0, cuir: 0, baies: 0, champignons: 0 });
 const defaultSeeds = () => ({ salades: 99, carottes: 2, tomates: 2, pdt: 2, mais: 2, ble: 3, orge: 3, courges: 1 });
 
 function foodPoints() {
   return Object.entries(S.stock || {}).reduce((t, [k, q]) => t + (ITEM_DEFS[k]?.food || 0) * q, 0);
 }
 function consumeFoodPoint() {
-  const order = ['repas', 'salades', 'carottes', 'tomates', 'pdt', 'mais', 'oeufs', 'lait', 'courges', 'poisson', 'pain', 'viande'];
+  const order = ['repas', 'salades', 'carottes', 'tomates', 'pdt', 'mais', 'oeufs', 'lait', 'courges', 'poisson', 'pain', 'viande', 'baies', 'champignons'];
   for (const k of order) { if ((S.stock[k] || 0) > 0) { S.stock[k]--; return k; } }
   return null;
 }
@@ -247,7 +255,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'champ', 'traps'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'champ', 'traps'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -312,7 +320,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-23h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -343,6 +351,7 @@ app.innerHTML = `
       <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
       <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
       <button class="build-item" data-build="champ">🐴 Grand Champ (180🪙, 15⚙️, 20🪵)</button>
+      <button class="build-item" data-build="chasse">🏹 Cabane de chasse (130🪙, 10⚙️, 30🪵)</button>
     </div>
     <div class="build-group" data-cat="habitations">
       <button class="build-item" data-build="cabane">🏠 Cabane (100🪙, 5⚙️, 25🪵) • +2🛏️ lits</button>
@@ -521,7 +530,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-22h45';
+const BUILD_TAG = 'v01/01-23h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -1658,7 +1667,7 @@ function createRoleColor(role) {
     builder: 0xd97b38, architect: 0x4a6fa5, cook: 0xf2f0e6, smith: 0xb8b0a4, merchant: 0xffd94d,
     healer: 0xff6b6b, trainer: 0xa678d8, lumberjack: 0x3f9e57, scavenger: 0x8a9a5b,
     carrier: 0x9a8f7a, scieur: 0xc98a4b, macon: 0xa8a29a, logisticien: 0x4f9da6,
-    teacher: 0x7a5fa0,
+    teacher: 0x7a5fa0, hunter: 0x6b7c3f, fisher: 0x3e7ea6, gatherer: 0xc2a14d, herbalist: 0x4e9e62,
   };
   return colors[role] ?? 0x5da9ff;
 }
@@ -1748,6 +1757,26 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
       board.position.y = 0.10; board.rotation.y = 0.4; hat.add(board);
       const tassel = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 6), new THREE.MeshStandardMaterial({ color: 0xe8b93b, roughness: 0.6 }));
       tassel.position.set(0.15, 0.08, 0.15); hat.add(tassel);
+    } else if (role === 'hunter') {
+      // Capuche verte de chasseur.
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshStandardMaterial({ color: 0x51632f, roughness: 0.95 }));
+      hood.position.y = 0.02; hat.add(hood);
+    } else if (role === 'fisher') {
+      // Chapeau de pluie jaune à large bord.
+      const yel = new THREE.MeshStandardMaterial({ color: 0xe8c832, roughness: 0.6 });
+      const domeF = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), yel); domeF.position.y = 0.015; hat.add(domeF);
+      const brimF = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.02, 14), yel); brimF.position.y = 0.0; hat.add(brimF);
+    } else if (role === 'gatherer') {
+      // Chapeau de paille du cueilleur.
+      const straw = new THREE.MeshStandardMaterial({ color: 0xd9b96a, roughness: 0.95 });
+      const domeG = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), straw); domeG.position.y = 0.015; hat.add(domeG);
+      const brimG = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.015, 14), straw); brimG.position.y = 0.0; hat.add(brimG);
+    } else if (role === 'herbalist') {
+      // Bandeau vert de l'herboriste, avec une petite feuille.
+      const bandH = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0x3e7d46, roughness: 0.8 }));
+      bandH.position.y = 0.06; hat.add(bandH);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 6), new THREE.MeshStandardMaterial({ color: 0x69b84c, roughness: 0.7 }));
+      leaf.position.set(0.13, 0.12, 0.10); leaf.scale.set(1, 0.45, 1.6); hat.add(leaf);
     }
   } else {
     headP.rotation.z = 0.14; headP.rotation.x = 0.10;
@@ -1795,6 +1824,24 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
     } else if (role === 'scavenger') {
       const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.18), new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.95 }));
       pack.position.set(0, 0.30, -0.26); pack.castShadow = true; torso.add(pack);
+    } else if (role === 'hunter') {
+      // Arc de chasse : demi-tore en bois + corde.
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.016, 6, 14, Math.PI), woodM);
+      bow.rotation.z = -Math.PI / 2; bow.rotation.y = 0.3; bow.position.set(0, -0.05, 0.05); tool.add(bow);
+      const string = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.60, 4), new THREE.MeshBasicMaterial({ color: 0xdddddd }));
+      string.position.set(0.05, -0.05, 0.05); string.rotation.y = 0.3; tool.add(string);
+    } else if (role === 'fisher') {
+      // Canne à pêche : long manche fin incliné vers l'avant.
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.013, 1.05, 6), woodM);
+      rod.rotation.x = 0.9; rod.position.set(0, -0.18, 0.22); tool.add(rod);
+    } else if (role === 'gatherer') {
+      // Panier de cueillette au bras.
+      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.10, 0.14, 9), new THREE.MeshStandardMaterial({ color: 0xa8814f, roughness: 0.95 }));
+      basket.position.set(0, -0.16, 0.06); tool.add(basket);
+    } else if (role === 'herbalist') {
+      // Petit mortier d'herboriste.
+      const mortar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.07, 9), new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.5, metalness: 0.3 }));
+      mortar.position.set(0, -0.10, 0.05); tool.add(mortar);
     } else if (role === 'healer') {
       const bag = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.10), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.7 }));
       bag.position.set(0, -0.05, 0.05); tool.add(bag);
@@ -2408,7 +2455,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2642,6 +2689,32 @@ function buildCustomVisual(data) {
     const dumA = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.09, 0.09), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 }));
     dumA.position.set(2.1, 1.25, 1.2); g.add(dumA);
     const signM = emojiSign('🎖️', 0.55); signM.position.set(0, 2.1, 1.6); g.add(signM);
+  } else if (data.kind === 'chasse') {
+    // CABANE DE CHASSE : cabane en rondins sombre, toit en pente, cible d'entraînement
+    // ronde rouge et blanche, bois de cerf au-dessus de la porte, enseigne 🏹.
+    const logM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d5f3a, roughness: 0.95 });
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.9, 2.5), logM);
+    walls.position.y = 0.95; walls.castShadow = true; g.add(walls);
+    const rf = prismRoof(3.3, 1.1, 2.9, new THREE.MeshStandardMaterial({ color: 0x5d4a33, roughness: 1 }));
+    rf.position.y = 1.9; g.add(rf);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.06), new THREE.MeshStandardMaterial({ color: 0x4a3823, roughness: 1 }));
+    door.position.set(-0.6, 0.58, 1.26); g.add(door);
+    const antlerM = new THREE.MeshStandardMaterial({ color: 0xd8c096, roughness: 0.8 });
+    [-1, 1].forEach(sd => {
+      const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.55, 6), antlerM);
+      a1.position.set(-0.6 + sd * 0.16, 1.62, 1.30); a1.rotation.z = sd * 0.5; g.add(a1);
+      const a2 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.34, 6), antlerM);
+      a2.position.set(-0.6 + sd * 0.30, 1.78, 1.30); a2.rotation.z = sd * 0.95; g.add(a2);
+    });
+    const postT = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 7), logM);
+    postT.position.set(1.65, 0.55, 0.9); g.add(postT);
+    const targetW = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 18), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.8 }));
+    targetW.rotation.x = Math.PI / 2; targetW.position.set(1.65, 1.25, 0.9); g.add(targetW);
+    const targetR = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.075, 18), new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.8 }));
+    targetR.rotation.x = Math.PI / 2; targetR.position.set(1.65, 1.25, 0.9); g.add(targetR);
+    const targetC = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.8 }));
+    targetC.rotation.x = Math.PI / 2; targetC.position.set(1.65, 1.25, 0.9); g.add(targetC);
+    const signH = emojiSign('🏹', 0.55); signH.position.set(0.7, 2.0, 1.45); g.add(signH);
   } else if (data.kind === 'champ') {
     // GRAND CHAMP : vaste pâture clôturée (9,6 × 7,2 m) pour les gros animaux —
     // râtelier à foin, abreuvoir, abri ouvert, bottes de foin, enseigne 🐴 au portail.
@@ -3433,7 +3506,7 @@ function ensureWorkforce() {
     if (!pick) return;
     pick.role = role;
     changed = true;
-    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte', carrier: 'Carrier', scieur: 'Scieur', macon: 'Maçon', logisticien: 'Logisticien', teacher: 'Enseignant' }[role] || role;
+    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte', carrier: 'Carrier', scieur: 'Scieur', macon: 'Maçon', logisticien: 'Logisticien', teacher: 'Enseignant', hunter: 'Chasseur', fisher: 'Pêcheur', gatherer: 'Cueilleur', herbalist: 'Herboriste' }[role] || role;
     addLog('Village', `${label} ${pick.name} devient ${roleName} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
   };
   fillRole('lumberjack', '🪓', 'le village manquait de bois');
@@ -3450,6 +3523,11 @@ function ensureWorkforce() {
   if (hasBuilding('atelier') && adults.length >= 6) fillRole('carrier', '⛏️', 'personne ne cassait les rochers pour fournir la pierre');
   if (hasBuilding('entrepot')) fillRole('logisticien', '📦', 'l\'Entrepôt attendait son Logisticien pour booster les ventes du Marchand');
   if (hasBuilding('ecole')) fillRole('teacher', '🎓', 'l\'École attendait son Enseignant pour former les enfants du village');
+  // Chasse, pêche et cueillette : le village se nourrit aussi de la nature.
+  if (hasBuilding('chasse')) fillRole('hunter', '🏹', 'la Cabane de chasse attendait son Chasseur pour rapporter viande et cuir de la forêt');
+  if (adults.length >= 6) fillRole('fisher', '🎣', 'personne ne pêchait dans la rivière, pourtant pleine de poissons');
+  if (adults.length >= 7) fillRole('gatherer', '🧺', 'personne ne cueillait les baies et les champignons en lisière de forêt');
+  if (hasBuilding('infirmary') && adults.length >= 9) fillRole('herbalist', '🌿', 'ses remèdes rendent les soins de l\'Infirmerie 50 % plus efficaces');
   if (changed) { buildSurvivors(); save(); }
 }
 
@@ -3488,7 +3566,8 @@ function tickNeeds() {
   if (healers.length) {
     const patient = S.survivors.filter(sv => (sv.health ?? 100) < 100).sort((a, b) => (a.health ?? 100) - (b.health ?? 100))[0];
     if (patient) {
-      patient.health = Math.min(100, patient.health + (hasBuilding('infirmary') ? 0.9 * (1 + 0.25 * Math.max(0, bestLevel('infirmary') - 1)) : 0.3) * healers.length);
+      const herbMul = S.survivors.some(sv => sv.role === 'herbalist' && (!sv.stage || sv.stage === 'adulte')) ? 1.5 : 1; // 🌿 remèdes de l'Herboriste
+      patient.health = Math.min(100, patient.health + (hasBuilding('infirmary') ? 0.9 * (1 + 0.25 * Math.max(0, bestLevel('infirmary') - 1)) : 0.3) * healers.length * herbMul);
       healers.forEach(h => gainXP(h, 0.04));
     }
   }
@@ -4449,7 +4528,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole') ? 3.4 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse') ? 3.4 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -4525,7 +4604,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole') ? 3.6 : buildKind === 'atelier' ? 3.0 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse') ? 3.0 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -4605,7 +4684,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       else if (ud.kind === 'plot' || ud.kind === 'turret') movingRef = { kind: ud.kind, idx: ud.idx ?? ud.extra?.idx ?? 0 };
       else movingRef = { kind: ud.kind };
       const customKind = movingRef.kind === 'custom' ? S.customBuildings.find(b => b.id === movingRef.id)?.kind : null;
-      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : (movingRef.kind === 'scierie' || customKind === 'scierie' || movingRef.kind === 'entrepot' || customKind === 'entrepot' || movingRef.kind === 'campmil' || customKind === 'campmil' || movingRef.kind === 'ecole' || customKind === 'ecole') ? 3.6 : (movingRef.kind === 'atelier' || customKind === 'atelier') ? 3.0 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
+      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : (movingRef.kind === 'scierie' || customKind === 'scierie' || movingRef.kind === 'entrepot' || customKind === 'entrepot' || movingRef.kind === 'campmil' || customKind === 'campmil' || movingRef.kind === 'ecole' || customKind === 'ecole') ? 3.6 : (movingRef.kind === 'atelier' || customKind === 'atelier' || movingRef.kind === 'chasse' || customKind === 'chasse') ? 3.0 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
       ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
       ghostMesh.visible = true;
       const label = movingRef.kind === 'custom' ? (BUILD_COSTS[customKind]?.label || 'Bâtiment') : MOVABLE_LABELS[movingRef.kind];
@@ -5010,6 +5089,8 @@ function openInspector(d) {
       const kids = S.survivors.filter(sv => sv.stage === 'enfant');
       const hasTeacher = S.survivors.some(sv => sv.role === 'teacher' && (!sv.stage || sv.stage === 'adulte'));
       desc.textContent = `Les enfants du village y sont formés par un Enseignant : scolarisés au moins 2 jours, ils deviennent adultes directement au NIVEAU 2. Enfants en âge d'y aller : ${kids.length}${kids.length ? ` (${kids.map(k => `${k.name} : ${k.schoolDays || 0} j d'école`).join(', ')})` : ''}${hasTeacher ? ' • L\'Enseignant fait classe devant l\'école.' : ' • ⚠️ Aucun Enseignant assigné (il sera nommé tout seul au prochain matin).'}`;
+    } else if (b.kind === 'chasse') {
+      desc.textContent = `Le Chasseur du village y prépare ses expéditions : il part traquer le gibier en forêt et rapporte Viande 🍖 et Cuir 🧥 (vendu 15🪙) plus vite et en plus grande quantité. Attention, la chasse blesse parfois…${S.survivors.some(sv => sv.role === 'hunter' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Chasseur assigné (il sera nommé tout seul au prochain matin).'}`;
     } else if (b.kind === 'cuisine') {
       desc.textContent = `Un Cuisinier y prépare des repas : 1 🍖 Viande + 1 🥕 Carotte → 1 🍲 Repas (mangé en priorité, gros bonus de moral). Repas prêts : ${S.stock.repas || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Cuisinier assigné !'}`;
     } else if (b.kind === 'infirmary') {
@@ -5803,6 +5884,81 @@ function updateSurvivorsAI(dt) {
         if (moveAgentToward(agent, b.x + 0.6, b.z + 2.3, 2.4 * lvlMul, dt)) agent.working = 'garden';
       } else {
         moveAgentToward(agent, -2 + idx, 4.6, 1.8, dt);
+      }
+    } else if (role === 'hunter') {
+      // Chasseur : expéditions en forêt — il traque le gibier à l'arc, puis rapporte
+      // Viande et Cuir au camp. La Cabane de chasse accélère la traque et augmente
+      // la prise. Petit risque de blessure à chaque retour (la survie a un prix).
+      if (!agent.hunt) agent.hunt = { phase: 'go', wait: 0, spot: null };
+      const hu = agent.hunt;
+      const hasCabin = hasBuilding('chasse');
+      if (hu.phase === 'go') {
+        if (!hu.spot) { const a = Math.random() * Math.PI * 2, d = 19 + Math.random() * 16; hu.spot = { x: Math.cos(a) * d, z: Math.sin(a) * d * 0.85 }; if (hu.spot.z < -11.5 && hu.spot.z > -19.5) hu.spot.z = -10.5; }
+        if (moveAgentToward(agent, hu.spot.x, hu.spot.z, 3.1 * lvlMul, dt)) { hu.phase = 'hunt'; hu.wait = 0; }
+      } else if (hu.phase === 'hunt') {
+        agent.working = 'attack';
+        hu.wait += dt;
+        if (hu.wait >= (hasCabin ? 3.5 : 5.5)) hu.phase = 'back';
+      } else {
+        if (moveAgentToward(agent, -2, 3.5, 3.1 * lvlMul, dt)) {
+          const viande = hasCabin ? 3 : 2;
+          S.stock.viande = (S.stock.viande || 0) + viande;
+          let msg = `🏹 ${sv.name} revient de chasse : +${viande}🍖 de viande`;
+          if (Math.random() < 0.65) { S.stock.cuir = (S.stock.cuir || 0) + 1; msg += ' et +1🧥 de cuir'; }
+          if (Math.random() < 0.08) { sv.health = Math.max(20, (sv.health ?? 100) - 12); msg += ' — mais une bête l\'a blessé (-12❤️, les Soigneurs s\'en occuperont)'; }
+          addLog(sv.name, msg + '.');
+          gainXP(sv, 5);
+          save();
+          hu.spot = null; hu.phase = 'go';
+        }
+      }
+    } else if (role === 'fisher') {
+      // Pêcheur : posté sur le Pont s'il existe (le meilleur coin), sinon sur la
+      // berge sud de la rivière, atteint par la porte nord. Un poisson / ~7 s.
+      if (!agent.fish) agent.fish = { wait: 0, spot: null };
+      const fi = agent.fish;
+      if (!fi.spot) fi.spot = S.bridge ? { x: Math.random() * 2 - 1, z: -15.5 } : { x: Math.random() * 10 - 5, z: -11.7 };
+      if (moveAgentToward(agent, fi.spot.x, fi.spot.z, 2.6 * lvlMul, dt)) {
+        agent.working = 'garden';
+        fi.wait += dt;
+        if (fi.wait >= 7) {
+          fi.wait = 0;
+          S.stock.poisson = (S.stock.poisson || 0) + 1;
+          gainXP(sv, 3);
+          if (Math.random() < 0.25) addLog(sv.name, `🎣 ${sv.name} sort un poisson de la rivière (+1🐟 au Grenier).`);
+          save();
+        }
+      }
+    } else if (role === 'gatherer') {
+      // Cueilleur : petites expéditions en lisière de forêt — baies et champignons.
+      if (!agent.gather) agent.gather = { phase: 'go', wait: 0, spot: null };
+      const ga = agent.gather;
+      if (ga.phase === 'go') {
+        if (!ga.spot) { const a = Math.random() * Math.PI * 2, d = 15 + Math.random() * 10; ga.spot = { x: Math.cos(a) * d, z: Math.sin(a) * d * 0.85 }; if (ga.spot.z < -11.5 && ga.spot.z > -19.5) ga.spot.z = 12; }
+        if (moveAgentToward(agent, ga.spot.x, ga.spot.z, 2.8 * lvlMul, dt)) { ga.phase = 'pick'; ga.wait = 0; }
+      } else if (ga.phase === 'pick') {
+        agent.working = 'garden';
+        ga.wait += dt;
+        if (ga.wait >= 3) ga.phase = 'back';
+      } else {
+        if (moveAgentToward(agent, -2, 3.5, 2.8 * lvlMul, dt)) {
+          S.stock.baies = (S.stock.baies || 0) + 2;
+          let msg = `🧺 ${sv.name} revient de cueillette : +2🫐 de baies`;
+          if (Math.random() < 0.55) { S.stock.champignons = (S.stock.champignons || 0) + 1; msg += ' et +1🍄 champignons'; }
+          addLog(sv.name, msg + '.');
+          gainXP(sv, 4);
+          save();
+          ga.spot = null; ga.phase = 'go';
+        }
+      }
+    } else if (role === 'herbalist') {
+      // Herboriste : il prépare ses remèdes à l'Infirmerie (les Soigneurs y soignent
+      // 50 % plus vite — voir tickNeeds) ; sans Infirmerie, il aide près de la Maison.
+      const b = S.customBuildings.find(x => x.kind === 'infirmary' && x.state !== 'building');
+      if (b) {
+        if (moveAgentToward(agent, b.x - 1.6, b.z + 1.6, 2.4 * lvlMul, dt)) agent.working = 'garden';
+      } else {
+        moveAgentToward(agent, -3 + idx * 1.2, 4.8, 1.8, dt);
       }
     } else if (role === 'merchant') {
       // Marchand : il fait la navette entre le Marché (ou le Grenier) et la maison pour vendre.
