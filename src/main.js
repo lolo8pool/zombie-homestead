@@ -796,9 +796,10 @@ function makeLabel(scaleW = 4.4) {
   const tex = new THREE.CanvasTexture(canvas);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   sp.scale.set(scaleW, scaleW / 4, 1);
-  sp.userData.setText = (text) => {
-    if (sp.userData._text === text) return;
-    sp.userData._text = text;
+  // Propriété directe (pas userData) : la fonction tag() du jeu écrase userData des enfants.
+  sp.setText = (text) => {
+    if (sp._labelText === text) return;
+    sp._labelText = text;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, 512, 128);
     ctx.beginPath();
@@ -1090,10 +1091,10 @@ VEHICLE_MODELS.forEach((url, i) => {
 
 function applyVisualUpgrades(state) {
   if (!state) return;
-  houseLabel.userData.setText(`🏠 Maison • niv. ${Math.max(1, Math.min(8, state.houseLv || 1))}`);
-  armoryLabel.userData.setText(`🔫 Armurerie • niv. ${Math.max(1, Math.min(6, state.gunLv || 1))}`);
+  houseLabel.setText(`🏠 Maison • niv. ${Math.max(1, Math.min(8, state.houseLv || 1))}`);
+  armoryLabel.setText(`🔫 Armurerie • niv. ${Math.max(1, Math.min(6, state.gunLv || 1))}`);
   customRuntime.forEach((rt) => {
-    if (rt.label && rt.data) rt.label.userData.setText(`${BUILD_COSTS[rt.data.kind]?.icon || ''} ${BUILD_COSTS[rt.data.kind]?.label || rt.data.kind} • niv. ${rt.data.level || 1}`);
+    if (rt.label && rt.data) rt.label.setText(`${BUILD_COSTS[rt.data.kind]?.icon || ''} ${BUILD_COSTS[rt.data.kind]?.label || rt.data.kind} • niv. ${rt.data.level || 1}`);
   });
   const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
   const armoryLv = Math.max(1, Math.min(6, state.gunLv || 1));
@@ -1155,7 +1156,7 @@ function refreshPlotVisuals() {
     pm.soil.material.opacity = p.unlocked ? 1 : 0.45;
     if (pm.label) {
       const crop = p.crop ? CROPS[p.crop] : null;
-      pm.label.userData.setText(!p.unlocked ? `Parcelle ${i + 1} 🔒` : crop ? `${crop.emoji} ${crop.label}` : `Parcelle ${i + 1}`);
+      pm.label.setText(!p.unlocked ? `Parcelle ${i + 1} 🔒` : crop ? `${crop.emoji} ${crop.label}` : `Parcelle ${i + 1}`);
     }
   });
 }
@@ -1200,7 +1201,7 @@ farmGroup.add(animalsMeshGroup);
 scene.add(farmGroup);
 const farmLabel = makeLabel(3.6);
 farmLabel.position.y = 3.1;
-farmLabel.userData.setText('🐄 Élevage');
+farmLabel.setText('🐄 Élevage');
 farmGroup.add(farmLabel);
 tag(farmGroup, 'farm');
 
