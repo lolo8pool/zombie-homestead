@@ -125,6 +125,53 @@ function sellPrice(k) {
   return Math.max(1, p);
 }
 
+// ============ MARCHAND AUTOMATIQUE ============
+// Le Marchand vend les SURPLUS du Grenier tout seul, mais il est prudent (demande de
+// Laurent : « intelligent, qu'il fasse les bonnes choses et pas ruiner le camp ») :
+// il garde TOUJOURS les réserves — nourriture du village (plancher global), nourriture
+// des animaux, ingrédients de la Boulangerie et de la Cuisine, et les 4 derniers
+// exemplaires de chaque aliment. Il vend par petites quantités, au meilleur prix.
+function merchantReserve(k) {
+  const f = S.farm || {};
+  let keep = 0;
+  if (k === 'ble') keep = (f.chickens || 0) * 2 + (hasBuilding('bakery') ? 6 : 0);
+  else if (k === 'mais') keep = (f.chickens || 0) * 2;
+  else if (k === 'orge') keep = ((f.sheep || 0) + (f.cows || 0) + (f.horses || 0)) * 2;
+  else if (k === 'carottes') keep = (f.pigs || 0) * 2 + (hasBuilding('cuisine') ? 3 : 0);
+  else if (k === 'pdt') keep = (f.pigs || 0) * 2 + (hasBuilding('cuisine') ? 3 : 0);
+  else if (k === 'tomates') keep = hasBuilding('cuisine') ? 3 : 0;
+  if ((ITEM_DEFS[k]?.food || 0) > 0) keep = Math.max(keep, 4);
+  return Math.max(keep, 2);
+}
+let merchantAcc = 0;
+function tickMerchant(dt) {
+  merchantAcc += dt;
+  if (merchantAcc < 15) return;
+  merchantAcc = 0;
+  const m = S.survivors.find(sv => sv.role === 'merchant' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+  if (!m) return;
+  const foodFloor = S.survivors.length * 5 + 12; // plancher de nourriture intouchable
+  let best = null, bestSurplus = 0;
+  for (const [k, q] of Object.entries(S.stock)) {
+    if (!ITEM_DEFS[k] || (ITEM_DEFS[k].price || 0) <= 0) continue;
+    let surplus = q - merchantReserve(k);
+    if ((ITEM_DEFS[k].food || 0) > 0) {
+      if (foodPoints() <= foodFloor) surplus = 0;
+      else surplus = Math.min(surplus, Math.floor((foodPoints() - foodFloor) / ITEM_DEFS[k].food));
+    }
+    if (surplus > bestSurplus) { bestSurplus = surplus; best = k; }
+  }
+  if (!best || bestSurplus <= 0) return;
+  const qty = Math.min(4, bestSurplus);
+  const gain = qty * sellPrice(best);
+  S.stock[best] -= qty;
+  S.gold += gain;
+  questProgress('sellGold', gain);
+  gainXP(m, 2);
+  addLog('Marchand', `💰 ${m.name} a vendu ${qty} × ${ITEM_DEFS[best].icon} ${ITEM_DEFS[best].label} (+${gain}🪙) — réserves du camp préservées.`);
+  save();
+}
+
 // ================= UI =================
 const app = document.getElementById('app');
 app.style.cssText = 'position:fixed;inset:0;overflow:hidden;background:#0c110d;color:#f2eee4;font-family:system-ui,sans-serif;';
@@ -178,7 +225,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-15h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-15h30</span>
     </div>
   </div>
 
@@ -377,7 +424,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-15h';
+const BUILD_TAG = 'v01/01-15h30';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
@@ -2454,13 +2501,15 @@ function ensureWorkforce() {
     if (!pick) return;
     pick.role = role;
     changed = true;
-    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur' }[role] || role;
+    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand' }[role] || role;
     addLog('Village', `${label} ${pick.name} devient ${roleName} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
   };
   fillRole('lumberjack', '🪓', 'le village manquait de bois');
   if (adults.length >= 5) fillRole('scavenger', '🎒', 'personne ne partait en expédition chercher de la ferraille');
   // Un chantier sans Constructeur avance au ralenti : on en nomme un dès qu'un chantier démarre.
   if (S.customBuildings.some(b => b.state === 'building' || b.upgrading) || S.houseUp) fillRole('builder', '🔨', 'un chantier attendait un Constructeur pour avancer vite');
+  // Quand le village est assez grand, un Marchand vend les surplus du Grenier tout seul.
+  if (adults.length >= 7) fillRole('merchant', '💰', 'personne ne vendait les surplus du Grenier pour faire rentrer l\'or tout seul');
   if (changed) { buildSurvivors(); save(); }
 }
 
@@ -3741,7 +3790,7 @@ function openInspector(d) {
     } else if (b.kind === 'farm') {
       desc.textContent = `Production annexe • Cycle ${Math.round((b.progress || 0) * 100)}% (donne des 🥚 Œufs)`;
     } else if (b.kind === 'market') {
-      desc.textContent = 'Ton étal de marché : les ventes du Grenier se font au plein prix, et le Marchand (métier) ajoutera +25 %.';
+      desc.textContent = 'Ton étal de marché : les ventes du Grenier se font au plein prix, et le Marchand (métier) ajoutera +25 %. Le Marchand vend aussi TOUT SEUL les surplus du Grenier (petites quantités, toutes les ~15 s) en gardant toujours les réserves : nourriture du village, nourriture des animaux et ingrédients. Il ne vendra jamais de quoi affamer le camp.';
       acts.appendChild(mkBtn('🧺 Ouvrir le Grenier (vendre)', () => { openGrenierInspector(); }, 'btn-g'));
     } else if (b.kind === 'bakery') {
       desc.textContent = `Four en marche : 3 🌾 Blé → 2 🍞 Pain. Stock de blé : ${S.stock.ble || 0} • Pains au Grenier : ${S.stock.pain || 0}${S.survivors.some(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte')) ? ' • Un Boulanger fait tourner le four 3× plus vite.' : ''}`;
@@ -4426,6 +4475,16 @@ function updateSurvivorsAI(dt) {
         agent.wood.tree = Math.floor(Math.random() * TREE_SPOTS.length);
       }
       }
+    } else if (role === 'merchant') {
+      // Marchand : il fait la navette entre le Marché (ou le Grenier) et la maison pour vendre.
+      if (!agent.merch) agent.merch = { phase: 'market', wait: 0 };
+      const mk = S.customBuildings.find(b => b.kind === 'market' && b.state !== 'building');
+      const mp = mk ? { x: mk.x + 1.8, z: mk.z + 1.8 } : { x: -2, z: 3.5 };
+      const target = agent.merch.phase === 'market' ? mp : { x: -2.5, z: 4.5 };
+      if (moveAgentToward(agent, target.x, target.z, 2.6 * lvlMul, dt)) {
+        agent.merch.wait += dt;
+        if (agent.merch.wait > 5) { agent.merch.wait = 0; agent.merch.phase = agent.merch.phase === 'market' ? 'grenier' : 'market'; }
+      }
     } else if (role === 'builder') {
       // Constructeur : il va MARTELER sur le chantier en cours (bâtiment neuf, amélioration,
       // Maison en travaux) et le fait avancer ×3. Sans chantier, il vit autour du camp
@@ -4489,6 +4548,7 @@ function loop(now) {
 
   needsAcc += dt;
   if (needsAcc >= 1) { needsAcc = 0; tickNeeds(); }
+  tickMerchant(dt);
 
   // CHANTIERS : les bâtiments se construisent sous les yeux du joueur — le bâtiment grandit,
   // un échafaudage l'entoure, et un Constructeur qui martèle dessus fait avancer le chantier ×3.
