@@ -2396,6 +2396,7 @@ function ensureWorkforce() {
   if (adults.length < 4) return;
   let changed = false;
   const fillRole = (role, label, reason) => {
+    if (S.roleLocks && S.roleLocks[role]) return; // Laurent a retiré ce métier à la main : on respecte son choix.
     if (adults.some(sv => sv.role === role)) return;
     const guards = adults.filter(sv => sv.role === 'guard');
     const gardens = adults.filter(sv => sv.role === 'garden');
@@ -3536,6 +3537,10 @@ function openTeamInspector() {
         b.textContent = ROLE_ICONS[role];
         b.title = ROLE_LABELS[role];
         b.onclick = () => {
+          if (!S.roleLocks) S.roleLocks = {};
+          const wasLastHolder = (sv.role === 'lumberjack' || sv.role === 'scavenger') && role !== sv.role && !S.survivors.some(o => o !== sv && o.role === sv.role && (!o.stage || o.stage === 'adulte'));
+          if (wasLastHolder) S.roleLocks[sv.role] = true;
+          if (role === 'lumberjack' || role === 'scavenger') delete S.roleLocks[role];
           sv.role = role;
           buildSurvivors();
           save();
