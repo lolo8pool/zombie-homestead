@@ -297,7 +297,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -469,7 +469,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-19h30';
+const BUILD_TAG = 'v01/01-19h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -934,7 +934,7 @@ function pickPlantSpot() {
   }
   return null;
 }
-TREE_SPOTS.forEach(sp => spawnTree(sp.x, sp.z, 1));
+TREE_SPOTS.forEach(sp => { if (!inLot(sp.x, sp.z, 0.5)) spawnTree(sp.x, sp.z, 1); }); // jamais d'arbre DANS un lot (deux emplacements tombaient dans les lots du sud)
 for (let i = 0; i < 64; i++) { const p = scatterPos(17, 52); if (p) spawnTree(p.x, p.z, 1); }
 for (let i = 0; i < 22; i++) { const p = scatterPos(13.5, 48); if (p) spawnRock(p.x, p.z); }
 const bushMats = [0x40663a, 0x4a7038, 0x3a5c30].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
@@ -3186,6 +3186,9 @@ const PALISSADE_UPGRADES = { 1: { gold: 150, scrap: 30, label: 'Bois renforcé' 
 
 let palissadeGroup = null;
 // Tracé des murs (segments [x0, z0, x1, z1]) : source unique pour l'affichage ET les collisions.
+// Portails des lots défrichés (segments d'ouverture), recalculés par palissadeSegments() :
+// buildPalissade y dessine montants et linteau, zombieSegments les referme pour les zombies.
+let _lotGates = [];
 function palissadeSegments() {
   // GÉNÉRIQUE depuis l'expansion « village immense » (16 lots) : les murs sont calculés
   // depuis les rectangles de LOT_DEFS, plus aucun lot codé en dur.
@@ -3246,14 +3249,32 @@ function palissadeSegments() {
     if (edge === 'z0') return Math.abs(o.z1 - r.z0) < 0.8 && o.x0 < r.x1 && o.x1 > r.x0;
     return Math.abs(o.z0 - r.z1) < 0.8 && o.x0 < r.x1 && o.x1 > r.x0;
   });
+  _lotGates = [];
   for (const def of LOT_DEFS) {
     if (!isCleared(def.id)) continue;
     const r = def.rect;
-    if (!facesCamp(r, 'z0') && !neighborOpen(r, 'z0')) pushSide(r.z0, r.x0, r.x1, [], true);
-    // Côté rivière de la Rive Nord : passage du pont au centre quand il est construit.
-    if (!facesCamp(r, 'z1') && !neighborOpen(r, 'z1')) pushSide(r.z1, r.x0, r.x1, def.id === 'rive' && S.bridge ? [[-1, 1]] : [], true);
-    if (!facesCamp(r, 'x1') && !neighborOpen(r, 'x1')) pushSide(r.x1, r.z0, r.z1, [], false);
-    if (!facesCamp(r, 'x0') && !neighborOpen(r, 'x0')) pushSide(r.x0, r.z0, r.z1, [], false);
+    // PORTAIL du lot : sur son côté extérieur le plus éloigné du camp, une vraie
+    // ENTRÉE dans l'anneau (montants + linteau dessinés par buildPalissade) — avant,
+    // un lot acheté « devant » le camp fermait l'entrée du village (plainte de
+    // Laurent). Les zombies voient le portail fermé (zombieSegments), pas les habitants.
+    const drawn = ['z0', 'z1', 'x1', 'x0'].filter(e => !facesCamp(r, e) && !neighborOpen(r, e) && !(def.id === 'rive' && e === 'z1'));
+    let gate = null;
+    if (drawn.length) {
+      const mid = (e) => (e === 'z0' || e === 'z1') ? { x: (r.x0 + r.x1) / 2, z: e === 'z0' ? r.z0 : r.z1 } : { x: e === 'x0' ? r.x0 : r.x1, z: (r.z0 + r.z1) / 2 };
+      drawn.sort((a, b) => { const ma = mid(a), mb = mid(b); return (mb.x * mb.x + mb.z * mb.z) - (ma.x * ma.x + ma.z * ma.z); });
+      const e = drawn[0], m = mid(e);
+      const c = (e === 'z0' || e === 'z1') ? m.x : m.z;
+      gate = { edge: e, c };
+      if (e === 'z0') _lotGates.push({ seg: [c - 1.2, r.z0, c + 1.2, r.z0] });
+      else if (e === 'z1') _lotGates.push({ seg: [c - 1.2, r.z1, c + 1.2, r.z1] });
+      else if (e === 'x1') _lotGates.push({ seg: [r.x1, c - 1.2, r.x1, c + 1.2] });
+      else _lotGates.push({ seg: [r.x0, c - 1.2, r.x0, c + 1.2] });
+    }
+    const gapsFor = (e) => (gate && gate.edge === e) ? [[gate.c - 1.2, gate.c + 1.2]] : (def.id === 'rive' && e === 'z1' && S.bridge ? [[-1, 1]] : []);
+    if (!facesCamp(r, 'z0') && !neighborOpen(r, 'z0')) pushSide(r.z0, r.x0, r.x1, gapsFor('z0'), true);
+    if (!facesCamp(r, 'z1') && !neighborOpen(r, 'z1')) pushSide(r.z1, r.x0, r.x1, gapsFor('z1'), true);
+    if (!facesCamp(r, 'x1') && !neighborOpen(r, 'x1')) pushSide(r.x1, r.z0, r.z1, gapsFor('x1'), false);
+    if (!facesCamp(r, 'x0') && !neighborOpen(r, 'x0')) pushSide(r.x0, r.z0, r.z1, gapsFor('x0'), false);
   }
   return segs;
 }
@@ -3336,6 +3357,21 @@ function buildPalissade() {
       });
     }
   }
+  // Portails des lots : 2 gros montants + un linteau = une entrée qu'on VOIT.
+  const gateH = lv >= 3 ? 1.9 : lv === 2 ? 1.55 : 1.2;
+  const gateMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 });
+  _lotGates.forEach(gt => {
+    const [x0, z0, x1, z1] = gt.seg;
+    const ang = Math.atan2(z1 - z0, x1 - x0);
+    [[x0, z0], [x1, z1]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, gateH + 0.55, 0.32), gateMat);
+      post.position.set(px, (gateH + 0.55) / 2, pz); post.castShadow = true;
+      palissadeGroup.add(post);
+    });
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.2, 0.26), gateMat);
+    beam.position.set((x0 + x1) / 2, gateH + 0.5, (z0 + z1) / 2); beam.rotation.y = -ang; beam.castShadow = true;
+    palissadeGroup.add(beam);
+  });
   scene.add(palissadeGroup);
 }
 
@@ -3758,6 +3794,19 @@ function buildLotVisuals() {
     ground.position.set(cx, 0.03, cz);
     ground.receiveShadow = true;
     lotGroup.add(ground);
+    // Rue principale : sur l'axe sud du camp (x = 0), les lots défrichés sont traversés
+    // par un chemin de terre qui prolonge la route du camp jusqu'à la route extérieure —
+    // l'entrée du village reste visible et praticable à travers les lots du sud.
+    if (cleared && r.x0 <= 0 && r.x1 >= 0 && r.z0 >= 10.2) {
+      const street = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, d),
+        new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xa8845c, roughness: 1 })
+      );
+      street.rotation.x = -Math.PI / 2;
+      street.position.set(0, 0.045, cz);
+      street.receiveShadow = true;
+      lotGroup.add(street);
+    }
     // Clic direct sur le lot (demande de Laurent) : ouvre sa fiche d'achat, sans
     // passer par la liste de l'onglet Village.
     tag(ground, 'lot', { lotId: def.id });
@@ -4885,7 +4934,7 @@ function stepCrossesWall(x0, z0, x1, z1, segs = wallSegments()) {
 // ouvrir une porte — ils frappent la palissade, portes comprises. Les habitants et
 // les chiens, eux, passent librement (segments normaux, avec les ouvertures).
 const GATE_DOORS = [[-1.7, 10.2, 1.7, 10.2], [-1.7, -10.2, 1.7, -10.2], [12.2, -1.7, 12.2, 1.7], [-12.2, -1.7, -12.2, 1.7]];
-function zombieSegments() { return wallSegments().concat(GATE_DOORS); }
+function zombieSegments() { return wallSegments().concat(GATE_DOORS, _lotGates.map(g => g.seg)); }
 // Tente un pas : entier si libre, sinon glissé le long du mur (un seul axe), sinon rien.
 function tryStepPosSegs(p, nx, nz, segs) {
   if (!stepCrossesWall(p.x, p.z, nx, nz, segs)) { p.x = nx; p.z = nz; return true; }
@@ -4908,6 +4957,9 @@ function gatePoints() {
   const lotOpen = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && (l.state === 'clearing' || l.state === 'cleared'); };
   // Centre de chaque lot ouvert = point de passage pour la navigation (générique, 16 lots).
   for (const def of LOT_DEFS) if (lotOpen(def.id)) pts.push({ x: (def.rect.x0 + def.rect.x1) / 2, z: (def.rect.z0 + def.rect.z1) / 2 });
+  // Les portails des lots défrichés sont aussi des points de passage.
+  wallSegments();
+  _lotGates.forEach(g => pts.push({ x: (g.seg[0] + g.seg[2]) / 2, z: (g.seg[1] + g.seg[3]) / 2 }));
   const rive = (S.lots || []).find(l => l.id === 'rive');
   if (rive && rive.state === 'cleared' && S.bridge) { pts.push({ x: 0, z: -16.6 }, { x: 0, z: -21.4 }); }
   return pts;
