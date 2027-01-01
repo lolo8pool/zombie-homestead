@@ -351,8 +351,8 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } 
 // ================= SCÈNE THREE.JS =================
 const wrap = document.getElementById('canvasWrap');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1b2628);
-scene.fog = new THREE.FogExp2(0x1b2628, 0.013);
+scene.background = new THREE.Color(0x7fa065);
+scene.fog = new THREE.FogExp2(0x7fa065, 0.0075);
 
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 240);
 camera.position.set(22, 18, 24);
@@ -363,7 +363,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.32;
 wrap.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -373,9 +373,9 @@ controls.maxPolarAngle = Math.PI / 2.2;
 controls.minDistance = 9;
 controls.maxDistance = 46;
 
-scene.add(new THREE.HemisphereLight(0x88a8c4, 0x263122, 0.95));
-const moon = new THREE.DirectionalLight(0xd9e8ff, 1.2);
-moon.position.set(-18, 28, -14);
+scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x5f7347, 1.3));
+const moon = new THREE.DirectionalLight(0xffe9c4, 1.75);
+moon.position.set(18, 30, 14);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.camera.left = -28;
@@ -391,7 +391,7 @@ scene.add(warmGlow);
 // ================= DÉCOR =================
 const outerGround = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 140),
-  new THREE.MeshStandardMaterial({ color: 0x293326, roughness: 0.96 })
+  new THREE.MeshStandardMaterial({ color: 0x4c6339, roughness: 0.96 })
 );
 outerGround.rotation.x = -Math.PI / 2;
 outerGround.position.y = -0.05;
@@ -400,7 +400,7 @@ scene.add(outerGround);
 
 const campGround = new THREE.Mesh(
   new THREE.BoxGeometry(24, 0.16, 20),
-  new THREE.MeshStandardMaterial({ color: 0x3f4e34, roughness: 0.92 })
+  new THREE.MeshStandardMaterial({ color: 0x5d7245, roughness: 0.92 })
 );
 campGround.position.y = -0.04;
 campGround.receiveShadow = true;
@@ -427,20 +427,114 @@ riverBank.rotation.x = -Math.PI / 2;
 riverBank.position.set(0, 0.015, -12.4);
 scene.add(riverBank);
 
-TREE_SPOTS.forEach((sp, i) => {
+function makePineTree(scale = 1, tint = 0) {
   const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.3, 7), new THREE.MeshStandardMaterial({ color: 0x5c4630, roughness: 1 }));
-  trunk.position.y = 0.65; trunk.castShadow = true;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.2, 7), new THREE.MeshStandardMaterial({ color: 0x5c4630, roughness: 1 }));
+  trunk.position.y = 0.6; trunk.castShadow = true;
   tree.add(trunk);
-  const folMat = new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2f5230 : 0x386636, roughness: 1 });
-  const f1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 7), folMat);
-  f1.position.y = 1.9; f1.castShadow = true;
-  const f2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 7), folMat);
-  f2.position.set(0.5, 2.5, 0.3); f2.castShadow = true;
-  tree.add(f1, f2);
+  const greens = [0x2e5230, 0x38663a, 0x2a4a2e];
+  const folMat = new THREE.MeshStandardMaterial({ color: greens[tint % greens.length], roughness: 1 });
+  [[1.25, 1.7, 1.35], [0.95, 1.45, 2.25], [0.62, 1.2, 3.05]].forEach(([r, h, y]) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), folMat);
+    cone.position.y = y; cone.castShadow = true;
+    tree.add(cone);
+  });
+  tree.scale.setScalar(scale);
+  return tree;
+}
+TREE_SPOTS.forEach((sp, i) => {
+  const tree = makePineTree(1 + (i % 3) * 0.18, i);
   tree.position.set(sp.x, 0, sp.z);
+  tree.rotation.y = i * 1.3;
   scene.add(tree);
 });
+
+// ================= REFONTE VISUELLE « FAÇON LOVABLE » =================
+// Chemins de terre qui relient les bâtiments, lampadaires chauds, forêt dense et rochers.
+const pathMat = new THREE.MeshStandardMaterial({ color: 0x9a8a68, roughness: 1 });
+function addPath(x, z, w, d) {
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), pathMat);
+  p.rotation.x = -Math.PI / 2;
+  p.position.set(x, 0.055, z);
+  p.receiveShadow = true;
+  scene.add(p);
+}
+addPath(0, 1, 2.2, 19);          // allée principale nord-sud (porte → maison)
+addPath(0, -3.5, 13, 2.0);       // allée est-ouest (maison ↔ armurerie)
+addPath(-4.4, 3.4, 2.0, 7);      // vers le potager
+addPath(3.4, 1.2, 5.4, 1.8);     // vers l'élevage
+addPath(0, -8.6, 2.0, 3.4);      // vers le nord (rivière / futurs bâtiments)
+
+const lampHeads = [];
+function addLamp(x, z, withLight) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.6, 7), new THREE.MeshStandardMaterial({ color: 0x3a3f35, roughness: 0.8 }));
+  pole.position.y = 1.3; pole.castShadow = true;
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xff9d2e, emissiveIntensity: 1.4 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), headMat);
+  head.position.y = 2.65;
+  g.add(pole, head);
+  if (withLight) {
+    const l = new THREE.PointLight(0xffb45e, 12, 9, 1.6);
+    l.position.y = 2.65;
+    g.add(l);
+  }
+  g.position.set(x, 0, z);
+  scene.add(g);
+  lampHeads.push(headMat);
+}
+addLamp(1.6, 6.5, true);
+addLamp(-1.6, -0.5, false);
+addLamp(1.6, -6.5, true);
+addLamp(-3.2, -4.8, false);
+addLamp(4.6, -2.2, false);
+
+// Forêt dense autour du camp (positions fixes pour un décor stable), rochers et buissons.
+let seedRand = 42;
+const rand = () => { seedRand = (seedRand * 16807) % 2147483647; return seedRand / 2147483647; };
+const inRect = (x, z, r, m = 1.5) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
+function scatterPos(minR, maxR) {
+  for (let tries = 0; tries < 24; tries++) {
+    const a = rand() * Math.PI * 2;
+    const d = minR + rand() * (maxR - minR);
+    const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85;
+    if (z < -11.8 && z > -19.2) continue;                    // pas dans la rivière
+    if (Math.abs(x) < 14 && Math.abs(z) < 12) continue;      // pas dans le camp
+    const lotRects = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x1: -12.5, z1: 6 }, { x0: 21, z0: -6, x1: 29, z1: 6 }, { x0: -29, z0: -6, x1: -21, z1: 6 }, { x0: -8, z0: -24, x1: 8, z1: -19 }];
+    if (lotRects.some(r => inRect(x, z, r))) continue; // pas dans les lots
+    if (Math.abs(z - 14.8) < 2.4 && Math.abs(x) < 19) continue; // pas sur les véhicules
+    return { x, z };
+  }
+  return null;
+}
+for (let i = 0; i < 46; i++) {
+  const p = scatterPos(17, 34);
+  if (!p) continue;
+  const t = makePineTree(0.9 + rand() * 0.9, i);
+  t.position.set(p.x, 0, p.z);
+  t.rotation.y = rand() * Math.PI;
+  scene.add(t);
+}
+const scatterRockMat = new THREE.MeshStandardMaterial({ color: 0x8d8d84, roughness: 1 });
+for (let i = 0; i < 16; i++) {
+  const p = scatterPos(13.5, 30);
+  if (!p) continue;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.5, 0), scatterRockMat);
+  rock.position.set(p.x, 0.25, p.z);
+  rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+  rock.castShadow = true;
+  scene.add(rock);
+}
+const bushMat = new THREE.MeshStandardMaterial({ color: 0x40663a, roughness: 1 });
+for (let i = 0; i < 22; i++) {
+  const p = scatterPos(13, 30);
+  if (!p) continue;
+  const bush = new THREE.Mesh(new THREE.SphereGeometry(0.5 + rand() * 0.45, 7, 6), bushMat);
+  bush.position.set(p.x, 0.35, p.z);
+  bush.scale.y = 0.7;
+  bush.castShadow = true;
+  scene.add(bush);
+}
 
 const buildGround = new THREE.Mesh(
   new THREE.PlaneGeometry(76, 64),
