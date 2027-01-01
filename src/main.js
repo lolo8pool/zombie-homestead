@@ -20,10 +20,10 @@ const BUILD_COSTS = {
   bakery: { gold: 140, scrap: 25, label: 'Boulangerie',  refundGold: 70, refundScrap: 10 },
   cuisine:    { gold: 160, scrap: 0, label: 'Cuisine',    refundGold: 80, refundScrap: 0 },
   infirmary:  { gold: 170, scrap: 0, label: 'Infirmerie', refundGold: 85, refundScrap: 0 },
-  chenil:     { gold: 150, scrap: 20, label: 'Chenil',      refundGold: 75, refundScrap: 8 },
-  watchtower: { gold: 130, scrap: 25, label: 'Tour de guet', refundGold: 65, refundScrap: 10 },
-  traps:      { gold: 40,  scrap: 8,  label: 'Pièges',       refundGold: 20, refundScrap: 3 },
-  spotlight:  { gold: 110, scrap: 20, label: 'Projecteur',   refundGold: 55, refundScrap: 8 },
+  chenil:     { gold: 150, scrap: 20, wood: 15, label: 'Chenil',      refundGold: 75, refundScrap: 8, refundWood: 6 },
+  watchtower: { gold: 130, scrap: 25, wood: 30, label: 'Tour de guet', refundGold: 65, refundScrap: 10, refundWood: 12 },
+  traps:      { gold: 40,  scrap: 8,  wood: 6,  label: 'Pièges',       refundGold: 20, refundScrap: 3, refundWood: 2 },
+  spotlight:  { gold: 110, scrap: 20, wood: 5,  label: 'Projecteur',   refundGold: 55, refundScrap: 8, refundWood: 2 },
 };
 
 const ROLE_LABELS = {
@@ -100,6 +100,9 @@ function hasMarket() { return S.customBuildings.some(b => b.kind === 'market'); 
 function sellPrice(k) {
   const base = ITEM_DEFS[k]?.price || 0;
   let p = hasMarket() ? base : Math.floor(base * 0.7);
+  if (hasMarket()) p = Math.floor(p * (1 + 0.05 * Math.max(0, bestLevel('market') - 1)));
+  if (S.village?.grenier) p = Math.floor(p * 1.1);
+  if (S.village?.comptoir && hasMarket()) p = Math.floor(p * 1.15);
   if (S.survivors?.some(sv => sv.role === 'merchant' && (!sv.stage || sv.stage === 'adulte'))) p = Math.floor(p * 1.25);
   return Math.max(1, p);
 }
@@ -120,6 +123,7 @@ app.innerHTML = `
       <div class="pill">🪙 <span id="gold">160</span></div>
       <div class="pill">🥕 <span id="food">3</span></div>
       <div class="pill">⚙️ <span id="scrap">15</span></div>
+      <div class="pill">🪵 <span id="wood">0</span></div>
       <div class="pill">❤️ <span id="hp">100</span>/100</div>
       <div class="pill">🛡️ <span id="def">100</span></div>
       <div class="pill">📅 Jour <span id="day">1</span></div>
@@ -144,6 +148,7 @@ app.innerHTML = `
     <button class="tab" data-focus="farm">Élevage</button>
     <button class="tab" data-focus="grenier">🧺 Grenier</button>
     <button class="tab" data-focus="team">👥 Habitants</button>
+    <button class="tab" data-focus="village">🏡 Village</button>
   </div>
 
   <!-- Palette Mode Création -->
@@ -155,10 +160,10 @@ app.innerHTML = `
     <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
     <button class="build-item" data-build="cuisine">🍲 Cuisine (160🪙)</button>
     <button class="build-item" data-build="infirmary">⛑️ Infirmerie (170🪙)</button>
-    <button class="build-item" data-build="chenil">🐕 Chenil (150🪙, 20⚙️)</button>
-    <button class="build-item" data-build="watchtower">🗼 Tour de guet (130🪙, 25⚙️)</button>
-    <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️)</button>
-    <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️)</button>
+    <button class="build-item" data-build="chenil">🐕 Chenil (150🪙, 20⚙️, 15🪵)</button>
+    <button class="build-item" data-build="watchtower">🗼 Tour de guet (130🪙, 25⚙️, 30🪵)</button>
+    <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️, 6🪵)</button>
+    <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️, 5🪵)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -265,7 +270,8 @@ const defaultState = () => ({
   survivors: defaultSurvivors(),
   customBuildings: [],
   pendingArrival: null, lastArrivalDay: 0,
-  dogs: [], palissade: { level: 1 }, dogsHungry: false
+  dogs: [], palissade: { level: 1 }, dogsHungry: false,
+  wood: 20, village: {}, quests: null
 });
 
 let S;
@@ -292,6 +298,10 @@ try {
   S.dogs.forEach(dg => { if (!dg.stage) dg.stage = 'chiot'; if (dg.ageDays === undefined) dg.ageDays = 0; });
   if (!S.palissade || !S.palissade.level) S.palissade = { level: 1 };
   if (S.dogsHungry === undefined) S.dogsHungry = false;
+  if (S.wood === undefined) S.wood = 20;
+  if (!S.village || typeof S.village !== 'object') S.village = {};
+  if (S.quests === undefined) S.quests = null;
+  S.customBuildings.forEach(b => { if (!b.level) b.level = 1; });
 } catch {
   S = defaultState();
 }
@@ -354,6 +364,26 @@ const campGround = new THREE.Mesh(
 campGround.position.y = -0.04;
 campGround.receiveShadow = true;
 scene.add(campGround);
+
+// Forêt autour du camp : les Bûcherons y coupent du bois (Étape 5).
+const TREE_SPOTS = [
+  { x: -15, z: -8 }, { x: -17, z: 3 }, { x: -14, z: 11 }, { x: 14, z: -9 }, { x: 17, z: -2 },
+  { x: 15, z: 10 }, { x: -9, z: -14 }, { x: 8, z: -15 }, { x: 0, z: 17 }, { x: -11, z: 14 },
+];
+TREE_SPOTS.forEach((sp, i) => {
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.3, 7), new THREE.MeshStandardMaterial({ color: 0x5c4630, roughness: 1 }));
+  trunk.position.y = 0.65; trunk.castShadow = true;
+  tree.add(trunk);
+  const folMat = new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2f5230 : 0x386636, roughness: 1 });
+  const f1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 7), folMat);
+  f1.position.y = 1.9; f1.castShadow = true;
+  const f2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 7), folMat);
+  f2.position.set(0.5, 2.5, 0.3); f2.castShadow = true;
+  tree.add(f1, f2);
+  tree.position.set(sp.x, 0, sp.z);
+  scene.add(tree);
+});
 
 const buildGround = new THREE.Mesh(
   new THREE.PlaneGeometry(34, 28),
@@ -1186,6 +1216,7 @@ function rollDailyPopulation() {
   }
   maybeArrival();
   dailyDogCare();
+  rollDailyQuests();
   save();
 }
 
@@ -1221,7 +1252,7 @@ function tickNeeds() {
   if (healers.length) {
     const patient = S.survivors.filter(sv => (sv.health ?? 100) < 100).sort((a, b) => (a.health ?? 100) - (b.health ?? 100))[0];
     if (patient) {
-      patient.health = Math.min(100, patient.health + (hasBuilding('infirmary') ? 0.9 : 0.3) * healers.length);
+      patient.health = Math.min(100, patient.health + (hasBuilding('infirmary') ? 0.9 * (1 + 0.25 * Math.max(0, bestLevel('infirmary') - 1)) : 0.3) * healers.length);
       healers.forEach(h => gainXP(h, 0.04));
     }
   }
@@ -1237,7 +1268,8 @@ function tickNeeds() {
   const cooks = adults.filter(sv => sv.role === 'cook');
   if (cooks.length && hasBuilding('cuisine')) {
     S._cookT = (S._cookT || 0) + 1;
-    if (S._cookT >= 25 && (S.stock.viande || 0) >= 1 && (S.stock.carottes || 0) >= 1) {
+    const cookThreshold = Math.max(8, Math.round(25 / (1 + 0.2 * Math.max(0, bestLevel('cuisine') - 1))));
+    if (S._cookT >= cookThreshold && (S.stock.viande || 0) >= 1 && (S.stock.carottes || 0) >= 1) {
       S._cookT = 0;
       S.stock.viande--; S.stock.carottes--;
       S.stock.repas = (S.stock.repas || 0) + 1;
@@ -1254,7 +1286,7 @@ function tickNeeds() {
 }
 
 // ================= DÉFENSES : PALISSADE, CHIENS (Étape 4) =================
-function maxDef() { return [0, 150, 250, 350][S.palissade?.level || 1] || 150; }
+function maxDef() { return ([0, 150, 250, 350][S.palissade?.level || 1] || 150) + (S.village?.cloture ? 50 : 0); }
 const PALISSADE_UPGRADES = { 1: { gold: 150, scrap: 30, label: 'Bois renforcé' }, 2: { gold: 300, scrap: 60, label: 'Pierre et métal' } };
 
 let palissadeGroup = null;
@@ -1293,7 +1325,7 @@ const DOG_STAGES = {
   combat: { label: '🐺 Chien de combat', size: 0.95, dps: 10 },
 };
 const dogAgents = [];
-function dogCapacity() { return S.customBuildings.filter(b => b.kind === 'chenil').length * 3; }
+function dogCapacity() { return S.customBuildings.filter(b => b.kind === 'chenil').reduce((t, b) => t + 2 + (b.level || 1), 0); }
 function rebuildDogs() {
   dogAgents.forEach(a => scene.remove(a.group));
   dogAgents.length = 0;
@@ -1332,6 +1364,103 @@ function dailyDogCare() {
     else if (dg.stage === 'garde' && dg.ageDays >= (hasTrainer ? 1 : 2)) { dg.stage = 'combat'; dg.ageDays = 0; changed = true; addLog('Chenil', '🐺 Un chien de garde devient Chien de combat : dégâts doublés !'); }
   });
   if (changed) rebuildDogs();
+}
+
+// ================= BOIS, VILLAGE, QUÊTES (Étape 5) =================
+function isNightReal() { const h = new Date().getHours(); return h >= 19 || h < 7; }
+function bLevel(b) { return b?.level || 1; }
+function bestLevel(kind) { return S.customBuildings.filter(b => b.kind === kind).reduce((m, b) => Math.max(m, bLevel(b)), 0); }
+function growthMul() {
+  let m = S.village?.arrosage ? 1.25 : 1;
+  if (isNightReal() && !S.village?.serre) m *= 0.5; // la nuit réelle, ça pousse moitié moins vite (sauf avec la Serre)
+  return m;
+}
+
+const VILLAGE_UPGRADES = [
+  { key: 'arrosage', label: '💧 Arrosage',        desc: 'Les cultures poussent 25 % plus vite.', gold: 150, scrap: 0,  wood: 0 },
+  { key: 'serre',    label: '🌿 Serre',           desc: 'Les cultures poussent à pleine vitesse même la nuit réelle (sinon ×0,5).', gold: 250, scrap: 20, wood: 0 },
+  { key: 'haches',   label: '🪓 Haches affûtées', desc: 'Les Bûcherons rapportent 50 % de bois en plus.', gold: 120, scrap: 0, wood: 0 },
+  { key: 'cloture',  label: '🧱 Clôture renforcée', desc: '+50 PV maximum pour la palissade.', gold: 200, scrap: 30, wood: 10 },
+  { key: 'grenier',  label: '🧺 Grand Grenier',   desc: 'Prix de vente +10 % sur tout.', gold: 180, scrap: 0, wood: 0 },
+  { key: 'four',     label: '🔥 Four amélioré',   desc: 'La Boulangerie produit 2× plus vite.', gold: 160, scrap: 0, wood: 10 },
+  { key: 'comptoir', label: '⚖️ Comptoir',        desc: 'Avec un Marché construit : prix de vente +15 %.', gold: 220, scrap: 0, wood: 0 },
+];
+
+const QUEST_TEMPLATES = [
+  { type: 'harvest',  label: n => `Récolter ${n} cultures`,            targets: [4, 6, 8],    rewardGold: 40, rewardScrap: 0 },
+  { type: 'kill',     label: n => `Éliminer ${n} zombies`,             targets: [8, 12, 16],  rewardGold: 50, rewardScrap: 0 },
+  { type: 'sellGold', label: n => `Vendre pour ${n}🪙 au Grenier`,     targets: [60, 100, 150], rewardGold: 0, rewardScrap: 8 },
+  { type: 'wood',     label: n => `Rapporter ${n}🪵 de bois`,          targets: [6, 10, 14],  rewardGold: 35, rewardScrap: 0 },
+  { type: 'produce',  label: n => `Produire ${n} produits d'élevage`,  targets: [4, 6, 8],    rewardGold: 30, rewardScrap: 0 },
+];
+function rollDailyQuests() {
+  const pool = [...QUEST_TEMPLATES].sort(() => Math.random() - 0.5).slice(0, 3);
+  S.quests = {
+    day: S.day,
+    list: pool.map(t => {
+      const target = t.targets[Math.floor(Math.random() * t.targets.length)];
+      return { type: t.type, label: t.label(target), target, progress: 0, rewardGold: t.rewardGold, rewardScrap: t.rewardScrap, done: false };
+    }),
+  };
+  addLog('Village', `📜 Nouvelles quêtes du Jour ${S.day} : regarde l'onglet 🏡 Village !`);
+}
+function questProgress(type, n) {
+  if (!S.quests || S.quests.day !== S.day) return;
+  let changed = false;
+  S.quests.list.forEach(q => {
+    if (q.done || q.type !== type) return;
+    q.progress = Math.min(q.target, q.progress + n);
+    changed = true;
+    if (q.progress >= q.target) {
+      q.done = true;
+      S.gold += q.rewardGold; S.scrap += q.rewardScrap;
+      addLog('Village', `📜 Quête terminée : « ${q.label} » (+${q.rewardGold}🪙${q.rewardScrap ? `, +${q.rewardScrap}⚙️` : ''})`);
+    }
+  });
+  if (changed) save();
+}
+
+function openVillageInspector() {
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  title.textContent = '🏡 Village — Quêtes & Améliorations';
+  if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
+  const qTxt = S.quests.list.map(q => `${q.done ? '✅' : '🔸'} ${q.label} : ${Math.floor(q.progress)}/${q.target}`).join(' • ');
+  desc.textContent = `📜 Quêtes du Jour ${S.day} — ${qTxt} • 🪵 Bois : ${S.wood || 0} (les Bûcherons en rapportent de la forêt)`;
+  acts.innerHTML = '';
+
+  VILLAGE_UPGRADES.forEach(up => {
+    const owned = !!S.village?.[up.key];
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    const txt = document.createElement('span');
+    txt.style.fontSize = '11px';
+    txt.textContent = `${up.label} — ${up.desc}`;
+    row.appendChild(txt);
+    if (owned) {
+      const ok = document.createElement('span');
+      ok.textContent = '✅';
+      row.appendChild(ok);
+    } else {
+      const b = document.createElement('button');
+      b.className = 'btn btn-g';
+      b.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
+      b.textContent = `${up.gold}🪙${up.scrap ? ` ${up.scrap}⚙️` : ''}${up.wood ? ` ${up.wood}🪵` : ''}`;
+      b.onclick = () => {
+        if (S.gold < up.gold || S.scrap < up.scrap || (S.wood || 0) < up.wood) return;
+        S.gold -= up.gold; S.scrap -= up.scrap; S.wood -= up.wood;
+        if (!S.village) S.village = {};
+        S.village[up.key] = true;
+        if (up.key === 'cloture') S.def = Math.min(maxDef(), S.def + 50);
+        save();
+        addLog('Village', `🌳 Amélioration débloquée : ${up.label} !`);
+        openVillageInspector();
+      };
+      row.appendChild(b);
+    }
+    acts.appendChild(row);
+  });
 }
 
 // ================= MODE CRÉATION =================
@@ -1433,12 +1562,13 @@ renderer.domElement.addEventListener('pointerup', e => {
       return;
     }
     const cost = BUILD_COSTS[buildKind];
-    if (S.gold < cost.gold || S.scrap < cost.scrap) {
-      addLog('Création', `Ressources insuffisantes (${cost.gold}🪙, ${cost.scrap}⚙️).`);
+    if (S.gold < cost.gold || S.scrap < cost.scrap || S.wood < (cost.wood || 0)) {
+      addLog('Création', `Ressources insuffisantes (${cost.gold}🪙, ${cost.scrap}⚙️${cost.wood ? `, ${cost.wood}🪵` : ''}).`);
       return;
     }
     S.gold -= cost.gold;
     S.scrap -= cost.scrap;
+    S.wood -= (cost.wood || 0);
     const item = {
       id: `${buildKind}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       kind: buildKind,
@@ -1448,11 +1578,12 @@ renderer.domElement.addEventListener('pointerup', e => {
       state: buildKind === 'plot' ? 'growing' : 'active',
       progress: 0.1,
       crop: 'salades',
+      level: 1,
     };
     S.customBuildings.push(item);
     buildCustomVisual(item);
     save();
-    addLog('Création', `${cost.label} posé (-${cost.gold}🪙${cost.scrap ? `, -${cost.scrap}⚙️` : ''}).`);
+    addLog('Création', `${cost.label} posé (-${cost.gold}🪙${cost.scrap ? `, -${cost.scrap}⚙️` : ''}${cost.wood ? `, -${cost.wood}🪵` : ''}).`);
     return;
   }
 
@@ -1504,6 +1635,7 @@ function openGrenierInspector() {
       if (qty <= 0) return;
       S.stock[k] -= qty;
       S.gold += qty * sellPrice(k);
+      questProgress('sellGold', qty * sellPrice(k));
       save();
       addLog('Grenier', `Vente : ${qty} × ${def.label} (+${qty * sellPrice(k)}🪙)`);
       openGrenierInspector();
@@ -1631,14 +1763,15 @@ function openInspector(d) {
     const b = S.customBuildings.find(x => x.id === d.id);
     if (!b) return;
     const cost = BUILD_COSTS[b.kind];
-    title.textContent = `${cost.label} (ajouté)`;
+    title.textContent = `${cost.label} Niv.${b.level || 1} (ajouté)`;
     if (b.kind === 'plot') {
       const c = CROPS[b.crop] || CROPS.salades;
       desc.textContent = b.state === 'ready' ? `${c.icon} ${c.label} mûre(s) !` : `${c.icon} ${c.label} — Croissance ${Math.round((b.progress || 0) * 100)}%`;
       if (b.state === 'ready') {
-        acts.appendChild(mkBtn(`Récolter (+${c.yield} ${c.icon} au Grenier)`, () => {
-          S.stock[b.crop] = (S.stock[b.crop] || 0) + c.yield;
+        acts.appendChild(mkBtn(`Récolter (+${Math.round(c.yield * (1 + 0.2 * (bLevel(b) - 1)))} ${c.icon} au Grenier)`, () => {
+          S.stock[b.crop] = (S.stock[b.crop] || 0) + Math.round(c.yield * (1 + 0.2 * (bLevel(b) - 1)));
           S.seeds[b.crop] = (S.seeds[b.crop] || 0) + 1;
+          questProgress('harvest', 1);
           let crop = b.crop;
           if ((S.seeds[crop] || 0) > 0) S.seeds[crop]--; else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
           b.state = 'growing'; b.progress = 0.02; save(); openInspector(d);
@@ -1674,9 +1807,21 @@ function openInspector(d) {
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
-    acts.appendChild(mkBtn(`Retirer (+${cost.refundGold}🪙${cost.refundScrap ? ` +${cost.refundScrap}⚙️` : ''})`, () => {
+    if ((b.level || 1) < 5) {
+      const lv = b.level || 1;
+      const uGold = Math.round(cost.gold * 0.8 * lv), uScrap = Math.round(cost.scrap * 0.8 * lv), uWood = Math.round((cost.wood || 0) * 0.8 * lv);
+      acts.appendChild(mkBtn(`⬆️ Améliorer → Niv.${lv + 1} (${uGold}🪙${uScrap ? `, ${uScrap}⚙️` : ''}${uWood ? `, ${uWood}🪵` : ''})`, () => {
+        if (S.gold < uGold || S.scrap < uScrap || S.wood < uWood) return;
+        S.gold -= uGold; S.scrap -= uScrap; S.wood -= uWood;
+        b.level = lv + 1;
+        save(); openInspector(d);
+        addLog('Camp', `${cost.label} amélioré au niveau ${b.level} : effets renforcés !`);
+      }, 'btn-b'));
+    }
+    acts.appendChild(mkBtn(`Retirer (+${cost.refundGold}🪙${cost.refundScrap ? ` +${cost.refundScrap}⚙️` : ''}${cost.refundWood ? ` +${cost.refundWood}🪵` : ''})`, () => {
       S.gold += cost.refundGold;
       S.scrap += cost.refundScrap;
+      S.wood += (cost.refundWood || 0);
       S.customBuildings = S.customBuildings.filter(x => x.id !== b.id);
       rebuildCustomBuildings();
       save();
@@ -1797,6 +1942,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     const f = tab.dataset.focus;
     if (f === 'team') { openTeamInspector(); return; }
     if (f === 'grenier') { openGrenierInspector(); return; }
+    if (f === 'village') { openVillageInspector(); return; }
     if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
     else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
     else if (f === 'plots') { controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
@@ -1809,6 +1955,8 @@ function syncHud() {
   document.getElementById('gold').textContent = S.gold;
   document.getElementById('food').textContent = foodPoints();
   document.getElementById('scrap').textContent = S.scrap;
+  const woodEl = document.getElementById('wood');
+  if (woodEl) woodEl.textContent = S.wood || 0;
   document.getElementById('hp').textContent = Math.round(S.hp);
   document.getElementById('def').textContent = Math.round(S.def);
   document.getElementById('wave').textContent = S.wave;
@@ -1936,6 +2084,7 @@ function harvestBasePlot(p, sz, authorName, svObj) {
   S.seeds[p.crop] = (S.seeds[p.crop] || 0) + 1;
   p.state = 'empty'; p.progress = 0;
   if (svObj) gainXP(svObj, 4);
+  questProgress('harvest', 1);
   save();
   addLog(authorName || 'Potager', `Récolte : +${gain} ${c.icon} ${c.label} au Grenier (+1 graine)`);
 }
@@ -1989,8 +2138,9 @@ function updateSurvivorsAI(dt) {
               const b = S.customBuildings.find(x => x.id === agent.task.id);
               if (b && b.state === 'ready') {
                 const c = CROPS[b.crop] || CROPS.salades;
-                S.stock[b.crop] = (S.stock[b.crop] || 0) + c.yield;
+                S.stock[b.crop] = (S.stock[b.crop] || 0) + Math.round(c.yield * (1 + 0.2 * (bLevel(b) - 1)));
                 S.seeds[b.crop] = (S.seeds[b.crop] || 0) + 1;
+                questProgress('harvest', 1);
                 let crop = b.crop;
                 if ((S.seeds[crop] || 0) > 0) { S.seeds[crop]--; } else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
                 b.state = 'growing'; b.progress = 0.02;
@@ -2053,6 +2203,25 @@ function updateSurvivorsAI(dt) {
         agent.exped.phase = 'wait';
         agent.exped.wait = 4 + Math.random() * 5;
       }
+    } else if (role === 'lumberjack') {
+      // Bûcheron : va couper un arbre dans la forêt, revient déposer le bois au camp.
+      if (!agent.wood) agent.wood = { phase: 'go', wait: 0, tree: Math.floor(Math.random() * TREE_SPOTS.length) };
+      const spot = TREE_SPOTS[agent.wood.tree % TREE_SPOTS.length];
+      if (agent.wood.phase === 'go') {
+        if (moveAgentToward(agent, spot.x, spot.z, 3.0 * lvlMul, dt)) agent.wood.phase = 'chop';
+      } else if (agent.wood.phase === 'chop') {
+        agent.wood.wait += dt;
+        if (agent.wood.wait >= 3) { agent.wood.wait = 0; agent.wood.phase = 'back'; }
+      } else if (moveAgentToward(agent, -2, 3.5, 3.0 * lvlMul, dt)) {
+        const gain = Math.max(1, Math.round(2 * (S.village?.haches ? 1.5 : 1)));
+        S.wood = (S.wood || 0) + gain;
+        gainXP(sv, 4);
+        questProgress('wood', gain);
+        save();
+        addLog(sv.name, `Retour de la forêt : +${gain}🪵 de bois`);
+        agent.wood.phase = 'go';
+        agent.wood.tree = Math.floor(Math.random() * TREE_SPOTS.length);
+      }
     } else {
       // Autres métiers : ils vivent et travaillent autour du camp (leurs effets passent par le tick des métiers).
       const t2 = performance.now() * 0.0008 + idx * 1.9;
@@ -2083,7 +2252,7 @@ function loop(now) {
 
   S.plots.forEach(p => {
     if (p.unlocked && p.state === 'growing') {
-      p.progress += dt / (CROPS[p.crop]?.grow || 45);
+      p.progress += (dt * growthMul()) / (CROPS[p.crop]?.grow || 45);
       if (p.progress >= 1) { p.progress = 1; p.state = 'ready'; }
     }
   });
@@ -2120,6 +2289,7 @@ function loop(now) {
       if (tryFeed(feedOptions)) {
         if (f.alert) { f.alert = ''; }
         produce();
+        questProgress('produce', 1);
         S.survivors.filter(sv => sv.role === 'farm' && (!sv.stage || sv.stage === 'adulte')).forEach(sv => gainXP(sv, 1));
         save();
       } else if (f.alert !== feedLabel) {
@@ -2142,7 +2312,7 @@ function loop(now) {
     const { data, group, plant } = rt;
     if (data.kind === 'plot') {
       if (data.state === 'growing') {
-        data.progress = Math.min(1, (data.progress || 0) + dt / (CROPS[data.crop]?.grow || 45));
+        data.progress = Math.min(1, (data.progress || 0) + (dt * growthMul()) / (CROPS[data.crop]?.grow || 45));
         if (data.progress >= 1) data.state = 'ready';
       }
       if (plant) {
@@ -2151,7 +2321,7 @@ function loop(now) {
         plant.material.color.setHex(data.state === 'ready' ? 0xe6952e : 0x5da83c);
       }
     } else if (data.kind === 'farm') {
-      data.progress = (data.progress || 0) + dt * 0.04 * farmBonus;
+      data.progress = (data.progress || 0) + dt * 0.04 * farmBonus * (1 + 0.25 * (bLevel(data) - 1));
       if (data.progress >= 1) {
         data.progress = 0;
         S.stock.oeufs = (S.stock.oeufs || 0) + 1;
@@ -2160,7 +2330,7 @@ function loop(now) {
     } else if (data.kind === 'bakery') {
       const bakers = S.survivors.filter(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
       if ((S.stock.ble || 0) >= 3) {
-        data.progress = (data.progress || 0) + dt / (bakers.length ? 7 : 20);
+        data.progress = (data.progress || 0) + dt / ((bakers.length ? 7 : 20) / ((S.village?.four ? 2 : 1) * (1 + 0.25 * (bLevel(data) - 1))));
         if (data.progress >= 1) {
           data.progress = 0;
           S.stock.ble -= 3;
@@ -2178,7 +2348,7 @@ function loop(now) {
         const z = zombies[0];
         group.lookAt(z.mesh.position.x, group.position.y, z.mesh.position.z);
         rt.cooldown = Math.max(0.32, 1.15 - S.turretLv * 0.15);
-        z.hp -= (10 + S.turretLv * 8) * towerMul;
+        z.hp -= (10 + S.turretLv * 8) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
         fireTracer(group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
       }
     } else if (data.kind === 'watchtower') {
@@ -2186,7 +2356,7 @@ function loop(now) {
       if (zombies.length && rt.cooldown <= 0) {
         const z = zombies[0];
         rt.cooldown = 0.9;
-        z.hp -= (6 + S.turretLv * 3) * towerMul;
+        z.hp -= (6 + S.turretLv * 3) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
         fireTracer(group.position.clone().add(new THREE.Vector3(0, 5.0, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfff2b0);
       }
     } else if (data.kind === 'traps') {
@@ -2195,7 +2365,7 @@ function loop(now) {
         let hit = false;
         zombies.forEach(z => {
           const dx = z.mesh.position.x - group.position.x, dz = z.mesh.position.z - group.position.z;
-          if (dx * dx + dz * dz < 5.8) { z.hp -= 12; hit = true; }
+          if (dx * dx + dz * dz < 5.8) { z.hp -= 12 * (1 + 0.2 * (bLevel(data) - 1)); hit = true; }
         });
         if (hit) rt.cooldown = 0.6;
       }
@@ -2249,6 +2419,7 @@ function loop(now) {
     const z = zombies[i];
     if (z.hp <= 0) {
       scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 18; S.scrap += 3;
+      questProgress('kill', 1);
       S.survivors.filter(sv => sv.role === 'guard' && (!sv.stage || sv.stage === 'adulte')).forEach(sv => gainXP(sv, 3));
       if (S.survivors.some(sv => sv.role === 'smith' && (!sv.stage || sv.stage === 'adulte'))) {
         S._smithLoot = (S._smithLoot || 0) + 1;
@@ -2295,4 +2466,5 @@ buildPalissade();
 rebuildDogs();
 syncHud();
 initDailySystem();
+if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
 requestAnimationFrame(loop);
