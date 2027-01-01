@@ -672,6 +672,36 @@ function fitModel(obj, targetSize, yOffset = 0, rotY = 0) {
   obj.rotation.y = rotY;
 }
 
+// Pour les modèles ANIMÉS (personnages, animaux, zombies) : la boîte du fichier 3D est fausse
+// (pose figée minuscule ou déformée), ce qui donnait un mouton géant et des habitants invisibles.
+// On mesure la taille réelle sur le squelette du modèle, puis on met à l'échelle par la HAUTEUR.
+function fitSkinnedModel(obj, targetH, yOffset = 0, rotY = 0) {
+  const measure = () => {
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    let found = false;
+    obj.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton) {
+        o.skeleton.update();
+        o.computeBoundingBox();
+        if (o.boundingBox && !o.boundingBox.isEmpty()) {
+          box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld));
+          found = true;
+        }
+      }
+    });
+    return found && !box.isEmpty() ? box : null;
+  };
+  const box = measure();
+  if (!box) { fitModel(obj, targetH, yOffset, rotY); return; }
+  const size = box.getSize(new THREE.Vector3());
+  obj.scale.setScalar(targetH / Math.max(size.y, 0.01));
+  const box2 = measure() || box;
+  const center = box2.getCenter(new THREE.Vector3());
+  obj.position.set(-center.x, -box2.min.y + yOffset, -center.z);
+  obj.rotation.y = rotY;
+}
+
 function tryLoadGlb(url, parent, fallbackMesh, targetSize = 3.5, yOffset = 0, rotY = 0) {
   parent.add(fallbackMesh);
   loadCachedGlb(url, (model) => {
@@ -1051,7 +1081,7 @@ function buildSurvivors() {
     const url = SURVIVOR_MODELS[data.modelIdx % SURVIVOR_MODELS.length];
     loadCachedGlb(url, (model) => {
       g.remove(fb);
-      fitModel(model, 1.95, 0, 0);
+      fitSkinnedModel(model, 1.8, 0, 0);
       g.add(model);
       tag(g, 'survivor', { id: data.id });
     });
@@ -1156,7 +1186,7 @@ function refreshPlotVisuals() {
     pm.soil.material.opacity = p.unlocked ? 1 : 0.45;
     if (pm.label) {
       const crop = p.crop ? CROPS[p.crop] : null;
-      pm.label.setText(!p.unlocked ? `Parcelle ${i + 1} 🔒` : crop ? `${crop.emoji} ${crop.label}` : `Parcelle ${i + 1}`);
+      pm.label.setText(!p.unlocked ? `Parcelle ${i + 1} 🔒` : crop ? `${crop.icon} ${crop.label}` : `Parcelle ${i + 1}`);
     }
   });
 }
@@ -1238,7 +1268,7 @@ function rebuildAnimalsVisual() {
     holder.add(fallback);
     loadCachedGlb(sp.url, (model) => {
       holder.remove(fallback);
-      fitModel(model, sp.size, 0, 0);
+      fitSkinnedModel(model, sp.size * 0.85, 0, 0);
       holder.add(model);
     });
     animalsMeshGroup.add(holder);
@@ -1286,7 +1316,7 @@ function buildCustomVisual(data) {
     const fb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8 }));
     fb.position.set(-0.6, 0.45, 0); fb.castShadow = true;
     g.add(fb);
-    loadCachedGlb(ANIMAL_FILES.sheep, (m) => { g.remove(fb); fitModel(m, 1.15, 0.14, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
+    loadCachedGlb(ANIMAL_FILES.sheep, (m) => { g.remove(fb); fitSkinnedModel(m, 0.9, 0.14, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
   } else if (data.kind === 'turret') {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
     pad.position.y = 0.14; pad.receiveShadow = true;
@@ -1491,7 +1521,7 @@ function spawnZombie() {
 
   const zUrl = ZOMBIE_MODELS[Math.floor(Math.random() * ZOMBIE_MODELS.length)];
   loadCachedGlb(zUrl, (model) => {
-    fitModel(model, 2.1, 0, 0);
+    fitSkinnedModel(model, 1.9, 0, 0);
     m.remove(body);
     m.add(model);
   });
@@ -1849,7 +1879,7 @@ function rebuildDogs() {
     fb.position.y = 0.25; fb.castShadow = true;
     g.add(fb);
     const size = (DOG_STAGES[dg.stage] || DOG_STAGES.chiot).size;
-    loadCachedGlb(`${BASE}assets/Farm Animal Pack-glb/Pug.glb`, (m) => { g.remove(fb); fitModel(m, size, 0, 0); g.add(m); });
+    loadCachedGlb(`${BASE}assets/Farm Animal Pack-glb/Pug.glb`, (m) => { g.remove(fb); fitSkinnedModel(m, size * 0.9, 0, 0); g.add(m); });
     scene.add(g);
     dogAgents.push({ data: dg, group: g, phase: Math.random() * 6 });
   });
