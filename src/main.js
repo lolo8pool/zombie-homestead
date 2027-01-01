@@ -739,6 +739,53 @@ for (let i = 0; i < 12; i++) {
   scene.add(p);
 }
 
+// Nuages qui dérivent lentement dans le ciel.
+const clouds = [];
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+for (let i = 0; i < 7; i++) {
+  const cl = new THREE.Group();
+  const n = 3 + Math.floor(rand() * 3);
+  for (let j = 0; j < n; j++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(1.6 + rand() * 1.8, 10, 8), cloudMat);
+    s.position.set(j * 1.9 - n * 0.9, rand() * 0.5, (rand() - 0.5) * 1.6);
+    s.scale.y = 0.42;
+    cl.add(s);
+  }
+  cl.position.set(-80 + rand() * 160, 27 + rand() * 7, -45 + rand() * 60);
+  cl.userData.speed = 0.25 + rand() * 0.35;
+  scene.add(cl);
+  clouds.push(cl);
+}
+
+// Fumée de la cheminée de la Maison : volutes douces qui montent et se dispersent.
+const smokeCanvas = document.createElement('canvas');
+smokeCanvas.width = smokeCanvas.height = 64;
+const smokeCtx = smokeCanvas.getContext('2d');
+const smokeGrad = smokeCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+smokeGrad.addColorStop(0, 'rgba(246,246,246,0.85)');
+smokeGrad.addColorStop(0.55, 'rgba(236,236,236,0.32)');
+smokeGrad.addColorStop(1, 'rgba(236,236,236,0)');
+smokeCtx.fillStyle = smokeGrad;
+smokeCtx.fillRect(0, 0, 64, 64);
+const smokeTex = new THREE.CanvasTexture(smokeCanvas);
+const smokeGroup = new THREE.Group();
+scene.add(smokeGroup);
+const smokePuffs = [];
+for (let i = 0; i < 9; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+  sp.userData.off = i / 9;
+  smokeGroup.add(sp);
+  smokePuffs.push(sp);
+}
+
+// Poussière dorée et pollen qui flottent dans l'air du camp.
+const motePos = [];
+for (let i = 0; i < 90; i++) motePos.push((Math.random() * 2 - 1) * 16, 0.4 + Math.random() * 3.4, (Math.random() * 2 - 1) * 13);
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute('position', new THREE.Float32BufferAttribute(motePos, 3));
+const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff0b8, size: 0.07, transparent: true, opacity: 0.5, depthWrite: false }));
+scene.add(motes);
+
 const buildGround = new THREE.Mesh(
   new THREE.PlaneGeometry(76, 64),
   new THREE.MeshBasicMaterial({ visible: false })
@@ -4347,6 +4394,17 @@ function loop(now) {
 
   riverFlow.forEach((f, i) => { f.position.x += dt * (0.7 + (i % 3) * 0.25); if (f.position.x > 70) f.position.x = -70; });
   waterTex.offset.x -= dt * 0.015;
+  clouds.forEach(cl => { cl.position.x += dt * cl.userData.speed; if (cl.position.x > 95) cl.position.x = -95; });
+  smokeGroup.position.set(houseGroup.position.x + 1.23, 3.95, houseGroup.position.z + 0.5);
+  smokePuffs.forEach((sp, i) => {
+    const tt = (now * 0.00007 + sp.userData.off) % 1;
+    sp.position.set(Math.sin(tt * 5 + i) * 0.22 * tt + tt * 0.8, tt * 2.4, Math.cos(tt * 4 + i) * 0.12 * tt);
+    const sc = 0.45 + tt * 1.7;
+    sp.scale.set(sc, sc, 1);
+    sp.material.opacity = 0.30 * (1 - tt) * Math.min(1, tt * 7);
+  });
+  motes.rotation.y = now * 0.000008;
+  motes.position.y = Math.sin(now * 0.0004) * 0.15;
   controls.update();
   renderer.render(scene, camera);
 
