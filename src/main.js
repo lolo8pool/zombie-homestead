@@ -1644,28 +1644,87 @@ function buildPalissade() {
   if (palissadeGroup) { scene.remove(palissadeGroup); }
   palissadeGroup = new THREE.Group();
   const lv = S.palissade?.level || 1;
-  const styles = {
-    1: { color: 0x6e5136, h: 1.0, top: null },
-    2: { color: 0x7d5f3a, h: 1.5, top: 0x54432a },
-    3: { color: 0x8a8d90, h: 1.9, top: 0x4c5157 },
-  };
-  const st = styles[lv] || styles[1];
-  const mat = new THREE.MeshStandardMaterial({ color: st.color, roughness: 0.9 });
-  const seg = (w, x, z, rot) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, st.h, 0.28), mat);
-    m.position.set(x, st.h / 2, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true;
-    palissadeGroup.add(m);
-    if (st.top !== null) {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.36), new THREE.MeshStandardMaterial({ color: st.top, roughness: 0.7, metalness: lv === 3 ? 0.6 : 0 }));
-      t.position.set(x, st.h + 0.08, z); t.rotation.y = rot; t.castShadow = true;
+  const bounds = currentBounds();
+  const halfW = bounds.maxX - bounds.cx + 0.2;
+  const halfD = bounds.maxZ - bounds.cz + 0.2;
+  const cx = bounds.cx, cz = bounds.cz;
+  if (lv >= 3) {
+    // Pierre et métal : panneaux gris + piliers de pierre
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.55 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x6f7268, roughness: 1 });
+    const segP = (w, x, z, rot) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.9, 0.22), panelMat);
+      m.position.set(x, 0.95, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true;
+      palissadeGroup.add(m);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.3), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.6, roughness: 0.5 }));
+      t.position.set(x, 1.98, z); t.rotation.y = rot;
       palissadeGroup.add(t);
+    };
+    segP(halfW * 2, cx, cz - halfD, 0);
+    segP(halfW - 1.7, cx - (halfW + 1.7) / 2, cz + halfD, 0);
+    segP(halfW - 1.7, cx + (halfW + 1.7) / 2, cz + halfD, 0);
+    segP(halfD * 2, cx - halfW, cz, Math.PI / 2);
+    segP(halfD * 2, cx + halfW, cz, Math.PI / 2);
+    const corners = [[cx - halfW, cz - halfD], [cx + halfW, cz - halfD], [cx - halfW, cz + halfD], [cx + halfW, cz + halfD], [cx - 1.7, cz + halfD], [cx + 1.7, cz + halfD]];
+    corners.forEach(([px, pz]) => {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.3, 0.55), pillarMat);
+      pil.position.set(px, 1.15, pz); pil.castShadow = true;
+      palissadeGroup.add(pil);
+    });
+  } else {
+    // Bois façon Lovable : planches verticales jointives, 2 rangées de traverses, gros poteaux
+    const H = lv === 2 ? 1.55 : 1.2;
+    const plankMats = [0x7d5f3a, 0x86643e, 0x75572f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x5f4630, roughness: 0.95 });
+    const postMatP = new THREE.MeshStandardMaterial({ color: 0x54432a, roughness: 0.95 });
+    let n = 0;
+    const run = (x0, z0, x1, z1) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.floor(len / 0.34);
+      const ang = Math.atan2(z1 - z0, x1 - x0);
+      for (let i = 0; i <= steps; i++) {
+        const t = steps ? i / steps : 0;
+        const jitter = ((n * 37) % 10) / 10 * 0.09;
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.3, H + jitter, 0.09), plankMats[n % 3]);
+        plank.position.set(x0 + (x1 - x0) * t, (H + jitter) / 2, z0 + (z1 - z0) * t);
+        plank.rotation.y = -ang;
+        plank.castShadow = true; plank.receiveShadow = true;
+        palissadeGroup.add(plank);
+        n++;
+      }
+      [0.38, H - 0.28].forEach(ry => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.13, 0.07), railMat);
+        rail.position.set((x0 + x1) / 2 - Math.sin(ang) * 0.09, ry, (z0 + z1) / 2 + Math.cos(ang) * 0.09);
+        rail.rotation.y = -ang;
+        palissadeGroup.add(rail);
+      });
+      const posts = Math.max(1, Math.round(len / 3.1));
+      for (let i = 0; i <= posts; i++) {
+        const t = i / posts;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, H + 0.3, 0.24), postMatP);
+        post.position.set(x0 + (x1 - x0) * t, (H + 0.3) / 2, z0 + (z1 - z0) * t);
+        post.castShadow = true;
+        palissadeGroup.add(post);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 4), postMatP);
+        cap.position.set(post.position.x, H + 0.4, post.position.z);
+        cap.rotation.y = Math.PI / 4;
+        palissadeGroup.add(cap);
+      }
+    };
+    run(cx - halfW, cz - halfD, cx + halfW, cz - halfD);       // nord
+    run(cx - halfW, cz + halfD, cx - 1.7, cz + halfD);         // sud gauche
+    run(cx + 1.7, cz + halfD, cx + halfW, cz + halfD);         // sud droit (porte au centre)
+    run(cx - halfW, cz + halfD, cx - halfW, cz - halfD);       // ouest
+    run(cx + halfW, cz - halfD, cx + halfW, cz + halfD);       // est
+    if (lv === 2) {
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.7, roughness: 0.4 });
+      [[cx - halfW, cz - halfD], [cx + halfW, cz - halfD], [cx - halfW, cz + halfD], [cx + halfW, cz + halfD]].forEach(([px, pz]) => {
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), tipMat);
+        tip.position.set(px, H + 0.65, pz);
+        palissadeGroup.add(tip);
+      });
     }
-  };
-  seg(24.6, 0, -10.2, 0);            // nord (plein)
-  seg(10.6, -6.9, 10.2, 0);          // sud gauche
-  seg(10.6, 6.9, 10.2, 0);           // sud droit (porte de 3,4 au centre)
-  seg(20.6, -12.2, 0, Math.PI / 2);  // ouest
-  seg(20.6, 12.2, 0, Math.PI / 2);   // est
+  }
   scene.add(palissadeGroup);
 }
 
