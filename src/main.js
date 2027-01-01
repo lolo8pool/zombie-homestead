@@ -296,7 +296,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -466,7 +466,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-17h15';
+const BUILD_TAG = 'v01/01-17h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2799,11 +2799,19 @@ let palissadeGroup = null;
 // Tracé des murs (segments [x0, z0, x1, z1]) : source unique pour l'affichage ET les collisions.
 function palissadeSegments() {
   const lotCleared = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && l.state === 'cleared'; };
+  // Un lot est « ouvert » dès le défrichage : le Bûcheron doit pouvoir y ENTRER pour
+  // le défricher (avant, le côté partagé ne s'ouvrait qu'une fois le lot 'cleared' —
+  // impossible à atteindre, les habitants restaient collés au mur : plainte de Laurent).
+  const lotOpen = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && (l.state === 'clearing' || l.state === 'cleared'); };
   const segs = [];
-  segs.push([-12.2, -10.2, 12.2, -10.2]);                 // camp nord
+  // PORTES SUR LES 4 CÔTÉS du camp (demande de Laurent : « au pire, fais une ouverture
+  // sur les 4 côtés ») — les habitants et les chiens passent au plus près au lieu de
+  // devoir tous faire le tour par la porte sud. Les zombies, eux, ne savent pas ouvrir
+  // les portes : voir GATE_DOORS plus bas, ils continuent de frapper la palissade.
+  segs.push([-12.2, -10.2, -1.7, -10.2], [1.7, -10.2, 12.2, -10.2]); // camp nord (porte au centre)
   segs.push([-12.2, 10.2, -1.7, 10.2], [1.7, 10.2, 12.2, 10.2]); // camp sud (porte au centre)
-  if (lotCleared('bois')) { segs.push([-12.2, 10.2, -12.2, 6], [-12.2, -6, -12.2, -10.2]); } else { segs.push([-12.2, 10.2, -12.2, -10.2]); }
-  if (lotCleared('pre')) { segs.push([12.2, -10.2, 12.2, -6], [12.2, 6, 12.2, 10.2]); } else { segs.push([12.2, -10.2, 12.2, 10.2]); }
+  if (lotOpen('bois')) { segs.push([-12.2, 10.2, -12.2, 6], [-12.2, -6, -12.2, -10.2]); } else { segs.push([-12.2, 10.2, -12.2, 1.7], [-12.2, -1.7, -12.2, -10.2]); }
+  if (lotOpen('pre')) { segs.push([12.2, -10.2, 12.2, -6], [12.2, 6, 12.2, 10.2]); } else { segs.push([12.2, -10.2, 12.2, -1.7], [12.2, 1.7, 12.2, 10.2]); }
   if (lotCleared('pre')) {
     segs.push([12.5, -6, 20.5, -6], [20.5, 6, 12.5, 6]);
     if (!lotCleared('berge')) segs.push([20.5, -6, 20.5, 6]);
@@ -4343,27 +4351,42 @@ function segCross(x1, z1, x2, z2, x3, z3, x4, z4) {
   const u = ((x3 - x1) * (z2 - z1) - (z3 - z1) * (x2 - x1)) / d;
   return t > 0.02 && t < 1 && u > 0.001 && u < 0.999;
 }
-function stepCrossesWall(x0, z0, x1, z1) {
-  const segs = wallSegments();
+function stepCrossesWall(x0, z0, x1, z1, segs = wallSegments()) {
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i];
     if (segCross(x0, z0, x1, z1, s[0], s[1], s[2], s[3])) return true;
   }
   return false;
 }
+// Les 4 portes du camp, VUES PAR LES ZOMBIES : fermées. Les zombies ne savent pas
+// ouvrir une porte — ils frappent la palissade, portes comprises. Les habitants et
+// les chiens, eux, passent librement (segments normaux, avec les ouvertures).
+const GATE_DOORS = [[-1.7, 10.2, 1.7, 10.2], [-1.7, -10.2, 1.7, -10.2], [12.2, -1.7, 12.2, 1.7], [-12.2, -1.7, -12.2, 1.7]];
+function zombieSegments() { return wallSegments().concat(GATE_DOORS); }
 // Tente un pas : entier si libre, sinon glissé le long du mur (un seul axe), sinon rien.
-function tryStepPos(p, nx, nz) {
-  if (!stepCrossesWall(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz; return true; }
-  if (!stepCrossesWall(p.x, p.z, nx, p.z)) { p.x = nx; return true; }
-  if (!stepCrossesWall(p.x, p.z, p.x, nz)) { p.z = nz; return true; }
+function tryStepPosSegs(p, nx, nz, segs) {
+  if (!stepCrossesWall(p.x, p.z, nx, nz, segs)) { p.x = nx; p.z = nz; return true; }
+  if (!stepCrossesWall(p.x, p.z, nx, p.z, segs)) { p.x = nx; return true; }
+  if (!stepCrossesWall(p.x, p.z, p.x, nz, segs)) { p.z = nz; return true; }
   return false;
 }
-// Points de passage : intérieur/extérieur de la porte, coins extérieurs du camp, pont de la Rive Nord.
+function tryStepPos(p, nx, nz) { return tryStepPosSegs(p, nx, nz, wallSegments()); }
+// Points de passage : intérieur/extérieur des 4 portes du camp, coins extérieurs,
+// centres des lots ouverts (le chemin doit pouvoir ENTRER dans un lot, sinon
+// l'agent reste collé au mur), pont de la Rive Nord.
 function gatePoints() {
   const pts = [
     { x: 0, z: 8.4 }, { x: 0, z: 12.2 },
+    { x: 0, z: -8.4 }, { x: 0, z: -12.2 },
+    { x: 10.4, z: 0 }, { x: 14, z: 0 },
+    { x: -10.4, z: 0 }, { x: -14, z: 0 },
     { x: -13.8, z: 11.8 }, { x: 13.8, z: 11.8 }, { x: -13.8, z: -11.8 }, { x: 13.8, z: -11.8 },
   ];
+  const lotOpen = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && (l.state === 'clearing' || l.state === 'cleared'); };
+  if (lotOpen('pre')) pts.push({ x: 16.5, z: 0 });
+  if (lotOpen('bois')) pts.push({ x: -16.5, z: 0 });
+  if (lotOpen('berge')) pts.push({ x: 25, z: 0 });
+  if (lotOpen('usine')) pts.push({ x: -25, z: 0 });
   const rive = (S.lots || []).find(l => l.id === 'rive');
   if (rive && rive.state === 'cleared' && S.bridge) { pts.push({ x: 0, z: -16.6 }, { x: 0, z: -21.4 }); }
   return pts;
@@ -4428,7 +4451,7 @@ function navTarget(holder, x, z, tx, tz) {
 // Point où un zombie se poste pour frapper le mur : juste devant le segment le plus proche.
 function zombieStandPoint(pos) {
   let bx = 0, bz = 0, bestD = Infinity;
-  for (const s of wallSegments()) {
+  for (const s of zombieSegments()) {
     const vx = s[2] - s[0], vz = s[3] - s[1];
     const len2 = (vx * vx + vz * vz) || 1;
     let t = ((pos.x - s[0]) * vx + (pos.z - s[1]) * vz) / len2;
@@ -4753,7 +4776,10 @@ function updateSurvivorsAI(dt) {
     } else if (role === 'architect') {
       // Architecte : il supervise le chantier en cours ; sinon, il étudie ses plans près de la Maison.
       const cb = S.customBuildings.find(b => b.state === 'building' || b.upgrading);
-      const site = cb ? { x: cb.x + 2.8, z: cb.z + 2.8 } : (S.houseUp ? { x: houseGroup.position.x + 3.2, z: houseGroup.position.z + 2.5 } : null);
+      // Le point de supervision est TOUJOURS du côté du centre du camp par rapport au
+      // chantier (avant : +2,8/+2,8 fixe, qui pouvait tomber de l'autre côté de la
+      // palissade pour un bâtiment au bord — l'Architecte restait collé au mur).
+      const site = cb ? (() => { const dl = Math.hypot(cb.x, cb.z) || 1; return { x: cb.x - (cb.x / dl) * 2.8, z: cb.z - (cb.z / dl) * 2.8 }; })() : (S.houseUp ? { x: houseGroup.position.x + 3.2, z: houseGroup.position.z + 2.5 } : null);
       if (site) {
         moveAgentToward(agent, site.x, site.z, 2.8 * lvlMul, dt);
       } else {
@@ -5132,7 +5158,7 @@ function loop(now) {
     const zd = Math.hypot(zdx, zdz);
     if (zd > 0.3) {
       const zStep = Math.min(zd, z.speed * dt * (spotlightNight ? 0.82 : 1));
-      tryStepPos(z.mesh.position, z.mesh.position.x + (zdx / zd) * zStep, z.mesh.position.z + (zdz / zd) * zStep);
+      tryStepPosSegs(z.mesh.position, z.mesh.position.x + (zdx / zd) * zStep, z.mesh.position.z + (zdz / zd) * zStep, zombieSegments());
       z.mesh.lookAt(stand.x, 0, stand.z);
       z.phase += dt * (4.5 + z.speed * 1.7); z.moving = true; z.working = null;
     }
