@@ -18,13 +18,43 @@ const BUILD_COSTS = {
   turret: { gold: 90,  scrap: 15, label: 'Mitrailleuse', refundGold: 40, refundScrap: 6 },
   market: { gold: 120, scrap: 20, label: 'Marché',       refundGold: 60, refundScrap: 8 },
   bakery: { gold: 140, scrap: 25, label: 'Boulangerie',  refundGold: 70, refundScrap: 10 },
+  cuisine:    { gold: 160, scrap: 0, label: 'Cuisine',    refundGold: 80, refundScrap: 0 },
+  infirmary:  { gold: 170, scrap: 0, label: 'Infirmerie', refundGold: 85, refundScrap: 0 },
 };
 
 const ROLE_LABELS = {
-  garden: '🌱 Jardinier',
-  farm:   '🐄 Éleveur',
-  guard:  '🛡️ Garde',
+  garden:    '🌱 Fermier',
+  farm:      '🐄 Éleveur',
+  guard:     '⚔️ Guerrier',
+  baker:     '🍞 Boulanger',
+  builder:   '🔨 Constructeur',
+  cook:      '👨‍🍳 Cuisinier',
+  smith:     '⚒️ Forgeron',
+  merchant:  '💰 Marchand',
+  healer:    '⛑️ Soigneur',
+  trainer:   '🐕 Dresseur',
+  lumberjack:'🪓 Bûcheron',
+  scavenger: '🎒 Ferrailleur',
 };
+const ROLES = Object.keys(ROLE_LABELS);
+const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒' };
+
+function xpNext(sv) { return (sv.level || 1) * 40; }
+function gainXP(sv, amt) {
+  if (!sv || (sv.stage && sv.stage !== 'adulte')) return;
+  sv.xp = (sv.xp || 0) + amt;
+  while ((sv.level || 1) < 10 && sv.xp >= xpNext(sv)) {
+    sv.xp -= xpNext(sv);
+    sv.level = (sv.level || 1) + 1;
+    addLog('Équipe', `⭐ ${sv.name} passe niveau ${sv.level} en tant que ${ROLE_LABELS[sv.role]} !`);
+  }
+}
+function bedCapacity() { return 4 + S.houseLv * 2; }
+function hasBuilding(kind) { return S.customBuildings.some(b => b.kind === kind); }
+function avgMorale() {
+  if (!S.survivors.length) return 0;
+  return S.survivors.reduce((t, sv) => t + (sv.morale ?? 75), 0) / S.survivors.length;
+}
 
 // ================= GRENIER, CULTURES & PRODUITS (Étape 2) =================
 const CROPS = {
@@ -45,26 +75,29 @@ const PRODUCTS = {
   pain:    { label: 'Pain',    icon: '🍞', price: 9,  food: 2 },
   fumier:  { label: 'Fumier',  icon: '💩', price: 3,  food: 0 },
   poisson: { label: 'Poisson', icon: '🐟', price: 12, food: 2 },
+  repas:   { label: 'Repas cuisiné', icon: '🍲', price: 20, food: 5 },
 };
 const ITEM_DEFS = {
   ...Object.fromEntries(Object.entries(CROPS).map(([k, v]) => [k, { label: v.label, icon: v.icon, price: v.price, food: v.food }])),
   ...PRODUCTS,
 };
-const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0 });
+const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0, repas: 0 });
 const defaultSeeds = () => ({ salades: 99, carottes: 2, tomates: 2, pdt: 2, mais: 2, ble: 3, orge: 3, courges: 1 });
 
 function foodPoints() {
   return Object.entries(S.stock || {}).reduce((t, [k, q]) => t + (ITEM_DEFS[k]?.food || 0) * q, 0);
 }
 function consumeFoodPoint() {
-  const order = ['salades', 'carottes', 'tomates', 'pdt', 'mais', 'oeufs', 'lait', 'courges', 'poisson', 'pain', 'viande'];
+  const order = ['repas', 'salades', 'carottes', 'tomates', 'pdt', 'mais', 'oeufs', 'lait', 'courges', 'poisson', 'pain', 'viande'];
   for (const k of order) { if ((S.stock[k] || 0) > 0) { S.stock[k]--; return k; } }
   return null;
 }
 function hasMarket() { return S.customBuildings.some(b => b.kind === 'market'); }
 function sellPrice(k) {
   const base = ITEM_DEFS[k]?.price || 0;
-  return hasMarket() ? base : Math.max(1, Math.floor(base * 0.7));
+  let p = hasMarket() ? base : Math.floor(base * 0.7);
+  if (S.survivors?.some(sv => sv.role === 'merchant' && (!sv.stage || sv.stage === 'adulte'))) p = Math.floor(p * 1.25);
+  return Math.max(1, p);
 }
 
 // ================= UI =================
@@ -116,6 +149,8 @@ app.innerHTML = `
     <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
     <button class="build-item" data-build="market">🏪 Marché (120🪙, 20⚙️)</button>
     <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
+    <button class="build-item" data-build="cuisine">🍲 Cuisine (160🪙)</button>
+    <button class="build-item" data-build="infirmary">⛑️ Infirmerie (170🪙)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -202,13 +237,14 @@ const defaultPlots = () => ([
   { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false, crop: 'carottes', fertilized: false },
   { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false, crop: 'carottes', fertilized: false },
 ]);
+const freshSurvivorStats = () => ({ hunger: 20, morale: 80, health: 100, level: 1, xp: 0, stage: 'adulte', ageDays: 0 });
 const defaultSurvivors = () => ([
-  { id: 'joe',   name: 'Joe',   role: 'guard',  modelIdx: 0 },
-  { id: 'lea',   name: 'Léa',   role: 'garden', modelIdx: 4 },
-  { id: 'marc',  name: 'Marc',  role: 'farm',   modelIdx: 1 },
-  { id: 'alex',  name: 'Alex',  role: 'guard',  modelIdx: 2 },
-  { id: 'sara',  name: 'Sara',  role: 'guard',  modelIdx: 5 },
-  { id: 'tom',   name: 'Tom',   role: 'guard',  modelIdx: 3 },
+  { id: 'joe',   name: 'Joe',   role: 'guard',  modelIdx: 0, ...freshSurvivorStats() },
+  { id: 'lea',   name: 'Léa',   role: 'garden', modelIdx: 4, ...freshSurvivorStats() },
+  { id: 'marc',  name: 'Marc',  role: 'farm',   modelIdx: 1, ...freshSurvivorStats() },
+  { id: 'alex',  name: 'Alex',  role: 'guard',  modelIdx: 2, ...freshSurvivorStats() },
+  { id: 'sara',  name: 'Sara',  role: 'guard',  modelIdx: 5, ...freshSurvivorStats() },
+  { id: 'tom',   name: 'Tom',   role: 'guard',  modelIdx: 3, ...freshSurvivorStats() },
 ]);
 const defaultState = () => ({
   gold: 160, food: 3, scrap: 15, hp: 100, def: 100,
@@ -219,7 +255,8 @@ const defaultState = () => ({
   stock: defaultStock(),
   seeds: defaultSeeds(),
   survivors: defaultSurvivors(),
-  customBuildings: []
+  customBuildings: [],
+  pendingArrival: null, lastArrivalDay: 0
 });
 
 let S;
@@ -239,6 +276,9 @@ try {
   if (S.food > 0) { S.stock.carottes += S.food; S.food = 0; }
   S.plots.forEach(p => { if (!p.crop) p.crop = 'carottes'; if (p.fertilized === undefined) p.fertilized = false; });
   S.customBuildings.forEach(b => { if (b.kind === 'plot' && !b.crop) b.crop = 'salades'; });
+  S.survivors.forEach(sv => { const d = freshSurvivorStats(); for (const k of Object.keys(d)) if (sv[k] === undefined) sv[k] = d[k]; if (!ROLE_LABELS[sv.role]) sv.role = 'garden'; });
+  if (S.pendingArrival === undefined) S.pendingArrival = null;
+  if (!S.lastArrivalDay) S.lastArrivalDay = 0;
 } catch {
   S = defaultState();
 }
@@ -605,9 +645,12 @@ const turrets = [];
 const survivorAgents = [];
 
 function createRoleColor(role) {
-  if (role === 'garden') return 0x67d96f;
-  if (role === 'farm') return 0xf2c14e;
-  return 0x5da9ff;
+  const colors = {
+    garden: 0x67d96f, farm: 0xf2c14e, guard: 0x5da9ff, baker: 0xe8a04c,
+    builder: 0xd97b38, cook: 0xf2f0e6, smith: 0xb8b0a4, merchant: 0xffd94d,
+    healer: 0xff6b6b, trainer: 0xa678d8, lumberjack: 0x3f9e57, scavenger: 0x8a9a5b,
+  };
+  return colors[role] ?? 0x5da9ff;
 }
 
 function buildSurvivors() {
@@ -618,6 +661,8 @@ function buildSurvivors() {
     const g = new THREE.Group();
     const angle = (i / S.survivors.length) * Math.PI * 2;
     g.position.set(1.2 + Math.cos(angle) * 2.4, 0, 5.2 + Math.sin(angle) * 2.0);
+    if (data.stage === 'bebe') g.scale.setScalar(0.55);
+    else if (data.stage === 'enfant') g.scale.setScalar(0.75);
     g.userData = { kind: 'survivor', extra: { id: data.id } };
 
     const badge = new THREE.Mesh(
@@ -877,6 +922,23 @@ function buildCustomVisual(data) {
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), new THREE.MeshStandardMaterial({ color: 0x5c5650 }));
     chimney.position.set(0.7, 2.4, 0.4); chimney.castShadow = true;
     g.add(bodyB, roofB, chimney);
+  } else if (data.kind === 'cuisine') {
+    const bodyC = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 1.9), new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.9 }));
+    bodyC.position.y = 0.75; bodyC.castShadow = true;
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x3c3c3c, metalness: 0.5 }));
+    pot.position.set(0.4, 1.8, 0); pot.castShadow = true;
+    const fire = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff7b2e, emissive: 0xd94f04, emissiveIntensity: 0.9 }));
+    fire.position.set(0.4, 1.45, 0);
+    g.add(bodyC, pot, fire);
+  } else if (data.kind === 'infirmary') {
+    const bodyI = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 2.0), new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: 0.85 }));
+    bodyI.position.y = 0.9; bodyI.castShadow = true;
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0xd42b2b, emissive: 0x8c1414, emissiveIntensity: 0.5 });
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.1), crossMat); crossV.position.set(0, 1.35, 1.03);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.1), crossMat); crossH.position.set(0, 1.35, 1.03);
+    const roofI = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 2.2), new THREE.MeshStandardMaterial({ color: 0xb8452e }));
+    roofI.position.y = 1.9;
+    g.add(bodyI, crossV, crossH, roofI);
   }
 
   scene.add(g);
@@ -1026,6 +1088,114 @@ function initDailySystem() {
     }
   }
   checkDailyAttack();
+}
+
+// ================= HABITANTS VIVANTS : BESOINS, MÉTIERS, ARRIVÉES, NAISSANCES (Étape 3) =================
+const ARRIVAL_NAMES = ['Nina', 'Hugo', 'Emma', 'Louis', 'Chloé', 'Nathan', 'Jade', 'Raphaël', 'Lina', 'Maël', 'Zoé', 'Théo', 'Mila', 'Ethan'];
+const CHILD_NAMES = ['P’tit Louis', 'Rose', 'Gabin', 'Alba', 'Marius', 'Céleste', 'Oscar', 'Léonie', 'Basille', 'Agathe'];
+let arrivalCheckCounter = 0;
+
+function maybeArrival() {
+  if (S.pendingArrival || S.lastArrivalDay === S.day) return false;
+  if (S.survivors.length >= bedCapacity()) return false;
+  if (foodPoints() < 10 || avgMorale() < 50) return false;
+  const free = ARRIVAL_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
+  if (!free.length) return false;
+  const name = free[Math.floor(Math.random() * free.length)];
+  S.pendingArrival = { name, modelIdx: Math.floor(Math.random() * 6) };
+  addLog('Village', `🚶 ${name} arrive aux portes du camp et demande à vous rejoindre ! Ouvre l'onglet 👥 Habitants pour accepter ou refuser.`);
+  save();
+  return true;
+}
+
+function rollDailyPopulation() {
+  // Vieillissement des enfants : bébé (2 j) → enfant (3 j) → adulte.
+  let grew = false;
+  S.survivors.forEach(sv => {
+    if (sv.stage === 'bebe') {
+      sv.ageDays = (sv.ageDays || 0) + 1;
+      if (sv.ageDays >= 2) { sv.stage = 'enfant'; sv.ageDays = 0; grew = true; addLog('Village', `👶 ${sv.name} grandit : c'est maintenant un enfant du village.`); }
+    } else if (sv.stage === 'enfant') {
+      sv.ageDays = (sv.ageDays || 0) + 1;
+      if (sv.ageDays >= 3) { sv.stage = 'adulte'; sv.ageDays = 0; sv.role = 'garden'; grew = true; addLog('Village', `🎉 ${sv.name} devient adulte et prend le métier de Fermier !`); }
+    }
+  });
+  if (grew) buildSurvivors();
+  // Naissance : couple d'adultes, nourriture suffisante, 20 % de chance par jour.
+  const adults = S.survivors.filter(sv => !sv.stage || sv.stage === 'adulte');
+  if (adults.length >= 2 && foodPoints() >= 15 && S.survivors.length < 14 && Math.random() < 0.20) {
+    const freeNames = CHILD_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
+    const name = freeNames.length ? freeNames[Math.floor(Math.random() * freeNames.length)] : `Bébé du Jour ${S.day}`;
+    S.survivors.push({ id: 'bb' + Date.now(), name, role: 'garden', modelIdx: Math.floor(Math.random() * 6), ...freshSurvivorStats(), stage: 'bebe', hunger: 10, morale: 90 });
+    buildSurvivors();
+    addLog('Village', `🍼 Naissance au village : bienvenue à ${name} ! (bébé → enfant dans 2 jours → adulte dans 5 jours)`);
+  }
+  maybeArrival();
+  save();
+}
+
+function tickNeeds() {
+  const adults = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+  const variety = Object.entries(S.stock).filter(([k, q]) => q > 0 && (ITEM_DEFS[k]?.food || 0) > 0).length;
+
+  // Faim, santé, moral de chacun.
+  S.survivors.forEach(sv => {
+    sv.hunger = Math.min(100, (sv.hunger ?? 20) + ((!sv.stage || sv.stage === 'adulte') ? 0.30 : 0.22));
+    if (sv.hunger >= 65 && foodPoints() > 0) {
+      const ate = consumeFoodPoint();
+      if (ate) {
+        sv.hunger = Math.max(0, sv.hunger - 45);
+        sv.morale = Math.min(100, (sv.morale ?? 75) + (ate === 'repas' ? 5 : 1));
+      }
+    }
+    if (sv.hunger >= 100) {
+      sv.health = Math.max(0, (sv.health ?? 100) - 0.5);
+      sv.morale = Math.max(0, (sv.morale ?? 75) - 0.3);
+    } else if (sv.hunger < 55 && (sv.health ?? 100) < 100) {
+      sv.health = Math.min(100, sv.health + 0.12);
+    }
+    let target = 62 + Math.min(24, variety * 4);
+    if (sv.hunger > 80) target -= 25; else if (sv.hunger > 60) target -= 10;
+    if ((sv.health ?? 100) < 40) target -= 15;
+    const m = sv.morale ?? 75;
+    sv.morale = Math.max(0, Math.min(100, m + Math.max(-0.25, Math.min(0.25, target - m))));
+  });
+
+  // Soigneur : soigne l'habitant le plus blessé (beaucoup plus vite avec une Infirmerie).
+  const healers = adults.filter(sv => sv.role === 'healer');
+  if (healers.length) {
+    const patient = S.survivors.filter(sv => (sv.health ?? 100) < 100).sort((a, b) => (a.health ?? 100) - (b.health ?? 100))[0];
+    if (patient) {
+      patient.health = Math.min(100, patient.health + (hasBuilding('infirmary') ? 0.9 : 0.3) * healers.length);
+      healers.forEach(h => gainXP(h, 0.04));
+    }
+  }
+
+  // Constructeur : répare lentement la défense du camp, gratuitement.
+  const builders = adults.filter(sv => sv.role === 'builder');
+  if (builders.length && S.def < 150) {
+    S.def = Math.min(150, S.def + 0.4 * builders.length);
+    builders.forEach(b => gainXP(b, 0.03));
+  }
+
+  // Cuisinier : prépare des repas à la Cuisine (1 viande + 1 carotte → 1 repas, mangé en priorité, gros bonus de moral).
+  const cooks = adults.filter(sv => sv.role === 'cook');
+  if (cooks.length && hasBuilding('cuisine')) {
+    S._cookT = (S._cookT || 0) + 1;
+    if (S._cookT >= 25 && (S.stock.viande || 0) >= 1 && (S.stock.carottes || 0) >= 1) {
+      S._cookT = 0;
+      S.stock.viande--; S.stock.carottes--;
+      S.stock.repas = (S.stock.repas || 0) + 1;
+      cooks.forEach(c => gainXP(c, 4));
+      addLog('Cuisine', '🍲 Un repas cuisiné est prêt (1 🍖 Viande + 1 🥕 Carotte) : mangé en priorité, moral en hausse !');
+    }
+  }
+
+  // Une arrivée peut aussi se présenter en cours de journée (1 max par jour de jeu).
+  arrivalCheckCounter++;
+  if (arrivalCheckCounter >= 60) { arrivalCheckCounter = 0; maybeArrival(); }
+
+  save();
 }
 
 // ================= MODE CRÉATION =================
@@ -1224,35 +1394,73 @@ function openTeamInspector() {
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
   title.textContent = '👥 Gestion des habitants';
-  desc.textContent = 'Assigne chaque habitant au Jardin, à l’Élevage ou à la Défense.';
+  desc.textContent = `🛏️ Lits : ${S.survivors.length}/${bedCapacity()} (améliore la Maison pour en ajouter) • 🍽️ Nourriture : ${foodPoints()} pts • 😊 Moral moyen : ${Math.round(avgMorale())}% • Les habitants mangent, travaillent et progressent tout seuls ; à toi de choisir leur métier.`;
   acts.innerHTML = '';
+
+  if (S.pendingArrival) {
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:5px;background:rgba(80,60,20,.92);border:1px solid #d9822b;padding:6px;border-radius:6px;';
+    const t = document.createElement('span');
+    t.style.fontSize = '12px';
+    t.textContent = `🚶 ${S.pendingArrival.name} demande à rejoindre le village (lit libre : ${S.survivors.length}/${bedCapacity()})`;
+    row.appendChild(t);
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:4px;';
+    const acc = document.createElement('button');
+    acc.className = 'btn btn-g'; acc.style.cssText = 'padding:4px 8px;font-size:11px;'; acc.textContent = '✅ Accepter';
+    acc.onclick = () => {
+      const p = S.pendingArrival;
+      S.survivors.push({ id: 'arr' + Date.now(), name: p.name, role: 'garden', modelIdx: p.modelIdx, ...freshSurvivorStats(), hunger: 30, morale: 70 });
+      S.pendingArrival = null;
+      S.lastArrivalDay = S.day;
+      buildSurvivors();
+      save();
+      addLog('Village', `🎉 ${p.name} rejoint le village comme Fermier ! Assigne-lui un métier dans l'onglet Habitants.`);
+      openTeamInspector();
+    };
+    const ref = document.createElement('button');
+    ref.className = 'btn btn-r'; ref.style.cssText = 'padding:4px 8px;font-size:11px;'; ref.textContent = '❌ Refuser';
+    ref.onclick = () => {
+      addLog('Village', `${S.pendingArrival.name} repart dans la nature...`);
+      S.pendingArrival = null;
+      S.lastArrivalDay = S.day;
+      save();
+      openTeamInspector();
+    };
+    btns.appendChild(acc); btns.appendChild(ref);
+    row.appendChild(btns);
+    acts.appendChild(row);
+  }
 
   S.survivors.forEach(sv => {
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
-    const name = document.createElement('span');
-    name.textContent = sv.name;
-    name.style.fontWeight = '700';
-    row.appendChild(name);
+    row.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:4px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    const head = document.createElement('span');
+    head.style.fontSize = '11px';
+    const adult = !sv.stage || sv.stage === 'adulte';
+    head.innerHTML = `<strong>${sv.name}</strong> — ${adult ? `${ROLE_LABELS[sv.role]} • Niv. ${sv.level || 1}/10 (XP ${Math.floor(sv.xp || 0)}/${xpNext(sv)})` : (sv.stage === 'bebe' ? '🍼 Bébé' : '🧒 Enfant')} • 🍽️ Faim ${Math.round(sv.hunger ?? 0)}% • 😊 Moral ${Math.round(sv.morale ?? 0)}% • ❤️ Santé ${Math.round(sv.health ?? 100)}%${adult && (sv.health ?? 100) <= 25 ? ' • 🩹 Blessé : au repos' : ''}`;
+    row.appendChild(head);
 
-    const btns = document.createElement('div');
-    btns.style.cssText = 'display:flex;gap:4px;';
-    ['garden', 'farm', 'guard'].forEach(role => {
-      const b = document.createElement('button');
-      b.className = `btn ${sv.role === role ? (role === 'garden' ? 'btn-g' : role === 'guard' ? 'btn-b' : '') : ''}`;
-      b.style.cssText = `padding:3px 6px;font-size:10px;opacity:${sv.role === role ? '1' : '0.55'};`;
-      b.textContent = role === 'garden' ? '🌱' : role === 'farm' ? '🐄' : '🛡️';
-      b.title = ROLE_LABELS[role];
-      b.onclick = () => {
-        sv.role = role;
-        updateSurvivorBadge(sv);
-        save();
-        addLog('Équipe', `${sv.name} → ${ROLE_LABELS[role]}`);
-        openTeamInspector();
-      };
-      btns.appendChild(b);
-    });
-    row.appendChild(btns);
+    if (adult) {
+      const btns = document.createElement('div');
+      btns.style.cssText = 'display:flex;gap:3px;flex-wrap:wrap;';
+      ROLES.forEach(role => {
+        const b = document.createElement('button');
+        b.className = `btn ${sv.role === role ? 'btn-g' : ''}`;
+        b.style.cssText = `padding:3px 5px;font-size:11px;opacity:${sv.role === role ? '1' : '0.55'};`;
+        b.textContent = ROLE_ICONS[role];
+        b.title = ROLE_LABELS[role];
+        b.onclick = () => {
+          sv.role = role;
+          updateSurvivorBadge(sv);
+          save();
+          addLog('Équipe', `${sv.name} → ${ROLE_LABELS[role]}`);
+          openTeamInspector();
+        };
+        btns.appendChild(b);
+      });
+      row.appendChild(btns);
+    }
     acts.appendChild(row);
   });
 }
@@ -1267,16 +1475,22 @@ function openInspector(d) {
     const sv = S.survivors.find(x => x.id === d.id);
     if (!sv) return;
     title.textContent = `Habitant : ${sv.name}`;
-    desc.textContent = `Rôle actuel : ${ROLE_LABELS[sv.role]}`;
-    ['garden', 'farm', 'guard'].forEach(role => {
-      acts.appendChild(mkBtn(ROLE_LABELS[role], () => {
-        sv.role = role;
-        updateSurvivorBadge(sv);
-        save();
-        addLog('Équipe', `${sv.name} assigné : ${ROLE_LABELS[role]}`);
-        openInspector(d);
-      }, sv.role === role ? 'btn-g' : ''));
-    });
+    const adult = !sv.stage || sv.stage === 'adulte';
+    desc.textContent = adult
+      ? `${ROLE_LABELS[sv.role]} • Niv. ${sv.level || 1}/10 (XP ${Math.floor(sv.xp || 0)}/${xpNext(sv)}) • 🍽️ Faim ${Math.round(sv.hunger ?? 0)}% • 😊 Moral ${Math.round(sv.morale ?? 0)}% • ❤️ Santé ${Math.round(sv.health ?? 100)}%${(sv.health ?? 100) <= 25 ? ' • 🩹 Blessé : il se repose près de la maison' : ''}`
+      : sv.stage === 'bebe' ? `🍼 Bébé du village (enfant dans ${Math.max(0, 2 - (sv.ageDays || 0))} jour(s)) • 🍽️ Faim ${Math.round(sv.hunger ?? 0)}% • 😊 Moral ${Math.round(sv.morale ?? 0)}% • ❤️ Santé ${Math.round(sv.health ?? 100)}%`
+      : `🧒 Enfant du village (adulte dans ${Math.max(0, 3 - (sv.ageDays || 0))} jour(s)) • 🍽️ Faim ${Math.round(sv.hunger ?? 0)}% • 😊 Moral ${Math.round(sv.morale ?? 0)}% • ❤️ Santé ${Math.round(sv.health ?? 100)}%`;
+    if (adult) {
+      ROLES.forEach(role => {
+        acts.appendChild(mkBtn(ROLE_LABELS[role], () => {
+          sv.role = role;
+          updateSurvivorBadge(sv);
+          save();
+          addLog('Équipe', `${sv.name} assigné : ${ROLE_LABELS[role]}`);
+          openInspector(d);
+        }, sv.role === role ? 'btn-g' : ''));
+      });
+    }
   } else if (d.kind === 'custom') {
     const b = S.customBuildings.find(x => x.id === d.id);
     if (!b) return;
@@ -1300,7 +1514,11 @@ function openInspector(d) {
       desc.textContent = 'Ton étal de marché : les ventes du Grenier se font au plein prix, et le Marchand (métier) ajoutera +25 %.';
       acts.appendChild(mkBtn('🧺 Ouvrir le Grenier (vendre)', () => { openGrenierInspector(); }, 'btn-g'));
     } else if (b.kind === 'bakery') {
-      desc.textContent = `Four en marche : 3 🌾 Blé → 2 🍞 Pain. Stock de blé : ${S.stock.ble || 0} • Pains au Grenier : ${S.stock.pain || 0}`;
+      desc.textContent = `Four en marche : 3 🌾 Blé → 2 🍞 Pain. Stock de blé : ${S.stock.ble || 0} • Pains au Grenier : ${S.stock.pain || 0}${S.survivors.some(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte')) ? ' • Un Boulanger fait tourner le four 3× plus vite.' : ''}`;
+    } else if (b.kind === 'cuisine') {
+      desc.textContent = `Un Cuisinier y prépare des repas : 1 🍖 Viande + 1 🥕 Carotte → 1 🍲 Repas (mangé en priorité, gros bonus de moral). Repas prêts : ${S.stock.repas || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Cuisinier assigné !'}`;
+    } else if (b.kind === 'infirmary') {
+      desc.textContent = `Les Soigneurs y soignent les blessés beaucoup plus vite. Santé moyenne du village : ${Math.round(S.survivors.reduce((t, sv) => t + (sv.health ?? 100), 0) / Math.max(1, S.survivors.length))}%${S.survivors.some(sv => sv.role === 'healer' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Soigneur assigné !'}`;
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
@@ -1377,7 +1595,7 @@ function openInspector(d) {
     }
   } else if (d.kind === 'house') {
     title.textContent = `Maison Niv.${S.houseLv} • Camp Niv.${S.campLv}`;
-    desc.textContent = 'Améliore la défense ou agrandis la zone de construction.';
+    desc.textContent = `Améliore la défense ou agrandis la zone de construction. 🛏️ Lits : ${S.survivors.length}/${bedCapacity()} — chaque niveau de Maison ajoute 2 lits pour accueillir de nouveaux habitants.`;
     acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️)`, () => {
       if (S.gold < S.houseLv * 80 || S.scrap < 10) return;
       S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def = Math.min(350, S.def + 45); save(); openInspector(d);
@@ -1545,13 +1763,14 @@ function findGardenTask() {
   return null;
 }
 
-function harvestBasePlot(p, sz, authorName) {
+function harvestBasePlot(p, sz, authorName, svObj) {
   const c = CROPS[p.crop] || CROPS.carottes;
   let gain = c.yield * (sz || 1);
   if (p.fertilized) { gain = Math.round(gain * 1.5); p.fertilized = false; }
   S.stock[p.crop] = (S.stock[p.crop] || 0) + gain;
   S.seeds[p.crop] = (S.seeds[p.crop] || 0) + 1;
   p.state = 'empty'; p.progress = 0;
+  if (svObj) gainXP(svObj, 4);
   save();
   addLog(authorName || 'Potager', `Récolte : +${gain} ${c.icon} ${c.label} au Grenier (+1 graine)`);
 }
@@ -1573,13 +1792,23 @@ function updateSurvivorsAI(dt) {
   survivorAgents.forEach((agent, idx) => {
     const role = agent.data.role;
     agent.cd -= dt;
+    const sv = agent.data;
+    const lvlMul = 1 + 0.04 * ((sv.level || 1) - 1);
+
+    // Enfants et blessés graves : pas de travail, ils restent près de la maison.
+    if ((sv.stage && sv.stage !== 'adulte') || (sv.health ?? 100) <= 25) {
+      const hx = -3.5 + Math.cos(performance.now() * 0.0006 + idx * 2.1) * 1.8;
+      const hz = -1.5 + Math.sin(performance.now() * 0.0006 + idx * 2.1) * 1.5;
+      moveAgentToward(agent, hx, hz, 1.4, dt);
+      return;
+    }
 
     if (role === 'garden') {
       if (!agent.task || (agent.task.type === 'base' && S.plots[agent.task.idx]?.state !== (agent.task.action === 'harvest' ? 'ready' : 'empty'))) {
         agent.task = findGardenTask();
       }
       if (agent.task) {
-        const arrived = moveAgentToward(agent, agent.task.pos.x + 1.1, agent.task.pos.z + 1.1, 3.0, dt);
+        const arrived = moveAgentToward(agent, agent.task.pos.x + 1.1, agent.task.pos.z + 1.1, 3.0 * lvlMul, dt);
         if (arrived) {
           agent.workTimer += dt;
           if (agent.workTimer >= 0.7) {
@@ -1587,9 +1816,9 @@ function updateSurvivorsAI(dt) {
             if (agent.task.type === 'base') {
               const p = S.plots[agent.task.idx];
               if (agent.task.action === 'harvest' && p.state === 'ready') {
-                harvestBasePlot(p, p.sizeLv || 1, agent.data.name);
+                harvestBasePlot(p, p.sizeLv || 1, agent.data.name, agent.data);
               } else if (agent.task.action === 'plant' && p.state === 'empty') {
-                if (plantBasePlot(p)) addLog(agent.data.name, `Plante auto #${agent.task.idx + 1} (${(CROPS[p.crop] || {}).icon || ''} ${p.crop})`);
+                if (plantBasePlot(p)) { gainXP(agent.data, 2); addLog(agent.data.name, `Plante auto #${agent.task.idx + 1} (${(CROPS[p.crop] || {}).icon || ''} ${p.crop})`); }
               }
             } else if (agent.task.type === 'custom') {
               const b = S.customBuildings.find(x => x.id === agent.task.id);
@@ -1600,6 +1829,7 @@ function updateSurvivorsAI(dt) {
                 let crop = b.crop;
                 if ((S.seeds[crop] || 0) > 0) { S.seeds[crop]--; } else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
                 b.state = 'growing'; b.progress = 0.02;
+                gainXP(agent.data, 4);
                 save();
                 addLog(agent.data.name, `Récolte auto (parcelle ajoutée) : +${c.yield} ${c.icon} au Grenier, replanté en ${crop}`);
               }
@@ -1618,7 +1848,7 @@ function updateSurvivorsAI(dt) {
       const fx = farmGroup.position.x + Math.cos(t) * 3.1;
       const fz = farmGroup.position.z + Math.sin(t) * 2.5;
       moveAgentToward(agent, fx, fz, 2.2, dt);
-    } else {
+    } else if (role === 'guard') {
       const gx = -1.5 + (idx % 3) * 2.5 + Math.sin(performance.now() * 0.0008 + idx) * 1.2;
       const gz = 6.2 + Math.cos(performance.now() * 0.0007 + idx) * 1.0;
       if (zombies.length) {
@@ -1626,12 +1856,42 @@ function updateSurvivorsAI(dt) {
         agent.group.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
         if (agent.cd <= 0) {
           agent.cd = Math.max(0.42, 1.05 - S.gunLv * 0.1);
-          z.hp -= 8 + S.gunLv * 5;
+          const trainerBonus = S.survivors.some(x => x.role === 'trainer' && (!x.stage || x.stage === 'adulte')) ? 1.1 : 1;
+          z.hp -= (8 + S.gunLv * 5) * (1 + 0.05 * ((sv.level || 1) - 1)) * trainerBonus;
           fireTracer(agent.group.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
         }
       } else {
-        moveAgentToward(agent, gx, gz, 2.1, dt);
+        moveAgentToward(agent, gx, gz, 2.1 * lvlMul, dt);
       }
+    } else if (role === 'scavenger') {
+      // Expéditions : il sort du camp, fouille, et revient avec de la ferraille (rendement ÷2 la nuit réelle).
+      if (!agent.exped) agent.exped = { phase: 'wait', wait: 2 + Math.random() * 4 };
+      const ang = idx * 2.3 + 0.7;
+      const ex = Math.cos(ang) * 15, ez = Math.sin(ang) * 15;
+      if (agent.exped.phase === 'wait') {
+        agent.exped.wait -= dt;
+        moveAgentToward(agent, 1.5 + Math.cos(idx * 2.0) * 1.6, 4.6 + Math.sin(idx * 2.0) * 1.2, 1.8, dt);
+        if (agent.exped.wait <= 0) agent.exped.phase = 'out';
+      } else if (agent.exped.phase === 'out') {
+        if (moveAgentToward(agent, ex, ez, 3.4 * lvlMul, dt)) { agent.exped.phase = 'loot'; agent.exped.wait = 0; }
+      } else if (agent.exped.phase === 'loot') {
+        agent.exped.wait += dt;
+        if (agent.exped.wait >= 2.5) { agent.exped.wait = 0; agent.exped.phase = 'back'; }
+      } else if (moveAgentToward(agent, 1.5, 4.6, 3.4 * lvlMul, dt)) {
+        const h = new Date().getHours();
+        const night = h >= 19 || h < 7;
+        const gain = night ? 2 + Math.floor(Math.random() * 6) : 5 + Math.floor(Math.random() * 11);
+        S.scrap += gain;
+        gainXP(sv, 6);
+        save();
+        addLog(sv.name, `Expédition ${night ? 'de nuit (proche du camp, rendement réduit)' : 'de jour'} : +${gain}⚙️ de ferraille`);
+        agent.exped.phase = 'wait';
+        agent.exped.wait = 4 + Math.random() * 5;
+      }
+    } else {
+      // Autres métiers : ils vivent et travaillent autour du camp (leurs effets passent par le tick des métiers).
+      const t2 = performance.now() * 0.0008 + idx * 1.9;
+      moveAgentToward(agent, Math.cos(t2) * 3.4, 1.5 + Math.sin(t2) * 3.0, 2.0 * lvlMul, dt);
     }
   });
 
@@ -1640,7 +1900,7 @@ function updateSurvivorsAI(dt) {
 
 // ================= BOUCLE PRINCIPALE =================
 const center = new THREE.Vector3(0, 0, 0);
-let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0;
+let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0, needsAcc = 0;
 
 function loop(now) {
   requestAnimationFrame(loop);
@@ -1665,6 +1925,9 @@ function loop(now) {
   const activeFarmers = updateSurvivorsAI(dt);
   const farmBonus = 1 + activeFarmers * 0.35;
 
+  needsAcc += dt;
+  if (needsAcc >= 1) { needsAcc = 0; tickNeeds(); }
+
   // Élevage réel : chaque animal produit SA ressource au Grenier et mange une vraie ressource.
   const f = S.farm;
   if (!f.prod) f.prod = { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 };
@@ -1685,6 +1948,7 @@ function loop(now) {
       if (tryFeed(feedOptions)) {
         if (f.alert) { f.alert = ''; }
         produce();
+        S.survivors.filter(sv => sv.role === 'farm' && (!sv.stage || sv.stage === 'adulte')).forEach(sv => gainXP(sv, 1));
         save();
       } else if (f.alert !== feedLabel) {
         f.alert = feedLabel;
@@ -1722,12 +1986,14 @@ function loop(now) {
         save();
       }
     } else if (data.kind === 'bakery') {
+      const bakers = S.survivors.filter(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
       if ((S.stock.ble || 0) >= 3) {
-        data.progress = (data.progress || 0) + dt / 20;
+        data.progress = (data.progress || 0) + dt / (bakers.length ? 7 : 20);
         if (data.progress >= 1) {
           data.progress = 0;
           S.stock.ble -= 3;
           S.stock.pain = (S.stock.pain || 0) + 2;
+          bakers.forEach(b => gainXP(b, 3));
           save();
           addLog('Boulangerie', 'Fournée terminée : 3 🌾 Blé → 2 🍞 Pain au Grenier');
         }
@@ -1760,7 +2026,15 @@ function loop(now) {
 
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
-    if (z.hp <= 0) { scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 18; S.scrap += 3; continue; }
+    if (z.hp <= 0) {
+      scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 18; S.scrap += 3;
+      S.survivors.filter(sv => sv.role === 'guard' && (!sv.stage || sv.stage === 'adulte')).forEach(sv => gainXP(sv, 3));
+      if (S.survivors.some(sv => sv.role === 'smith' && (!sv.stage || sv.stage === 'adulte'))) {
+        S._smithLoot = (S._smithLoot || 0) + 1;
+        if (S._smithLoot >= 8) { S._smithLoot = 0; S.scrap += 2; addLog('Forgeron', '♻️ Ferraille récupérée sur le champ de bataille : +2⚙️'); }
+      }
+      continue;
+    }
     const v = center.clone().sub(z.mesh.position), d = v.length();
     if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt); z.mesh.lookAt(0, 0, 0); z.phase += dt * 7; z.mesh.position.y = Math.abs(Math.sin(z.phase)) * 0.12; }
     else { z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
@@ -1775,7 +2049,7 @@ function loop(now) {
   }
 
   if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
-  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttack = dailyAttackDate; S.pendingDaily = null; S.day++; addLog('Système', `Attaque du soir repoussée ! +60🪙 — le Jour ${S.day} commence, les zombies reviendront à 19h00.`); } else { addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); } save(); }
+  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttack = dailyAttackDate; S.pendingDaily = null; S.day++; addLog('Système', `Attaque du soir repoussée ! +60🪙 — le Jour ${S.day} commence, les zombies reviendront à 19h00.`); rollDailyPopulation(); } else { addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); } save(); }
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
