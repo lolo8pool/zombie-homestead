@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -521,7 +521,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-22h15';
+const BUILD_TAG = 'v01/01-22h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -925,7 +925,19 @@ const LOT_RECTS = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x
   { x0: -25, z0: -31.5, x1: -17, z1: -24.5 }, { x0: -16.5, z0: -31.5, x1: -8.5, z1: -24.5 }, { x0: -8, z0: -31.5, x1: 8, z1: -24.5 }, { x0: 8.5, z0: -31.5, x1: 16.5, z1: -24.5 }, { x0: 17, z0: -31.5, x1: 25, z1: -24.5 },
   { x0: -23, z0: 10.5, x1: -15, z1: 18.5 }, { x0: -14.5, z0: 10.5, x1: -6.5, z1: 18.5 }, { x0: -6, z0: 10.5, x1: 6, z1: 18.5 }, { x0: 6.5, z0: 10.5, x1: 14.5, z1: 18.5 }, { x0: 15, z0: 10.5, x1: 23, z1: 18.5 },
   { x0: -23, z0: 19, x1: -15, z1: 27 }, { x0: -14.5, z0: 19, x1: -6.5, z1: 27 }, { x0: -6, z0: 19, x1: 6, z1: 27 }, { x0: 6.5, z0: 19, x1: 14.5, z1: 27 }, { x0: 15, z0: 19, x1: 23, z1: 27 },
-  { x0: -14.5, z0: 27.5, x1: -6.5, z1: 35.5 }, { x0: -6, z0: 27.5, x1: 6, z1: 35.5 }, { x0: 6.5, z0: 27.5, x1: 14.5, z1: 35.5 }];
+  { x0: -14.5, z0: 27.5, x1: -6.5, z1: 35.5 }, { x0: -6, z0: 27.5, x1: 6, z1: 35.5 }, { x0: 6.5, z0: 27.5, x1: 14.5, z1: 35.5 },
+  // Expansion 2 « Terres Lointaines » (mêmes rects que LOT_DEFS, à garder synchronisés)
+  { x0: -25, z0: -40, x1: -17, z1: -32 }, { x0: -16.5, z0: -40, x1: -8.5, z1: -32 }, { x0: -8, z0: -40, x1: 8, z1: -32 }, { x0: 8.5, z0: -40, x1: 16.5, z1: -32 }, { x0: 17, z0: -40, x1: 25, z1: -32 },
+  { x0: -37.5, z0: -31.5, x1: -25.5, z1: -19 }, { x0: -37.5, z0: -18.5, x1: -29.5, z1: -6.5 }, { x0: 25.5, z0: -31.5, x1: 37.5, z1: -19 }, { x0: 29.5, z0: -18.5, x1: 37.5, z1: -6.5 },
+  { x0: -47, z0: -6, x1: -38, z1: 6 }, { x0: -47, z0: -18.5, x1: -38, z1: -6.5 }, { x0: -47, z0: -31.5, x1: -38, z1: -19 }, { x0: -47, z0: 6.5, x1: -38, z1: 18.5 }, { x0: -47, z0: 19, x1: -38, z1: 27 }, { x0: -47, z0: 27.5, x1: -38, z1: 35.5 },
+  { x0: 38, z0: -6, x1: 47, z1: 6 }, { x0: 38, z0: -18.5, x1: 47, z1: -6.5 }, { x0: 38, z0: -31.5, x1: 47, z1: -19 }, { x0: 38, z0: 6.5, x1: 47, z1: 18.5 }, { x0: 38, z0: 19, x1: 47, z1: 27 }, { x0: 38, z0: 27.5, x1: 47, z1: 35.5 },
+  { x0: -23, z0: 27.5, x1: -15, z1: 35.5 }, { x0: 15, z0: 27.5, x1: 23, z1: 35.5 },
+  { x0: -14.5, z0: 36, x1: -6.5, z1: 43.5 }, { x0: -6, z0: 36, x1: 6, z1: 43.5 }, { x0: 6.5, z0: 36, x1: 14.5, z1: 43.5 }, { x0: -23, z0: 36, x1: -15, z1: 43.5 }, { x0: 15, z0: 36, x1: 23, z1: 43.5 },
+  { x0: -37.5, z0: 27.5, x1: -23.5, z1: 35.5 }, { x0: -37.5, z0: 36, x1: -23.5, z1: 43.5 }, { x0: 23.5, z0: 27.5, x1: 37.5, z1: 35.5 }, { x0: 23.5, z0: 36, x1: 37.5, z1: 43.5 },
+  { x0: -37.5, z0: -40, x1: -25.5, z1: -32 }, { x0: 25.5, z0: -40, x1: 37.5, z1: -32 },
+  { x0: -25, z0: -47.5, x1: -17, z1: -40.5 }, { x0: -16.5, z0: -47.5, x1: -8.5, z1: -40.5 }, { x0: -8, z0: -47.5, x1: 8, z1: -40.5 }, { x0: 8.5, z0: -47.5, x1: 16.5, z1: -40.5 }, { x0: 17, z0: -47.5, x1: 25, z1: -40.5 },
+  { x0: -55, z0: -6, x1: -47.5, z1: 6 }, { x0: -55, z0: 6.5, x1: -47.5, z1: 18.5 }, { x0: 47.5, z0: -6, x1: 55, z1: 6 }, { x0: 47.5, z0: 6.5, x1: 55, z1: 18.5 },
+  { x0: -14.5, z0: 44, x1: -6.5, z1: 51 }, { x0: -6, z0: 44, x1: 6, z1: 51 }, { x0: 6.5, z0: 44, x1: 14.5, z1: 51 }];
 const inLot = (x, z, m = 0.4) => LOT_RECTS.some(r => inRect(x, z, r, m));
 // Horizon vivant : au-delà de la forêt exploitable, une ceinture d'arbres
 // lointains et des collines ferment le paysage (aucun bord de carte visible).
@@ -3981,6 +3993,56 @@ const LOT_DEFS = [
   { id: 'marecage',  name: 'Marécage Calme',        price: 1900, rect: { x0: -14.5, z0: 27.5,  x1: -6.5,  z1: 35.5 } },
   { id: 'etang',     name: 'Étang aux Roseaux',     price: 1700, rect: { x0: -6,    z0: 27.5,  x1: 6,     z1: 35.5 } },
   { id: 'boisclair', name: 'Bois Clair',            price: 1900, rect: { x0: 6.5,   z0: 27.5,  x1: 14.5,  z1: 35.5 } },
+  // ===== EXPANSION 2 « TERRES LOINTAINES » (Laurent, 01/01/2027 : « j'ai presque
+  // tout acheté déjà ») : 46 lots de plus — le territoire s'étend à x ±55,
+  // z de -47,5 à +51. Grands domaines aux coins, prix croissants (2 100 à 5 000)
+  // pour garder des objectifs d'achat sur la durée. Adjacence toujours. =====
+  { id: 'givre',       name: 'Plaine de Givre',      price: 2500, rect: { x0: -25,   z0: -40,   x1: -17,   z1: -32 } },
+  { id: 'sapinsnoirs', name: 'Sapins Noirs',         price: 2300, rect: { x0: -16.5, z0: -40,   x1: -8.5,  z1: -32 } },
+  { id: 'hauteurs',    name: 'Les Hauteurs',         price: 2200, rect: { x0: -8,    z0: -40,   x1: 8,     z1: -32 } },
+  { id: 'aiguilles',   name: 'Forêt d\'Aiguilles',   price: 2300, rect: { x0: 8.5,   z0: -40,   x1: 16.5,  z1: -32 } },
+  { id: 'ventfroid',   name: 'Plaine du Vent Froid', price: 2500, rect: { x0: 17,    z0: -40,   x1: 25,    z1: -32 } },
+  { id: 'hautefutaie', name: 'Haute Futaie',         price: 2800, rect: { x0: -37.5, z0: -31.5, x1: -25.5, z1: -19 } },
+  { id: 'pinedeouest', name: 'Pinède de l\'Ouest',   price: 2100, rect: { x0: -37.5, z0: -18.5, x1: -29.5, z1: -6.5 } },
+  { id: 'plateau',     name: 'Grand Plateau',        price: 2800, rect: { x0: 25.5,  z0: -31.5, x1: 37.5,  z1: -19 } },
+  { id: 'terrasse',    name: 'Terrasse du Levant',   price: 2100, rect: { x0: 29.5,  z0: -18.5, x1: 37.5,  z1: -6.5 } },
+  { id: 'confins',     name: 'Les Confins',          price: 3200, rect: { x0: -47,   z0: -6,    x1: -38,   z1: 6 } },
+  { id: 'boissombre',  name: 'Bois Sombre',          price: 2900, rect: { x0: -47,   z0: -18.5, x1: -38,   z1: -6.5 } },
+  { id: 'falaises',    name: 'Pied des Falaises',    price: 3400, rect: { x0: -47,   z0: -31.5, x1: -38,   z1: -19 } },
+  { id: 'presouest',   name: 'Prés de l\'Ouest',     price: 2700, rect: { x0: -47,   z0: 6.5,   x1: -38,   z1: 18.5 } },
+  { id: 'combe',       name: 'La Combe',             price: 3000, rect: { x0: -47,   z0: 19,    x1: -38,   z1: 27 } },
+  { id: 'maraisouest', name: 'Marais de l\'Ouest',   price: 3300, rect: { x0: -47,   z0: 27.5,  x1: -38,   z1: 35.5 } },
+  { id: 'steppe',      name: 'La Steppe',            price: 3200, rect: { x0: 38,    z0: -6,    x1: 47,    z1: 6 } },
+  { id: 'dunes',       name: 'Dunes Dorées',         price: 2900, rect: { x0: 38,    z0: -18.5, x1: 47,    z1: -6.5 } },
+  { id: 'observatoire', name: 'Colline de l\'Observatoire', price: 3400, rect: { x0: 38, z0: -31.5, x1: 47,  z1: -19 } },
+  { id: 'vergerest',   name: 'Verger du Levant',     price: 2700, rect: { x0: 38,    z0: 6.5,   x1: 47,    z1: 18.5 } },
+  { id: 'soleillevant', name: 'Plaine du Soleil Levant', price: 3000, rect: { x0: 38, z0: 19,    x1: 47,    z1: 27 } },
+  { id: 'roseauxsud',  name: 'Roseaux du Sud',       price: 3300, rect: { x0: 38,    z0: 27.5,  x1: 47,    z1: 35.5 } },
+  { id: 'sauge',       name: 'Champ de Sauge',       price: 2200, rect: { x0: -23,   z0: 27.5,  x1: -15,   z1: 35.5 } },
+  { id: 'bruyere',     name: 'Lande de Bruyère',     price: 2200, rect: { x0: 15,    z0: 27.5,  x1: 23,    z1: 35.5 } },
+  { id: 'grandeprairie', name: 'Grande Prairie',     price: 2600, rect: { x0: -14.5, z0: 36,    x1: -6.5,  z1: 43.5 } },
+  { id: 'plaine',      name: 'Plaine Centrale',      price: 2400, rect: { x0: -6,    z0: 36,    x1: 6,     z1: 43.5 } },
+  { id: 'champsoleil', name: 'Champ du Soleil',      price: 2600, rect: { x0: 6.5,   z0: 36,    x1: 14.5,  z1: 43.5 } },
+  { id: 'bocagesud',   name: 'Bocage du Sud',        price: 2800, rect: { x0: -23,   z0: 36,    x1: -15,   z1: 43.5 } },
+  { id: 'coteausud',   name: 'Coteau du Sud',        price: 2800, rect: { x0: 15,    z0: 36,    x1: 23,    z1: 43.5 } },
+  { id: 'landessud',   name: 'Landes du Sud',        price: 3100, rect: { x0: -37.5, z0: 27.5,  x1: -23.5, z1: 35.5 } },
+  { id: 'tourbiere',   name: 'La Tourbière',         price: 3600, rect: { x0: -37.5, z0: 36,    x1: -23.5, z1: 43.5 } },
+  { id: 'plaineest',   name: 'Plaine de l\'Est',     price: 3100, rect: { x0: 23.5,  z0: 27.5,  x1: 37.5,  z1: 35.5 } },
+  { id: 'grandvent',   name: 'Plaine du Grand Vent', price: 3600, rect: { x0: 23.5,  z0: 36,    x1: 37.5,  z1: 43.5 } },
+  { id: 'toundra',     name: 'La Toundra',           price: 3800, rect: { x0: -37.5, z0: -40,   x1: -25.5, z1: -32 } },
+  { id: 'crete',       name: 'La Crête',             price: 3800, rect: { x0: 25.5,  z0: -40,   x1: 37.5,  z1: -32 } },
+  { id: 'glacier',     name: 'Pied du Glacier',      price: 4200, rect: { x0: -25,   z0: -47.5, x1: -17,   z1: -40.5 } },
+  { id: 'boreal',      name: 'Forêt Boréale',        price: 4000, rect: { x0: -16.5, z0: -47.5, x1: -8.5,  z1: -40.5 } },
+  { id: 'toitdumonde', name: 'Toit du Monde',        price: 4500, rect: { x0: -8,    z0: -47.5, x1: 8,     z1: -40.5 } },
+  { id: 'aurore',      name: 'Plaine de l\'Aurore',  price: 4000, rect: { x0: 8.5,   z0: -47.5, x1: 16.5,  z1: -40.5 } },
+  { id: 'bise',        name: 'Plaine de la Bise',    price: 4200, rect: { x0: 17,    z0: -47.5, x1: 25,    z1: -40.5 } },
+  { id: 'boutdumonde', name: 'Bout du Monde',        price: 5000, rect: { x0: -55,   z0: -6,    x1: -47.5, z1: 6 } },
+  { id: 'horizonouest', name: 'Horizon de l\'Ouest', price: 4600, rect: { x0: -55,   z0: 6.5,   x1: -47.5, z1: 18.5 } },
+  { id: 'levantlointain', name: 'Levant Lointain',   price: 5000, rect: { x0: 47.5,  z0: -6,    x1: 55,    z1: 6 } },
+  { id: 'horizonest',  name: 'Horizon de l\'Est',    price: 4600, rect: { x0: 47.5,  z0: 6.5,   x1: 55,    z1: 18.5 } },
+  { id: 'grandesteppe', name: 'Grande Steppe',       price: 4200, rect: { x0: -14.5, z0: 44,    x1: -6.5,  z1: 51 } },
+  { id: 'plaineinfinie', name: 'Plaine Infinie',     price: 4500, rect: { x0: -6,    z0: 44,    x1: 6,     z1: 51 } },
+  { id: 'savane',      name: 'La Savane',            price: 4200, rect: { x0: 6.5,   z0: 44,    x1: 14.5,  z1: 51 } },
 ];
 function lotState(id) { return S.lots.find(l => l.id === id) || null; }
 // Deux rectangles se touchent-ils (côté contre côté, avec recouvrement) ?
@@ -4267,8 +4329,8 @@ function drawMinimap() {
   if (!cv) return;
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  const mx = x => (x + 50) / 100 * W;
-  const my = z => (z + 44) / 88 * H;
+  const mx = x => (x + 58) / 116 * W;
+  const my = z => (z + 51) / 105 * H;
   ctx.fillStyle = '#22301f'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#2e6da4'; ctx.fillRect(0, my(-18.25), W, my(-12.75) - my(-18.25));
   LOT_DEFS.forEach(def => {
@@ -4299,8 +4361,8 @@ function drawMinimap() {
 }
 document.getElementById('minimap')?.addEventListener('click', (e) => {
   const r = e.target.getBoundingClientRect();
-  const wx = ((e.clientX - r.left) / r.width) * 100 - 50;
-  const wz = ((e.clientY - r.top) / r.height) * 88 - 44;
+  const wx = ((e.clientX - r.left) / r.width) * 116 - 58;
+  const wz = ((e.clientY - r.top) / r.height) * 105 - 51;
   jumpTo(wx, wz);
   // Clic sur un lot de la minicarte : sa fiche d'achat s'ouvre directement.
   const lotHit = LOT_DEFS.find(def => wx >= def.rect.x0 && wx <= def.rect.x1 && wz >= def.rect.z0 && wz <= def.rect.z1);
