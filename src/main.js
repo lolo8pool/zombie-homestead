@@ -2898,6 +2898,23 @@ function makeLotLabel(text, sub) {
   m.rotation.x = -Math.PI / 2;
   return m;
 }
+// Arbres à abattre dans un lot en défrichage : positions fixes par lot (6 arbres).
+function lotTreeSpots(def) {
+  const r = def.rect;
+  let h = 7;
+  for (const ch of def.id) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  const rnd = () => { h = (h * 16807) % 2147483647; return h / 2147483647; };
+  const spots = [];
+  for (let i = 0; i < 6; i++) {
+    spots.push({ x: r.x0 + 1.3 + rnd() * (r.x1 - r.x0 - 2.6), z: r.z0 + 1.3 + rnd() * (r.z1 - r.z0 - 2.6) });
+  }
+  return spots;
+}
+function lotTreesRemaining(lot) {
+  if (!lot || lot.state !== 'clearing') return 0;
+  return Math.max(0, Math.ceil(6 * (1 - (lot.progress || 0) / 100)));
+}
+
 function buildLotVisuals() {
   if (lotGroup) scene.remove(lotGroup);
   lotGroup = new THREE.Group();
@@ -2920,6 +2937,17 @@ function buildLotVisuals() {
     lotGroup.add(label);
     // Pas de clôture ici : c'est buildPalissade() qui dessine l'anneau autour des lots défrichés.
     // (L'ancienne clôture simplifiée en plus créait un doublon qui se chevauchait avec la palissade.)
+    // Pendant le défrichage, les arbres encore debout sont visibles : le Bûcheron les abat un par un.
+    if (owned && owned.state === 'clearing') {
+      const spots = lotTreeSpots(def);
+      const remain = lotTreesRemaining(owned);
+      for (let i = 0; i < remain; i++) {
+        const t = i % 2 === 0 ? makePineTree(0.95, i) : makeLeafyTree(0.85, i);
+        t.position.set(spots[i].x, 0, spots[i].z);
+        t.rotation.y = i * 1.7;
+        lotGroup.add(t);
+      }
+    }
   });
   scene.add(lotGroup);
 }
@@ -4211,6 +4239,37 @@ function updateSurvivorsAI(dt) {
         agent.exped.wait = 4 + Math.random() * 5;
       }
     } else if (role === 'lumberjack') {
+      const clearingLot = S.lots.find(l => l.state === 'clearing');
+      if (clearingLot) {
+        // PRIORITÉ au défrichage : dès qu'un lot est acheté, le Bûcheron va abattre SES arbres,
+        // un par un, pour libérer le terrain à construire (la forêt attendra).
+        const def = LOT_DEFS.find(d => d.id === clearingLot.id);
+        const spots = lotTreeSpots(def);
+        const remain = lotTreesRemaining(clearingLot);
+        const spot = spots[Math.max(0, remain - 1)] || { x: (def.rect.x0 + def.rect.x1) / 2, z: (def.rect.z0 + def.rect.z1) / 2 };
+        if (!agent.lotWork || agent.lotWork.id !== clearingLot.id) agent.lotWork = { id: clearingLot.id, phase: 'go', wait: 0 };
+        const lw = agent.lotWork;
+        if (lw.phase === 'go') {
+          if (moveAgentToward(agent, spot.x, spot.z, 3.0 * lvlMul, dt)) lw.phase = 'chop';
+        } else {
+          agent.working = 'chop';
+          lw.wait += dt;
+          if (lw.wait >= 2.5) {
+            lw.wait = 0;
+            lw.phase = 'go';
+            const before = lotTreesRemaining(clearingLot);
+            clearingLot.progress = Math.min(100, (clearingLot.progress || 0) + 6);
+            S.wood = (S.wood || 0) + 1;
+            gainXP(sv, 3);
+            if (lotTreesRemaining(clearingLot) !== before) {
+              buildLotVisuals();
+              addLog(sv.name, `🌲 Arbre abattu dans le lot « ${def.name} » : défrichage ${Math.floor(clearingLot.progress)}% (+1🪵 récupéré)`);
+            }
+            save();
+          }
+        }
+      } else {
+        agent.lotWork = null;
       // Bûcheron : va couper un arbre dans la forêt, revient déposer le bois au camp.
       if (!agent.wood) agent.wood = { phase: 'go', wait: 0, tree: Math.floor(Math.random() * TREE_SPOTS.length) };
       const spot = TREE_SPOTS[agent.wood.tree % TREE_SPOTS.length];
@@ -4229,6 +4288,7 @@ function updateSurvivorsAI(dt) {
         addLog(sv.name, `Retour de la forêt : +${gain}🪵 de bois`);
         agent.wood.phase = 'go';
         agent.wood.tree = Math.floor(Math.random() * TREE_SPOTS.length);
+      }
       }
     } else {
       // Autres métiers : ils vivent et travaillent autour du camp (leurs effets passent par le tick des métiers).
@@ -4282,7 +4342,9 @@ function loop(now) {
   // Défrichage des lots : progresse tout seul, plus vite avec Bûcherons, Ferrailleurs et Constructeurs au travail.
   S.lots.filter(l => l.state === 'clearing').forEach(l => {
     const workers = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25 && ['lumberjack', 'scavenger', 'builder'].includes(sv.role)).length;
+    const treesBefore = lotTreesRemaining(l);
     l.progress = (l.progress || 0) + dt * (0.25 + 0.2 * workers);
+    if (lotTreesRemaining(l) !== treesBefore) buildLotVisuals(); // un arbre de moins : on le voit tomber du décor
     if (l.progress >= 100) {
       l.state = 'cleared';
       l.progress = 100;
