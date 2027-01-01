@@ -1051,6 +1051,152 @@ function createRoleColor(role) {
   return colors[role] ?? 0x5da9ff;
 }
 
+// ================= MODÈLES RÉALISTES FABRIQUÉS EN CODE =================
+// Les fichiers 3D fournis (personnages, animaux) sont déformés à l'affichage (tailles fausses).
+// Laurent veut un jeu réaliste : on fabrique donc les êtres vivants en code, aux bonnes proportions.
+const SKIN_TONES = [0xf2c79b, 0xe0ac82, 0xc68863, 0x8d5a3b];
+const HAIR_COLORS = [0x2e2018, 0x4a3220, 0x7a5230, 0xb8b0a4, 0x1c1c1c];
+const PANTS_COLORS = [0x3a4453, 0x54432a, 0x2e3a2e, 0x5a4632];
+
+function makeHuman(role, modelIdx = 0, zombie = false) {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: zombie ? 0x86a860 : SKIN_TONES[modelIdx % SKIN_TONES.length], roughness: 0.7 });
+  const shirt = new THREE.MeshStandardMaterial({ color: zombie ? 0x4a4440 : createRoleColor(role), roughness: 0.85 });
+  const pants = new THREE.MeshStandardMaterial({ color: zombie ? 0x33302c : PANTS_COLORS[modelIdx % PANTS_COLORS.length], roughness: 0.9 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: zombie ? 0x2a2a22 : HAIR_COLORS[modelIdx % HAIR_COLORS.length], roughness: 0.95 });
+  const mkLimb = (mat, w, len) => {
+    const pivot = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, w), mat);
+    m.position.y = -len / 2;
+    m.castShadow = true;
+    pivot.add(m);
+    return pivot;
+  };
+  const legL = mkLimb(pants, 0.17, 0.82); legL.position.set(-0.13, 0.84, 0);
+  const legR = mkLimb(pants, 0.17, 0.82); legR.position.set(0.13, 0.84, 0);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.3), shirt);
+  torso.position.y = 1.16; torso.castShadow = true;
+  const armL = mkLimb(shirt, 0.14, 0.72); armL.position.set(-0.35, 1.44, 0);
+  const armR = mkLimb(shirt, 0.14, 0.72); armR.position.set(0.35, 1.44, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 9), skin);
+  head.position.y = 1.66; head.castShadow = true;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.172, 10, 8), hairMat);
+  hair.position.set(0, 1.71, -0.02); hair.scale.set(1, 0.82, 1);
+  g.add(legL, legR, torso, armL, armR, head, hair);
+  if (modelIdx >= 4 && !zombie) {
+    const longHair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.1), hairMat);
+    longHair.position.set(0, 1.5, -0.17);
+    g.add(longHair);
+  }
+  if (zombie) {
+    armL.rotation.x = -1.35; armR.rotation.x = -1.2;
+    head.rotation.z = 0.16;
+    g.rotation.y = 0.2;
+  } else if (role === 'guard') {
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.6, roughness: 0.4 });
+    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.95), gunMat);
+    rifle.position.set(0.1, 1.25, -0.24); rifle.rotation.x = 0.5;
+    g.add(rifle);
+  }
+  return { group: g, limbs: { legL, legR, armL, armR } };
+}
+
+function makeAnimal(kind) {
+  const g = new THREE.Group();
+  const M = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const ball = (mat, sx, sy, sz, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), mat);
+    m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true;
+    g.add(m); return m;
+  };
+  const leg = (mat, x, z, h, r = 0.055) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, h, 6), mat);
+    m.position.set(x, h / 2, z); m.castShadow = true;
+    g.add(m);
+  };
+  if (kind === 'sheep') {
+    const wool = M(0xe9e5da, 1), dark = M(0x3a3632, 0.8);
+    ball(wool, 1.15, 0.78, 0.72, 0, 0.66, 0);
+    ball(wool, 0.6, 0.5, 0.55, -0.25, 0.88, 0); ball(wool, 0.55, 0.45, 0.5, 0.3, 0.9, 0.1); ball(wool, 0.5, 0.42, 0.5, 0.05, 0.92, -0.15);
+    ball(dark, 0.34, 0.3, 0.42, 0, 0.72, 0.52);
+    ball(dark, 0.16, 0.1, 0.1, -0.2, 0.78, 0.48); ball(dark, 0.16, 0.1, 0.1, 0.2, 0.78, 0.48);
+    [[-0.32, 0.22], [0.32, 0.22], [-0.32, -0.22], [0.32, -0.22]].forEach(([x, z]) => leg(dark, x, z, 0.42, 0.05));
+    ball(wool, 0.18, 0.18, 0.18, 0, 0.78, -0.5);
+  } else if (kind === 'cow') {
+    const hide = M(0xe6e1d5, 0.85), patch = M(0x4a3826, 0.9), pink = M(0xd9a08e, 0.7);
+    ball(hide, 1.85, 1.05, 0.95, 0, 0.98, 0);
+    ball(patch, 0.7, 0.6, 0.98, -0.35, 1.05, 0); ball(patch, 0.55, 0.5, 0.97, 0.5, 0.92, 0);
+    ball(hide, 0.52, 0.48, 0.6, 0, 1.12, 0.78);
+    ball(pink, 0.4, 0.3, 0.22, 0, 0.98, 1.05);
+    const hornMat = M(0xd8cfb8, 0.6);
+    [-0.3, 0.3].forEach(x => {
+      const h = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.24, 6), hornMat);
+      h.position.set(x, 1.42, 0.72); h.rotation.z = x > 0 ? -0.5 : 0.5;
+      g.add(h);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.5, 7, 6), hide);
+      ear.scale.set(0.22, 0.08, 0.12); ear.position.set(x * 1.35, 1.28, 0.7);
+      g.add(ear);
+    });
+    ball(pink, 0.42, 0.3, 0.42, -0.1, 0.48, -0.25);
+    [[-0.55, 0.28], [0.55, 0.28], [-0.55, -0.28], [0.55, -0.28]].forEach(([x, z]) => leg(M(0xd8d2c4), x, z, 0.62, 0.075));
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.7, 5), hide);
+    tail.position.set(0, 0.95, -0.55); tail.rotation.x = 0.25;
+    g.add(tail);
+  } else if (kind === 'pig') {
+    const skinM = M(0xe3a58f, 0.75);
+    ball(skinM, 1.05, 0.72, 0.68, 0, 0.52, 0);
+    ball(skinM, 0.5, 0.44, 0.46, 0, 0.58, 0.48);
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 9), M(0xd18a76, 0.7));
+    snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.54, 0.72);
+    g.add(snout);
+    [-0.16, 0.16].forEach(x => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 5), skinM);
+      ear.position.set(x, 0.84, 0.42); ear.rotation.x = -0.3;
+      g.add(ear);
+    });
+    [[-0.3, 0.18], [0.3, 0.18], [-0.3, -0.18], [0.3, -0.18]].forEach(([x, z]) => leg(skinM, x, z, 0.34, 0.06));
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 5, 10, Math.PI * 1.4), skinM);
+    tail.position.set(0, 0.66, -0.42); tail.rotation.y = Math.PI / 2;
+    g.add(tail);
+  } else if (kind === 'horse') {
+    const coat = M(0x8b6243, 0.8), dark = M(0x4a3220, 0.95);
+    ball(coat, 1.9, 1.0, 0.82, 0, 1.12, 0);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.5), coat);
+    neck.position.set(0, 1.5, 0.82); neck.rotation.x = 0.6; neck.castShadow = true;
+    g.add(neck);
+    const headM = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.78), coat);
+    headM.position.set(0, 1.86, 1.18); headM.rotation.x = 0.35; headM.castShadow = true;
+    g.add(headM);
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.34), dark);
+    mane.position.set(0, 1.62, 0.68); mane.rotation.x = 0.6;
+    g.add(mane);
+    [-0.11, 0.11].forEach(x => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), coat);
+      ear.position.set(x, 2.06, 0.98);
+      g.add(ear);
+    });
+    [[-0.62, 0.24], [0.62, 0.24], [-0.62, -0.24], [0.62, -0.24]].forEach(([x, z]) => leg(coat, x, z, 0.92, 0.07));
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.14), dark);
+    tail.position.set(0, 1.15, -0.98); tail.rotation.x = -0.3;
+    g.add(tail);
+  } else if (kind === 'dog') {
+    const coat = M(0xb08b57, 0.85), dark = M(0x6e5136, 0.9);
+    ball(coat, 0.85, 0.5, 0.45, 0, 0.42, 0);
+    ball(coat, 0.42, 0.38, 0.4, 0, 0.58, 0.42);
+    ball(dark, 0.2, 0.16, 0.18, 0, 0.52, 0.62);
+    [-0.2, 0.2].forEach(x => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.05), dark);
+      ear.position.set(x, 0.62, 0.36); ear.rotation.z = x > 0 ? 0.25 : -0.25;
+      g.add(ear);
+    });
+    [[-0.26, 0.14], [0.26, 0.14], [-0.26, -0.14], [0.26, -0.14]].forEach(([x, z]) => leg(coat, x, z, 0.26, 0.045));
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.34, 5), coat);
+    tail.position.set(0, 0.58, -0.42); tail.rotation.x = -0.8;
+    g.add(tail);
+  }
+  return g;
+}
+
 function buildSurvivors() {
   survivorAgents.forEach(a => scene.remove(a.group));
   survivorAgents.length = 0;
@@ -1071,26 +1217,15 @@ function buildSurvivors() {
     badge.position.y = 0.05;
     g.add(badge);
 
-    const fb = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 1.4, 0.4),
-      new THREE.MeshStandardMaterial({ color: createRoleColor(data.role) })
-    );
-    fb.position.y = 0.7; fb.castShadow = true;
-    g.add(fb);
-
-    const url = SURVIVOR_MODELS[data.modelIdx % SURVIVOR_MODELS.length];
-    loadCachedGlb(url, (model) => {
-      g.remove(fb);
-      fitSkinnedModel(model, 1.8, 0, 0);
-      g.add(model);
-      tag(g, 'survivor', { id: data.id });
-    });
+    const human = makeHuman(data.role, data.modelIdx || 0, false);
+    g.add(human.group);
 
     scene.add(g);
     tag(g, 'survivor', { id: data.id });
     survivorAgents.push({
       data,
       group: g,
+      limbs: human.limbs,
       badge,
       cd: Math.random() * 0.6,
       workTimer: 0,
@@ -1250,10 +1385,10 @@ function rebuildAnimalsVisual() {
   const maxC = (f.penLv - 1) * 2;
   const maxH = (f.penLv - 1) * 1;
   const items = [
-    ...Array.from({ length: Math.min(maxS, f.sheep) }, (_, i) => ({ url: ANIMAL_FILES.sheep, color: 0xe8e4d8, size: 1.05, x: -1.3 + (i % 3) * 0.85, z: -0.9 + Math.floor(i / 3) * 0.85 })),
-    ...Array.from({ length: Math.min(maxP, f.pigs) }, (_, i) => ({ url: ANIMAL_FILES.pig, color: 0xd99188, size: 1.15, x: 0.7 + (i % 2) * 0.9, z: -0.8 + Math.floor(i / 2) * 0.9 })),
-    ...Array.from({ length: Math.min(maxC, f.cows) }, (_, i) => ({ url: ANIMAL_FILES.cow, color: 0xd6d2c4, size: 1.5, x: -1.1 + i * 1.2, z: 0.95 })),
-    ...Array.from({ length: Math.min(maxH, f.horses) }, (_, i) => ({ url: ANIMAL_FILES.horse, color: 0x8b6243, size: 1.6, x: -0.4 + i * 1.2, z: -0.1 })),
+    ...Array.from({ length: Math.min(maxS, f.sheep) }, (_, i) => ({ kind: 'sheep', color: 0xe8e4d8, size: 1.05, x: -1.3 + (i % 3) * 0.85, z: -0.9 + Math.floor(i / 3) * 0.85 })),
+    ...Array.from({ length: Math.min(maxP, f.pigs) }, (_, i) => ({ kind: 'pig', color: 0xd99188, size: 1.15, x: 0.7 + (i % 2) * 0.9, z: -0.8 + Math.floor(i / 2) * 0.9 })),
+    ...Array.from({ length: Math.min(maxC, f.cows) }, (_, i) => ({ kind: 'cow', color: 0xd6d2c4, size: 1.5, x: -1.1 + i * 1.2, z: 0.95 })),
+    ...Array.from({ length: Math.min(maxH, f.horses) }, (_, i) => ({ kind: 'horse', color: 0x8b6243, size: 1.6, x: -0.4 + i * 1.2, z: -0.1 })),
   ];
 
   items.forEach((sp, idx) => {
@@ -1266,11 +1401,8 @@ function rebuildAnimalsVisual() {
     );
     fallback.position.y = sp.size * 0.25; fallback.castShadow = true;
     holder.add(fallback);
-    loadCachedGlb(sp.url, (model) => {
-      holder.remove(fallback);
-      fitSkinnedModel(model, sp.size * 0.85, 0, 0);
-      holder.add(model);
-    });
+    holder.remove(fallback);
+    holder.add(makeAnimal(sp.kind));
     animalsMeshGroup.add(holder);
   });
 }
@@ -1316,7 +1448,7 @@ function buildCustomVisual(data) {
     const fb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8 }));
     fb.position.set(-0.6, 0.45, 0); fb.castShadow = true;
     g.add(fb);
-    loadCachedGlb(ANIMAL_FILES.sheep, (m) => { g.remove(fb); fitSkinnedModel(m, 0.9, 0.14, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
+    g.remove(fb); g.add(makeAnimal('sheep')); tag(g, 'custom', { id: data.id });
   } else if (data.kind === 'turret') {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
     pad.position.y = 0.14; pad.receiveShadow = true;
@@ -1519,12 +1651,9 @@ function spawnZombie() {
   m.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
   scene.add(m);
 
-  const zUrl = ZOMBIE_MODELS[Math.floor(Math.random() * ZOMBIE_MODELS.length)];
-  loadCachedGlb(zUrl, (model) => {
-    fitSkinnedModel(model, 1.9, 0, 0);
-    m.remove(body);
-    m.add(model);
-  });
+  const zombieFigure = makeHuman('guard', Math.floor(Math.random() * 6), true);
+  m.remove(body);
+  m.add(zombieFigure.group);
 
   zombies.push({ mesh: m, hp: 30 + S.wave * 14, speed: 1.4 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
 }
@@ -1879,7 +2008,10 @@ function rebuildDogs() {
     fb.position.y = 0.25; fb.castShadow = true;
     g.add(fb);
     const size = (DOG_STAGES[dg.stage] || DOG_STAGES.chiot).size;
-    loadCachedGlb(`${BASE}assets/Farm Animal Pack-glb/Pug.glb`, (m) => { g.remove(fb); fitSkinnedModel(m, size * 0.9, 0, 0); g.add(m); });
+    g.remove(fb);
+    const dm = makeAnimal('dog');
+    dm.scale.setScalar(size / 0.85);
+    g.add(dm);
     scene.add(g);
     dogAgents.push({ data: dg, group: g, phase: Math.random() * 6 });
   });
@@ -3117,10 +3249,23 @@ function moveAgentToward(agent, tx, tz, speed, dt) {
     agent.group.lookAt(tx, 0, tz);
     agent.phase += dt * 8;
     p.y = Math.abs(Math.sin(agent.phase)) * 0.08;
+    if (agent.limbs) {
+      const sw = Math.sin(agent.phase) * 0.55;
+      agent.limbs.legL.rotation.x = sw;
+      agent.limbs.legR.rotation.x = -sw;
+      agent.limbs.armL.rotation.x = -sw * 0.7;
+      agent.limbs.armR.rotation.x = sw * 0.7;
+    }
     return false;
   }
   applyAgentCollisions(p, wide);
   p.y = 0;
+  if (agent.limbs) {
+    agent.limbs.legL.rotation.x *= 0.8;
+    agent.limbs.legR.rotation.x *= 0.8;
+    agent.limbs.armL.rotation.x *= 0.8;
+    agent.limbs.armR.rotation.x *= 0.8;
+  }
   return true;
 }
 
