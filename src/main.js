@@ -347,7 +347,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-00h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-00h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -580,7 +580,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/02-00h30';
+const BUILD_TAG = 'v01/02-00h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -942,11 +942,11 @@ function addPath(x, z, w, d) {
   scene.add(p);
   pathMeshes.push(p);
 }
-addPath(0, 1, 2.2, 19);          // allée principale nord-sud (porte → maison)
-addPath(0, -3.5, 13, 2.0);       // allée est-ouest (maison ↔ armurerie)
-addPath(-4.4, 3.4, 2.0, 7);      // vers le potager
-addPath(3.4, 1.2, 5.4, 1.8);     // vers l'élevage
-addPath(0, -8.6, 2.0, 3.4);      // vers le nord (rivière / futurs bâtiments)
+// ALLÉES DÉCORATIVES AUTOMATIQUES SUPPRIMÉES (Laurent, 01/01/2027) : « laisse
+// moi décider exactement où je mets des routes » — le jeu ne dessine plus
+// AUCUNE route tout seul ; seules comptent les routes/chemins/dalles que le
+// joueur pose lui-même. La fonction addPath reste en place mais n'est plus
+// appelée.
 
 const lampHeads = [];
 function addLamp(x, z, withLight) {
@@ -1205,11 +1205,8 @@ buildGround.position.y = 0.05;
 scene.add(buildGround);
 
 const roadMat = new THREE.MeshStandardMaterial({ map: dirtTexRoad, color: 0xbfae90, roughness: 0.94 });
-const frontRoad = new THREE.Mesh(new THREE.BoxGeometry(50, 0.08, 6.5), roadMat);
-frontRoad.position.set(0, 0.01, 38.5); // reculée au sud de l'Étang : le village grandit vers le sud aussi
-frontRoad.receiveShadow = true;
-scene.add(frontRoad);
-pathMeshes.push(frontRoad);
+// ROUTE EXTÉRIEURE AUTOMATIQUE SUPPRIMÉE elle aussi (même demande de Laurent) :
+// plus aucune route imposée par le jeu, le joueur trace les siennes.
 applyPathsVisibility();
 
 const campPath = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.09, 13), roadMat);
@@ -3155,7 +3152,8 @@ function buildCustomVisual(data) {
     } else if (data.kind === 'chemin') {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.07, 2.6), new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xa8845c, roughness: 1 }));
       tile.position.y = 0.035; tile.receiveShadow = true; g.add(tile);
-      [[-0.8, 0.6], [0.7, -0.5], [0.2, 0.9]].forEach(([px, pz]) => { const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), M(0x77694f)); st.scale.y = 0.5; st.position.set(px, 0.08, pz); g.add(st); });
+      // (Cailloux clairs en pointillés retirés : ils faisaient des rangées de
+      // points blancs sur les routes — incohérent visuellement.)
     } else if (data.kind === 'dalle') {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, 2.6), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8d2c2, roughness: 0.85 }));
       tile.position.y = 0.045; tile.receiveShadow = true; g.add(tile);
@@ -4663,27 +4661,6 @@ function openVillageInspector() {
     acts.appendChild(row);
   });
 
-  // Option d'affichage demandée par Laurent : enlever les chemins de terre
-  // décoratifs (purement visuel, mémorisé dans la sauvegarde).
-  const prow = document.createElement('div');
-  prow.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
-  const ptxt = document.createElement('span');
-  ptxt.style.fontSize = '11px';
-  ptxt.textContent = '🧹 Chemins de terre — purement décoratifs, les enlever ne change rien au jeu.';
-  prow.appendChild(ptxt);
-  const pb = document.createElement('button');
-  pb.className = 'btn btn-g';
-  pb.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
-  pb.textContent = S.hidePaths ? '🌱 Réafficher les chemins' : '🧹 Enlever les chemins';
-  pb.onclick = () => {
-    S.hidePaths = !S.hidePaths;
-    applyPathsVisibility();
-    save();
-    addLog('Village', S.hidePaths ? '🧹 Chemins de terre masqués — le camp respire sur l\'herbe.' : '🌱 Chemins de terre réaffichés.');
-    openVillageInspector();
-  };
-  prow.appendChild(pb);
-  acts.appendChild(prow);
 
   renderLotsSection(acts);
 }
@@ -5010,19 +4987,8 @@ function buildLotVisuals() {
     ground.position.set(cx, 0.03, cz);
     ground.receiveShadow = true;
     lotGroup.add(ground);
-    // Rue principale : sur l'axe sud du camp (x = 0), les lots défrichés sont traversés
-    // par un chemin de terre qui prolonge la route du camp jusqu'à la route extérieure —
-    // l'entrée du village reste visible et praticable à travers les lots du sud.
-    if (cleared && r.x0 <= 0 && r.x1 >= 0 && r.z0 >= 10.2) {
-      const street = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, d),
-        new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xa8845c, roughness: 1 })
-      );
-      street.rotation.x = -Math.PI / 2;
-      street.position.set(0, 0.045, cz);
-      street.receiveShadow = true;
-      lotGroup.add(street);
-    }
+    // (L'ancienne « rue principale » automatique sur les lots du sud a été
+    // supprimée : Laurent décide seul où passent ses routes.)
     // Clic direct sur le lot (demande de Laurent) : ouvre sa fiche d'achat, sans
     // passer par la liste de l'onglet Village.
     tag(ground, 'lot', { lotId: def.id });
