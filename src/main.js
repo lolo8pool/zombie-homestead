@@ -789,6 +789,35 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY, maxAspect = 3.
   tryNext(0);
 }
 
+// ================= ÉTIQUETTES FLOTTANTES (façon Lovable) =================
+function makeLabel(scaleW = 4.4) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const tex = new THREE.CanvasTexture(canvas);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(scaleW, scaleW / 4, 1);
+  sp.userData.setText = (text) => {
+    if (sp.userData._text === text) return;
+    sp.userData._text = text;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.beginPath();
+    ctx.roundRect(8, 24, 496, 80, 24);
+    ctx.fillStyle = 'rgba(12,18,12,0.78)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.font = 'bold 42px system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 66, 480);
+    tex.needsUpdate = true;
+  };
+  return sp;
+}
+
 // ================= BÂTIMENTS (modèles procéduraux façon Lovable) =================
 function makeCabin(lv) {
   const g = new THREE.Group();
@@ -944,6 +973,9 @@ houseGroup.position.set(-5.0, 0, -3.5);
 houseGroup.userData = { kind: 'house' };
 houseGroup.add(makeCabin(1));
 houseGroup.userData._appliedLv = 1;
+const houseLabel = makeLabel(4.6);
+houseLabel.position.y = 5.9;
+houseGroup.add(houseLabel);
 scene.add(houseGroup);
 tag(houseGroup, 'house');
 
@@ -952,6 +984,9 @@ armoryGroup.position.set(5.4, 0, -5.2);
 armoryGroup.userData = { kind: 'armory' };
 armoryGroup.add(makeArmory(1));
 armoryGroup.userData._appliedLv = 1;
+const armoryLabel = makeLabel(4.2);
+armoryLabel.position.y = 4.3;
+armoryGroup.add(armoryLabel);
 scene.add(armoryGroup);
 tag(armoryGroup, 'armory');
 
@@ -1055,6 +1090,11 @@ VEHICLE_MODELS.forEach((url, i) => {
 
 function applyVisualUpgrades(state) {
   if (!state) return;
+  houseLabel.userData.setText(`🏠 Maison • niv. ${Math.max(1, Math.min(8, state.houseLv || 1))}`);
+  armoryLabel.userData.setText(`🔫 Armurerie • niv. ${Math.max(1, Math.min(6, state.gunLv || 1))}`);
+  customRuntime.forEach((rt) => {
+    if (rt.label && rt.data) rt.label.userData.setText(`${BUILD_COSTS[rt.data.kind]?.icon || ''} ${BUILD_COSTS[rt.data.kind]?.label || rt.data.kind} • niv. ${rt.data.level || 1}`);
+  });
   const houseLv = Math.max(1, Math.min(8, state.houseLv || 1));
   const armoryLv = Math.max(1, Math.min(6, state.gunLv || 1));
   const turretLv = Math.max(1, Math.min(4, state.turretLv || 1));
@@ -1063,12 +1103,14 @@ function applyVisualUpgrades(state) {
     houseGroup.userData._appliedLv = houseLv;
     [...houseGroup.children].forEach(c => houseGroup.remove(c));
     houseGroup.add(makeCabin(houseLv));
+    houseGroup.add(houseLabel);
     tag(houseGroup, 'house');
   }
   if (armoryGroup.userData._appliedLv !== armoryLv) {
     armoryGroup.userData._appliedLv = armoryLv;
     [...armoryGroup.children].forEach(c => armoryGroup.remove(c));
     armoryGroup.add(makeArmory(armoryLv));
+    armoryGroup.add(armoryLabel);
     tag(armoryGroup, 'armory');
   }
   turrets.forEach((t) => {
@@ -1094,9 +1136,12 @@ S.plots.forEach((p, i) => {
   const plant = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
   plant.position.y = 0.48; plant.scale.set(0.01, 0.01, 0.01);
   g.add(soil, plant);
+  const label = makeLabel(2.7);
+  label.position.y = 1.65;
+  g.add(label);
   scene.add(g);
   tag(g, 'plot', { idx: i });
-  plotMeshes.push({ g, soil, plant });
+  plotMeshes.push({ g, soil, plant, label });
 });
 
 function refreshPlotVisuals() {
@@ -1108,6 +1153,10 @@ function refreshPlotVisuals() {
     pm.soil.material.color.setHex(p.unlocked ? 0x4b3523 : 0x2a3126);
     pm.soil.material.transparent = !p.unlocked;
     pm.soil.material.opacity = p.unlocked ? 1 : 0.45;
+    if (pm.label) {
+      const crop = p.crop ? CROPS[p.crop] : null;
+      pm.label.userData.setText(!p.unlocked ? `Parcelle ${i + 1} 🔒` : crop ? `${crop.emoji} ${crop.label}` : `Parcelle ${i + 1}`);
+    }
   });
 }
 refreshPlotVisuals();
@@ -1149,6 +1198,10 @@ farmGroup.add(penFences);
 const animalsMeshGroup = new THREE.Group();
 farmGroup.add(animalsMeshGroup);
 scene.add(farmGroup);
+const farmLabel = makeLabel(3.6);
+farmLabel.position.y = 3.1;
+farmLabel.userData.setText('🐄 Élevage');
+farmGroup.add(farmLabel);
 tag(farmGroup, 'farm');
 
 function updatePenScale() {
@@ -1205,6 +1258,9 @@ function buildCustomVisual(data) {
   g.position.set(data.x, 0, data.z);
   g.rotation.y = data.rotY || 0;
   let plant = null, light = null, blades = null;
+  const label = makeLabel(3.6);
+  label.position.y = data.kind === 'watchtower' ? 7.0 : data.kind === 'turret' ? 3.6 : data.kind === 'plot' || data.kind === 'farm' ? 2.2 : 3.2;
+  g.add(label);
 
   if (data.kind === 'plot') {
     const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
@@ -1372,7 +1428,7 @@ function buildCustomVisual(data) {
 
   scene.add(g);
   tag(g, 'custom', { id: data.id });
-  customRuntime.set(data.id, { data, group: g, plant, light, blades, cooldown: 0 });
+  customRuntime.set(data.id, { data, group: g, plant, light, blades, label, cooldown: 0 });
 }
 
 function rebuildCustomBuildings() {
