@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -521,7 +521,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-22h30';
+const BUILD_TAG = 'v01/01-22h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -3115,8 +3115,14 @@ function nearestZombieInRange(pos, range) {
   return best;
 }
 
-function spawnZombie() {
-  if (zombies.length >= 40) return;
+// ============ TYPES DE ZOMBIES (idées de Laurent, 01/01/2027) ============
+// normal : le zombie de base. runner : rapide et fragile. brute : énorme, lente,
+// tape la palissade 3× plus fort. spitter : crache de l'acide DE LOIN (il s'arrête
+// à ~6 m du mur : les gardes doivent le descendre, il ne vient pas au contact).
+// carrier (le Porteur) : porte un gros sac — en mourant, il lâche un butin bonus.
+let spawnList = [];
+function spawnZombie(type = 'normal') {
+  if (zombies.length >= 44) return;
   const angle = Math.random() * Math.PI * 2;
   const dist = villageExtent() + 6 + Math.random() * 5;
   const m = new THREE.Group();
@@ -3130,13 +3136,52 @@ function spawnZombie() {
   m.remove(body);
   m.add(zombieFigure.group);
 
-  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, moving: false, working: null, speedNow: 0, hp: 45 + S.wave * 14, speed: 1.4 + Math.min(1.6, S.wave * 0.05), atkCd: 0, phase: Math.random() * 6 }); // PV relevés : une attaque doit durer et se VOIR (les zombies atteignent la palissade)
+  let hp = 45 + S.wave * 14, speed = 1.4 + Math.min(1.6, S.wave * 0.05), scale = 1, dmgMul = 1;
+  if (type === 'runner') { hp *= 0.55; speed *= 1.75; scale = 0.88; }
+  if (type === 'brute') { hp *= 4.2; speed *= 0.55; scale = 1.5; dmgMul = 3; }
+  if (type === 'spitter') { hp *= 0.9; speed *= 0.9; scale = 1.05; }
+  if (type === 'carrier') { hp *= 1.3; scale = 1.1; }
+  zombieFigure.group.scale.setScalar(scale);
+  if (type === 'spitter') { // poche d'acide verte et luisante dans le dos
+    const sac = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshStandardMaterial({ color: 0x69d13c, emissive: 0x2d6b12, emissiveIntensity: 0.9, roughness: 0.35 }));
+    sac.position.set(0, 1.52, -0.24); zombieFigure.group.add(sac);
+  }
+  if (type === 'carrier') { // le gros sac à dos orange du Porteur
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.3), new THREE.MeshStandardMaterial({ color: 0xd97b2f, roughness: 0.85 }));
+    pack.position.set(0, 1.12, -0.3); pack.castShadow = true; zombieFigure.group.add(pack);
+  }
+
+  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, type, dmgMul, moving: false, working: null, speedNow: 0, hp, speed, atkCd: 0, phase: Math.random() * 6 });
+}
+
+function isFullMoonDay(d = new Date()) { // une « semaine » de jeu sur sept : le jour de pleine lune
+  const start = new Date(d.getFullYear(), 0, 0);
+  return Math.floor((d - start) / 86400000) % 7 === 3;
 }
 
 function queueWave() {
-  spawnQueue = Math.min(32, 5 + S.wave * 2); // une vraie horde : vague 4 = 13 zombies, vague 10 = 25
+  let total = Math.min(32, 5 + S.wave * 2); // une vraie horde : vague 4 = 13 zombies, vague 10 = 25
+  const fullMoon = isFullMoonDay() && new Date().getHours() >= 18;
+  if (fullMoon) total = Math.min(44, Math.round(total * 1.5));
+  S._fullMoonWave = fullMoon;
+  // Composition de la horde selon la vague : les spéciaux arrivent petit à petit.
+  const runners = S.wave >= 2 ? Math.round(total * 0.25) : 0;
+  const brutes = S.wave >= 3 ? Math.min(3, 1 + Math.floor(S.wave / 4)) : 0;
+  const spitters = S.wave >= 4 ? Math.round(total * 0.12) : 0;
+  const carriers = (S.wave >= 3 && Math.random() < 0.7) ? 1 : 0;
+  spawnList = [];
+  for (let i = 0; i < runners; i++) spawnList.push('runner');
+  for (let i = 0; i < brutes; i++) spawnList.push('brute');
+  for (let i = 0; i < spitters; i++) spawnList.push('spitter');
+  for (let i = 0; i < carriers; i++) spawnList.push('carrier');
+  while (spawnList.length < total) spawnList.push('normal');
+  spawnList.sort(() => Math.random() - 0.5);
+  spawnQueue = spawnList.length;
   spawnTimer = 0;
-  addLog('Système', `🧟 Vague ${S.wave} lancée (${spawnQueue} zombies) !`);
+  const detail = [runners && `${runners} Coureurs`, brutes && `${brutes} Costauds`, spitters && `${spitters} Cracheurs`, carriers && `1 Porteur 🎒`].filter(Boolean).join(', ');
+  addLog('Système', fullMoon
+    ? `🌕 PLEINE LUNE ! Vague ${S.wave} gonflée : ${spawnQueue} zombies${detail ? ` (${detail})` : ''} — mais la récompense sera DOUBLE !`
+    : `🧟 Vague ${S.wave} lancée (${spawnQueue} zombies${detail ? ` : ${detail}` : ''}) !`);
 }
 
 function fireTracer(from, to, color = 0xffd166) {
@@ -5824,7 +5869,7 @@ function loop(now) {
 
   if (spawnQueue > 0) {
     spawnTimer -= dt;
-    if (spawnTimer <= 0) { spawnTimer = 1.6; const n = Math.min(2, spawnQueue); for (let i = 0; i < n; i++) { spawnQueue--; spawnZombie(); } } // arrivée par petits groupes : l'attaque s'étale et se regarde
+    if (spawnTimer <= 0) { spawnTimer = 1.6; const n = Math.min(2, spawnQueue); for (let i = 0; i < n; i++) { spawnQueue--; spawnZombie(spawnList.length ? spawnList.pop() : 'normal'); } } // arrivée par petits groupes : l'attaque s'étale et se regarde
   }
 
   S.plots.forEach(p => {
@@ -6175,6 +6220,14 @@ function loop(now) {
     const z = zombies[i];
     if (z.hp <= 0) {
       scene.remove(z.mesh); zombies.splice(i, 1); S.gold += 18; S.scrap += 3;
+      if (z.type === 'carrier') { // 🎒 le Porteur lâche son sac : butin bonus !
+        const bonusOr = 15 + Math.floor(Math.random() * 21);
+        S.gold += bonusOr; S.scrap += 4;
+        let seedMsg = '';
+        if (Math.random() < 0.5) { const keys = Object.keys(S.seeds || {}); if (keys.length) { const k = keys[Math.floor(Math.random() * keys.length)]; S.seeds[k] = (S.seeds[k] || 0) + 2; seedMsg = ` et 2 graines`; } }
+        addLog('Combat', `🎒 Un Porteur est tombé : son sac contenait +${bonusOr}🪙, +4⚙️${seedMsg} !`);
+      }
+      if (z.type === 'brute') addLog('Combat', '💥 Un Costaud est tombé ! La palissade respire.');
       questProgress('kill', 1);
       S.survivors.filter(sv => sv.role === 'guard' && (!sv.stage || sv.stage === 'adulte')).forEach(sv => gainXP(sv, 3));
       if (S.survivors.some(sv => sv.role === 'smith' && (!sv.stage || sv.stage === 'adulte'))) {
@@ -6184,16 +6237,22 @@ function loop(now) {
       continue;
     }
     // Le zombie avance jusqu'au mur le plus proche et le frappe sur place : il ne traverse plus la palissade.
+    // Le Cracheur, lui, s'arrête à ~6 m et crache son acide de loin.
     const stand = zombieStandPoint(z.mesh.position);
     const zdx = stand.x - z.mesh.position.x, zdz = stand.z - z.mesh.position.z;
     const zd = Math.hypot(zdx, zdz);
-    if (zd > 0.3) {
-      const zStep = Math.min(zd, z.speed * dt * (spotlightNight ? 0.82 : 1));
+    const stopDist = z.type === 'spitter' ? 5.8 : 0.3;
+    if (zd > stopDist) {
+      const zStep = Math.min(zd - (z.type === 'spitter' ? 5.8 : 0), z.speed * dt * (spotlightNight ? 0.82 : 1));
       tryStepPosSegs(z.mesh.position, z.mesh.position.x + (zdx / zd) * zStep, z.mesh.position.z + (zdz / zd) * zStep, zombieSegments());
       z.mesh.lookAt(stand.x, 0, stand.z);
       z.phase += dt * (4.5 + z.speed * 1.7); z.moving = true; z.working = null;
     }
-    else { z.moving = false; z.working = 'attack'; z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
+    else if (z.type === 'spitter') {
+      z.moving = false; z.working = 'attack'; z.atkCd -= dt;
+      if (z.atkCd <= 0) { z.atkCd = 2.4; if (S.def > 0) S.def = Math.max(0, S.def - 3); else S.hp = Math.max(0, S.hp - 4); fireTracer(new THREE.Vector3(z.mesh.position.x, 1.5, z.mesh.position.z), new THREE.Vector3(stand.x, 1.1, stand.z), 0x7ee83c); }
+    }
+    else { z.moving = false; z.working = 'attack'; z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; const dm = z.dmgMul || 1; if (S.def > 0) S.def = Math.max(0, S.def - Math.round(4 * dm)); else S.hp = Math.max(0, S.hp - Math.round(5 * dm)); } }
     poseHuman(z, dt, now);
   }
 
@@ -6206,7 +6265,7 @@ function loop(now) {
   }
 
   if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
-  else if (hadZ) { hadZ = false; S.wave++; S.gold += 40; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttackSlot = dailyAttackDate; S.pendingDaily = null; const ns = nextSlot(new Date()); addLog('Système', `Attaque repoussée ! +40🪙 — prochaine attaque à ${ns.h}h00 : tu as 3 heures pour réparer et améliorer tes défenses.`); } else { addLog('Système', `Vague repoussée ! +40🪙 (Vague ${S.wave}).`); } save(); }
+  else if (hadZ) { hadZ = false; S.wave++; const reward = S._fullMoonWave ? 80 : 40; S.gold += reward; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttackSlot = dailyAttackDate; S.pendingDaily = null; const ns = nextSlot(new Date()); addLog('Système', `Attaque repoussée ! +${reward}🪙${S._fullMoonWave ? ' (récompense de pleine lune doublée 🌕)' : ''} — prochaine attaque à ${ns.h}h00 : tu as 3 heures pour réparer et améliorer tes défenses.`); } else { addLog('Système', `Vague repoussée ! +${reward}🪙 (Vague ${S.wave}).`); } S._fullMoonWave = false; save(); }
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
