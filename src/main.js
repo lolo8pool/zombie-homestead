@@ -789,31 +789,169 @@ function setUpgradeModel(parent, urls, targetSize, yOffset, rotY, maxAspect = 3.
   tryNext(0);
 }
 
-// ================= BÂTIMENTS =================
+// ================= BÂTIMENTS (modèles procéduraux façon Lovable) =================
+function makeCabin(lv) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.9 });
+  const woodDark = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x74553a, roughness: 0.95 });
+  const W = 4.4, D = 3.4, H = 2.3;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), wood);
+  body.position.y = H / 2; body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  for (let i = 0; i < 4; i++) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(W + 0.14, 0.15, D + 0.14), woodDark);
+    band.position.y = 0.45 + i * 0.55;
+    g.add(band);
+  }
+  const roofGeo = new THREE.BoxGeometry(W * 0.64, 0.14, D + 0.8);
+  const r1 = new THREE.Mesh(roofGeo, roofMat);
+  r1.position.set(-W * 0.26, H + 0.72, 0); r1.rotation.z = 0.72; r1.castShadow = true;
+  const r2 = new THREE.Mesh(roofGeo, roofMat);
+  r2.position.set(W * 0.26, H + 0.72, 0); r2.rotation.z = -0.72; r2.castShadow = true;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, D + 0.8), woodDark);
+  ridge.position.y = H + 1.38;
+  g.add(r1, r2, ridge);
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.45), new THREE.MeshStandardMaterial({ color: 0x8d8d84, roughness: 1 }));
+  chim.position.set(W * 0.28, H + 1.1, 0.5); chim.castShadow = true;
+  g.add(chim);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.5, 0.08), woodDark);
+  door.position.set(-0.7, 0.75, D / 2 + 0.04);
+  g.add(door);
+  const winMat = new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xff9d2e, emissiveIntensity: 1.15 });
+  [[0.75], [-1.55]].forEach(([wx]) => {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.06), winMat);
+    win.position.set(wx, 1.35, D / 2 + 0.04);
+    g.add(win);
+    const winB = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.06), winMat);
+    winB.position.set(wx, 1.35, -D / 2 - 0.04);
+    g.add(winB);
+  });
+  if (lv >= 2) {
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.1), woodDark);
+    deck.position.set(-0.2, 0.08, D / 2 + 0.55); deck.castShadow = true;
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 1.2), roofMat);
+    awn.position.set(-0.2, 2.0, D / 2 + 0.55); awn.rotation.x = 0.25;
+    g.add(deck, awn);
+    [-1.7, 1.3].forEach(px => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.0, 0.14), woodDark);
+      post.position.set(px, 1.0, D / 2 + 1.0);
+      g.add(post);
+    });
+  }
+  if (lv >= 4) {
+    const annex = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.7, 2.6), wood);
+    annex.position.set(W / 2 + 0.9, 0.85, 0); annex.castShadow = true;
+    const aRoof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 3.0), roofMat);
+    aRoof.position.set(W / 2 + 0.9, 1.95, 0); aRoof.rotation.z = -0.18; aRoof.castShadow = true;
+    g.add(annex, aRoof);
+  }
+  if (lv >= 6) {
+    const dormer = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.1), wood);
+    dormer.position.set(-0.9, H + 0.95, 0.6); dormer.castShadow = true;
+    const dWin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.06), winMat);
+    dWin.position.set(-0.9, H + 0.95, 1.16);
+    g.add(dormer, dWin);
+  }
+  g.scale.setScalar(1 + (lv - 1) * 0.05);
+  return g;
+}
+
+function makeArmory(lv) {
+  const g = new THREE.Group();
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 2.8), new THREE.MeshStandardMaterial({ color: 0x5a5c4c, roughness: 0.95 }));
+  stand.position.y = 0.12; stand.receiveShadow = true;
+  g.add(stand);
+  const stone = new THREE.MeshStandardMaterial({ color: 0x7a7d74, roughness: 1 });
+  const woodD = new THREE.MeshStandardMaterial({ color: 0x54432a, roughness: 0.9 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.9, 2.2), stone);
+  body.position.y = 1.2; body.castShadow = true;
+  g.add(body);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.0, 4), new THREE.MeshStandardMaterial({ color: 0x3f4a44, roughness: 0.9 }));
+  roof.position.y = 2.65; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+  g.add(roof);
+  const doorM = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 0.08), new THREE.MeshStandardMaterial({ color: 0x3c4148, metalness: 0.6, roughness: 0.5 }));
+  doorM.position.set(0, 0.95, 1.14);
+  g.add(doorM);
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.95 });
+  [[-1.15, 1.5, 0.62], [-0.45, 1.55, 0.55], [-0.8, 2.0, 0.5]].forEach(([cx, cz, cs], i) => {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(cs, cs, cs), crateMat);
+    crate.position.set(cx, 0.25 + cs / 2 + (i === 2 ? 0.55 : 0), cz);
+    crate.castShadow = true;
+    g.add(crate);
+  });
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 9), new THREE.MeshStandardMaterial({ color: 0x5d6e46, roughness: 0.8 }));
+  barrel.position.set(1.25, 0.65, 1.35); barrel.castShadow = true;
+  g.add(barrel);
+  // Fusil décoratif sur la façade (boîte + canon), bien visible et pas un tank.
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0x2e2e2e, metalness: 0.6, roughness: 0.4 });
+  const gunBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.16), gunMat);
+  gunBody.position.set(0.55, 1.75, 1.18); gunBody.rotation.z = -0.5;
+  const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.8, 6), gunMat);
+  gunBarrel.rotation.z = Math.PI / 2 - 0.5; gunBarrel.position.set(1.25, 2.05, 1.18);
+  g.add(gunBody, gunBarrel);
+  g.scale.setScalar(1 + (lv - 1) * 0.05);
+  return g;
+}
+
+function makeWatchtower(lv) {
+  const g = new THREE.Group();
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.3, 12), legMat);
+  pad.position.y = 0.15; pad.receiveShadow = true;
+  g.add(pad);
+  [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 0.2), legMat);
+    leg.position.set(lx, 1.95, lz); leg.castShadow = true;
+    g.add(leg);
+  });
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 2.2), legMat);
+  plat.position.y = 3.8; plat.castShadow = true;
+  g.add(plat);
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x54432a, roughness: 0.9 });
+  [[0, -1.02], [0, 1.02]].forEach(([rx, rz]) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1), railMat);
+    rail.position.set(rx, 4.15, rz);
+    g.add(rail);
+  });
+  const roofT = new THREE.Mesh(new THREE.ConeGeometry(1.95, 0.85, 4), new THREE.MeshStandardMaterial({ color: 0x4c5a48, roughness: 0.9 }));
+  roofT.position.y = 5.1; roofT.rotation.y = Math.PI / 4; roofT.castShadow = true;
+  g.add(roofT);
+  [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]].forEach(([px, pz]) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.0, 0.13), legMat);
+    post.position.set(px, 4.4, pz);
+    g.add(post);
+  });
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0x2e2e2e, metalness: 0.6, roughness: 0.4 });
+  const gun = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 1.15), gunMat);
+  gun.position.set(0, 4.15, 0.45);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), gunMat);
+  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 4.2, 1.25);
+  g.add(gun, barrel);
+  if (lv >= 3) {
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xa5936e, roughness: 1 });
+    [[-0.7, 0.9], [0.7, 0.9], [0, 1.0]].forEach(([sx, sz]) => {
+      const bag = new THREE.Mesh(new THREE.SphereGeometry(0.32, 7, 6), sandMat);
+      bag.position.set(sx, 3.95, sz); bag.scale.y = 0.55;
+      g.add(bag);
+    });
+  }
+  return g;
+}
+
 const houseGroup = new THREE.Group();
 houseGroup.position.set(-5.0, 0, -3.5);
 houseGroup.userData = { kind: 'house' };
-const houseFallback = new THREE.Group();
-const hBody = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 3.4), new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.85 }));
-hBody.position.y = 1.2; hBody.castShadow = true;
-const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.7, 4), new THREE.MeshStandardMaterial({ color: 0x5c3624 }));
-hRoof.position.y = 3.2; hRoof.rotation.y = Math.PI / 4; hRoof.castShadow = true;
-houseFallback.add(hBody, hRoof);
-tryLoadGlb(`${BASE}assets/house.glb`, houseGroup, houseFallback, 5.4, 0, 0);
+houseGroup.add(makeCabin(1));
+houseGroup.userData._appliedLv = 1;
 scene.add(houseGroup);
 tag(houseGroup, 'house');
 
 const armoryGroup = new THREE.Group();
 armoryGroup.position.set(5.4, 0, -5.2);
 armoryGroup.userData = { kind: 'armory' };
-const armoryStand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 2.6), new THREE.MeshStandardMaterial({ color: 0x2f352a, roughness: 0.9 }));
-armoryStand.position.y = 0.12; armoryStand.receiveShadow = true;
-armoryGroup.add(armoryStand);
-const armoryFallback = new THREE.Group();
-const aBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 1.8), new THREE.MeshStandardMaterial({ color: 0x4f5946, metalness: 0.4 }));
-aBase.position.y = 0.65; aBase.castShadow = true;
-armoryFallback.add(aBase);
-tryLoadGlb(`${BASE}assets/armory.glb`, armoryGroup, armoryFallback, 2.2, 0.25, Math.PI / 2);
+armoryGroup.add(makeArmory(1));
+armoryGroup.userData._appliedLv = 1;
 scene.add(armoryGroup);
 tag(armoryGroup, 'armory');
 
@@ -822,14 +960,8 @@ const turrets = [];
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.userData = { kind: 'turret', extra: { idx } };
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.3, 12), postMat);
-  pad.position.y = 0.15; pad.receiveShadow = true;
-  g.add(pad);
-  const fb = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
-  base.position.y = 0.7; base.castShadow = true;
-  fb.add(base);
-  tryLoadGlb(`${BASE}assets/turret.glb`, g, fb, 2.0, 0.3, 0);
+  g.add(makeWatchtower(1));
+  g.userData._appliedLv = 1;
   scene.add(g);
   tag(g, 'turret', { idx });
   turrets.push({ g, cooldown: 0 });
@@ -929,17 +1061,23 @@ function applyVisualUpgrades(state) {
 
   if (houseGroup.userData._appliedLv !== houseLv) {
     houseGroup.userData._appliedLv = houseLv;
-    setUpgradeModel(houseGroup, getVariantChain(HOUSE_MODELS, houseLv), 5.4, 0, 0, 2.6);
+    [...houseGroup.children].forEach(c => houseGroup.remove(c));
+    houseGroup.add(makeCabin(houseLv));
+    tag(houseGroup, 'house');
   }
   if (armoryGroup.userData._appliedLv !== armoryLv) {
     armoryGroup.userData._appliedLv = armoryLv;
-    setUpgradeModel(armoryGroup, getVariantChain(ARMORY_MODELS, armoryLv), 2.2, 0.25, Math.PI / 2, 3.5);
+    [...armoryGroup.children].forEach(c => armoryGroup.remove(c));
+    armoryGroup.add(makeArmory(armoryLv));
+    tag(armoryGroup, 'armory');
   }
   turrets.forEach((t) => {
     const g = t.g;
     if (g && g.userData._appliedLv !== turretLv) {
       g.userData._appliedLv = turretLv;
-      setUpgradeModel(g, getVariantChain(TURRET_MODELS, turretLv), 2.0, 0.3, 0, 3.5);
+      [...g.children].forEach(c => g.remove(c));
+      g.add(makeWatchtower(turretLv));
+      tag(g, 'turret', g.userData.extra);
     }
   });
 }
