@@ -296,7 +296,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-18h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-18h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -459,6 +459,7 @@ try {
   if (S.shop === undefined) S.shop = null;
   if (S.houseUp === undefined) S.houseUp = null;
   if (S.arrivalsToday === undefined) S.arrivalsToday = 0;
+  if (S.hidePaths === undefined) S.hidePaths = false; // option : masquer les chemins de terre décoratifs
   if (S.lastAttackSlot === undefined) S.lastAttackSlot = null;
   if (S.lastDayStr === undefined) S.lastDayStr = null;
 } catch {
@@ -466,7 +467,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-18h30';
+const BUILD_TAG = 'v01/01-18h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -811,6 +812,10 @@ function makeLeafyTree(scale = 1, tint = 0) {
 
 // ================= REFONTE VISUELLE « FAÇON LOVABLE » =================
 // Chemins de terre qui relient les bâtiments, lampadaires chauds, forêt dense et rochers.
+// Purement décoratifs : Laurent peut les masquer via l'option de l'onglet Village
+// (S.hidePaths) — « c'est moche » (01/01/2027). Aucun effet sur le jeu.
+const pathMeshes = [];
+function applyPathsVisibility() { pathMeshes.forEach(p => { p.visible = !S.hidePaths; }); }
 const pathMat = new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xe2d6ba, roughness: 1 });
 function addPath(x, z, w, d) {
   const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), pathMat);
@@ -818,6 +823,7 @@ function addPath(x, z, w, d) {
   p.position.set(x, 0.055, z);
   p.receiveShadow = true;
   scene.add(p);
+  pathMeshes.push(p);
 }
 addPath(0, 1, 2.2, 19);          // allée principale nord-sud (porte → maison)
 addPath(0, -3.5, 13, 2.0);       // allée est-ouest (maison ↔ armurerie)
@@ -1031,6 +1037,8 @@ const frontRoad = new THREE.Mesh(new THREE.BoxGeometry(50, 0.08, 6.5), roadMat);
 frontRoad.position.set(0, 0.01, 14.5);
 frontRoad.receiveShadow = true;
 scene.add(frontRoad);
+pathMeshes.push(frontRoad);
+applyPathsVisibility();
 
 const campPath = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.09, 13), roadMat);
 campPath.position.set(1.2, 0.02, 5.2);
@@ -3374,6 +3382,28 @@ function openVillageInspector() {
     }
     acts.appendChild(row);
   });
+
+  // Option d'affichage demandée par Laurent : enlever les chemins de terre
+  // décoratifs (purement visuel, mémorisé dans la sauvegarde).
+  const prow = document.createElement('div');
+  prow.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
+  const ptxt = document.createElement('span');
+  ptxt.style.fontSize = '11px';
+  ptxt.textContent = '🧹 Chemins de terre — purement décoratifs, les enlever ne change rien au jeu.';
+  prow.appendChild(ptxt);
+  const pb = document.createElement('button');
+  pb.className = 'btn btn-g';
+  pb.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
+  pb.textContent = S.hidePaths ? '🌱 Réafficher les chemins' : '🧹 Enlever les chemins';
+  pb.onclick = () => {
+    S.hidePaths = !S.hidePaths;
+    applyPathsVisibility();
+    save();
+    addLog('Village', S.hidePaths ? '🧹 Chemins de terre masqués — le camp respire sur l\'herbe.' : '🌱 Chemins de terre réaffichés.');
+    openVillageInspector();
+  };
+  prow.appendChild(pb);
+  acts.appendChild(prow);
 
   renderLotsSection(acts);
 }
