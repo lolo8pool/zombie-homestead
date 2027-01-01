@@ -1216,9 +1216,11 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
     } else if (role === 'baker') {
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), woodM); pin.rotation.z = Math.PI / 2; tool.add(pin);
     } else if (role === 'guard') {
+      // Fusil construit LE LONG du bras (axe Y de la main) : porté canon vers le bas au repos, il se retrouve pointé vers l'avant quand le bras se lève pour tirer.
       const gunM = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.6, roughness: 0.4 });
-      const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.85), gunM); rifle.position.set(0, -0.05, 0.18); tool.add(rifle);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.30, 6), gunM); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.0, 0.72); tool.add(barrel);
+      const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.10), gunM); rifle.position.set(0, -0.28, 0.01); tool.add(rifle);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 6), gunM); barrel.position.set(0, -0.82, 0.01); tool.add(barrel);
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.13), new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.8 })); stock.position.set(0, 0.10, 0.01); tool.add(stock);
     } else if (role === 'scavenger') {
       const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.18), new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.95 }));
       pack.position.set(0, 0.30, -0.26); pack.castShadow = true; torso.add(pack);
@@ -1452,7 +1454,7 @@ function updateAnimalPoses(dt, now) {
     if (!rig) return;
     poseQuadrupedIdle(rig);
     if (rig.neck && e.kind !== 'dog') {
-      const graze = Math.sin(t * 0.21 + e.seed * 3.1) > 0.15;
+      const graze = Math.sin(t * 0.30 + e.seed * 3.1) > 0.15;
       const target = graze ? (e.kind === 'pig' ? 0.35 : 0.62) : 0.04;
       rig.neck.rotation.x += (target - rig.neck.rotation.x) * Math.min(1, dt * 1.6);
       rig.neck.rotation.y = Math.sin(t * 0.3 + e.seed * 5.0) * (graze ? 0.06 : 0.22);
