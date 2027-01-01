@@ -42,11 +42,13 @@ app.innerHTML = `
       <div class="pill">⚙️ <span id="scrap">15</span></div>
       <div class="pill">❤️ <span id="hp">100</span>/100</div>
       <div class="pill">🛡️ <span id="def">100</span></div>
+      <div class="pill">📅 Jour <span id="day">1</span></div>
+      <div class="pill" style="color:#ffd28a;border-color:#7d5a2e;">⏳ Attaque 19h00 — dans <span id="countdown">--:--:--</span></div>
       <div class="pill" style="color:#ff9b9b;border-color:#7d3a3a;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
-      <button id="waveBtn" class="btn btn-r">⚠ Lancer vague</button>
+      <button id="waveBtn" class="btn btn-r">🧟 Attaque test</button>
       <button id="eatBtn" class="btn btn-g">Manger (-1🥕 → +25❤️)</button>
       <button id="repairBtn" class="btn">Réparer (-25🪙 → +50🛡️)</button>
       <button id="resetBtn" class="btn">Reset</button>
@@ -165,6 +167,7 @@ const defaultSurvivors = () => ([
 const defaultState = () => ({
   gold: 160, food: 3, scrap: 15, hp: 100, def: 100,
   wave: 1, campLv: 1, houseLv: 1, turretLv: 1, gunLv: 1,
+  day: 1, lastAttack: null, pendingDaily: null,
   plots: defaultPlots(),
   farm: defaultFarm(),
   survivors: defaultSurvivors(),
@@ -180,6 +183,9 @@ try {
   if (!S.campLv) S.campLv = 1;
   if (!Array.isArray(S.survivors) || !S.survivors.length) S.survivors = defaultSurvivors();
   if (!Array.isArray(S.customBuildings)) S.customBuildings = [];
+  if (!S.day) S.day = 1;
+  if (S.lastAttack === undefined) S.lastAttack = null;
+  if (S.pendingDaily === undefined) S.pendingDaily = null;
 } catch {
   S = defaultState();
 }
@@ -858,6 +864,101 @@ function fireTracer(from, to, color = 0xffd166) {
   tracers.push({ line, life: 0.12 });
 }
 
+// ================= ATTAQUE QUOTIDIENNE 19H00 (Étape 1) =================
+const ATTACK_HOUR = 19;
+let dailyAttackInProgress = false;
+let dailyAttackDate = null;
+
+function dayStr(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function nextAttackMoment() {
+  const now = new Date();
+  const today19 = new Date(now);
+  today19.setHours(ATTACK_HOUR, 0, 0, 0);
+  if (now < today19) return today19;
+  if (S.lastAttack !== dayStr(now)) return today19; // attaque du jour pas encore faite : imminente
+  const t = new Date(today19);
+  t.setDate(t.getDate() + 1);
+  return t;
+}
+
+function checkDailyAttack() {
+  const now = new Date();
+  const today19 = new Date(now);
+  today19.setHours(ATTACK_HOUR, 0, 0, 0);
+  if (now >= today19 && S.lastAttack !== dayStr(now) && !dailyAttackInProgress && zombies.length === 0 && spawnQueue === 0) {
+    dailyAttackInProgress = true;
+    dailyAttackDate = dayStr(now);
+    S.pendingDaily = dailyAttackDate;
+    save();
+    addLog('Système', `🧟 19h00 ! L'attaque du Jour ${S.day} commence !`);
+    queueWave();
+  }
+}
+setInterval(checkDailyAttack, 1000);
+
+function simulateMissedAttack() {
+  // Une attaque subie pendant l'absence : jamais de game over, le camp garde au moins 25 PV (règle Lovable validée).
+  const dmg = 12 + S.wave * 2;
+  if (S.def >= dmg) {
+    S.def -= dmg;
+    S.gold += 40;
+    S.scrap += 4;
+    return 'repelled';
+  }
+  const over = dmg - S.def;
+  S.def = 0;
+  S.hp -= over;
+  if (S.hp <= 0) {
+    S.hp = 25;
+    S.gold -= Math.floor(S.gold * 0.2);
+    S.food -= Math.floor(S.food * 0.2);
+    return 'pillaged';
+  }
+  return 'repelled';
+}
+
+function initDailySystem() {
+  // Attaque interrompue par une fermeture de page : elle est comptée comme tenue.
+  if (S.pendingDaily && S.lastAttack !== S.pendingDaily) {
+    S.lastAttack = S.pendingDaily;
+    S.pendingDaily = null;
+    S.day++;
+    save();
+    addLog('Système', 'Le camp a tenu pendant ton absence (attaque interrompue comptée).');
+  }
+  // Dernier jour d'attaque échu : aujourd'hui si 19h est passé, sinon hier.
+  const now = new Date();
+  const due = new Date(now);
+  if (now.getHours() < ATTACK_HOUR) due.setDate(due.getDate() - 1);
+  if (S.lastAttack === null) {
+    // Première partie : on ne rattrape rien, la première attaque sera celle du prochain 19h00.
+    const start = new Date(due);
+    start.setDate(start.getDate() - 1);
+    S.lastAttack = (now.getHours() >= ATTACK_HOUR) ? dayStr(start) : dayStr(due);
+    save();
+  } else {
+    const owedTotal = Math.round((Date.parse(dayStr(due)) - Date.parse(S.lastAttack)) / 86400000);
+    if (owedTotal > 0) {
+      const owed = Math.min(7, owedTotal);
+      let repelled = 0, pillaged = 0;
+      for (let i = 0; i < owed; i++) {
+        const r = simulateMissedAttack();
+        if (r === 'pillaged') pillaged++; else repelled++;
+        S.wave++;
+      }
+      S.day += owed;
+      S.lastAttack = dayStr(due);
+      save();
+      addLog('Système', `Pendant ton absence : ${owed} attaque(s) du soir — ${repelled} repoussée(s), ${pillaged} avec pillage. Le camp tient toujours.`);
+    }
+  }
+  checkDailyAttack();
+}
+
 // ================= MODE CRÉATION =================
 let buildMode = false;
 let buildKind = 'plot';
@@ -1202,6 +1303,17 @@ function syncHud() {
   document.getElementById('def').textContent = Math.round(S.def);
   document.getElementById('wave').textContent = S.wave;
   document.getElementById('zCount').textContent = zombies.length;
+  const dayEl = document.getElementById('day');
+  if (dayEl) dayEl.textContent = S.day;
+  const cdEl = document.getElementById('countdown');
+  if (cdEl) {
+    const ms = Math.max(0, nextAttackMoment() - new Date());
+    const s = Math.floor(ms / 1000);
+    const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    cdEl.textContent = `${hh}:${mm}:${ss}`;
+  }
 
   S.plots.forEach((p, i) => {
     const pl = plotMeshes[i]?.plant;
@@ -1474,7 +1586,7 @@ function loop(now) {
   }
 
   if (zombies.length > 0 || spawnQueue > 0) hadZ = true;
-  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; save(); addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); }
+  else if (hadZ) { hadZ = false; S.wave++; S.gold += 60; if (dailyAttackInProgress) { dailyAttackInProgress = false; S.lastAttack = dailyAttackDate; S.pendingDaily = null; S.day++; addLog('Système', `Attaque du soir repoussée ! +60🪙 — le Jour ${S.day} commence, les zombies reviendront à 19h00.`); } else { addLog('Système', `Vague repoussée ! +60🪙 (Vague ${S.wave}).`); } save(); }
 
   for (let i = tracers.length - 1; i >= 0; i--) {
     tracers[i].life -= dt;
@@ -1496,5 +1608,5 @@ addEventListener('resize', () => {
 
 applyVisualUpgrades(S);
 syncHud();
-queueWave();
+initDailySystem();
 requestAnimationFrame(loop);
