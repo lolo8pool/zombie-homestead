@@ -160,6 +160,18 @@ app.innerHTML = `
     <button class="tab" data-focus="team">👥 Habitants</button>
     <button class="tab" data-focus="village">🏡 Village</button>
     <button class="tab" data-focus="water">💧 Eau & Énergie</button>
+    <button class="tab" data-focus="advisor">💡 Conseiller</button>
+  </div>
+
+  <!-- Minicarte -->
+  <div id="minimapWrap" style="position:fixed;left:12px;bottom:12px;z-index:23;background:rgba(16,22,17,.92);border:1px solid #4d5943;border-radius:10px;padding:6px;">
+    <div style="display:flex;gap:4px;margin-bottom:4px;">
+      <button class="btn" id="navCamp" style="padding:3px 7px;font-size:10px;">⌂ Camp</button>
+      <button class="btn" id="navRiver" style="padding:3px 7px;font-size:10px;">🌊 Rivière</button>
+      <button class="btn" id="navLots" style="padding:3px 7px;font-size:10px;">🗺️ Lots</button>
+    </div>
+    <canvas id="minimap" width="170" height="130" style="display:block;border-radius:6px;cursor:pointer;"></canvas>
+    <div style="font-size:9px;color:#9fb4a4;margin-top:3px;">Clique la carte pour y aller • ZQSD/flèches • Double-clic = centrer</div>
   </div>
 
   <!-- Palette Mode Création -->
@@ -291,7 +303,7 @@ const defaultState = () => ({
   dogs: [], palissade: { level: 1 }, dogsHungry: false,
   wood: 20, village: {}, quests: null,
   water: { brute: 15, potable: 20 }, energy: { stock: 20 }, energyNet: 0, weather: 'Soleil', weatherDay: 0, thirst: false,
-  lots: [], bridge: false
+  lots: [], bridge: false, shop: null
 });
 
 let S;
@@ -330,6 +342,7 @@ try {
   if (S.thirst === undefined) S.thirst = false;
   if (!Array.isArray(S.lots)) S.lots = [];
   if (S.bridge === undefined) S.bridge = false;
+  if (S.shop === undefined) S.shop = null;
 } catch {
   S = defaultState();
 }
@@ -1318,6 +1331,7 @@ function rollDailyPopulation() {
   dailyDogCare();
   rollDailyQuests();
   rollWeather();
+  rollShop();
   save();
 }
 
@@ -1828,6 +1842,137 @@ function renderLotsSection(acts) {
   });
 }
 
+// ================= CONSEILLER & NAVIGATION (Étape 8) =================
+function openAdvisorInspector() {
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  title.textContent = '💡 Conseiller du village';
+  const sugg = [];
+  const nb = S.survivors.length;
+  const focusHouse = () => openInspector({ kind: 'house' });
+
+  if (S.thirst) sugg.push({ prio: 0, text: `💧 URGENT — Plus d'eau potable : les habitants perdent santé et moral. Construis un Purificateur (l'eau de la rivière est brute).`, go: () => openWaterInspector() });
+  if (foodPoints() < nb * 2) sugg.push({ prio: 0, text: `🍽️ URGENT — Nourriture basse : ${foodPoints()} points pour ${nb} habitants (vise au moins ${nb * 2}). Plante des salades (graines illimitées) et récolte !`, go: () => openGrenierInspector() });
+  if (S.dogsHungry) sugg.push({ prio: 0, text: `🐕 URGENT — Les chiens sont affamés (pas assez de 🍖 Viande) : ils ne défendent plus le camp. Élève des cochons ou achète de quoi produire.`, go: () => openGrenierInspector() });
+  if (S.def < maxDef() * 0.35) sugg.push({ prio: 0, text: `🛡️ URGENT — Palissade à ${Math.round(S.def)}/${maxDef()} PV avant l'attaque de 19h00 : répare (bouton Réparer, 25🪙) ou assigne un Constructeur.`, go: focusHouse });
+  if ((S.energy?.stock || 0) <= 2 && hasBuilding('spotlight')) sugg.push({ prio: 0, text: `⚡ URGENT — Batterie vide : les projecteurs vont s'éteindre cette nuit. Ajoute éoliennes et batteries.`, go: () => openWaterInspector() });
+  if (S.pendingArrival) sugg.push({ prio: 1, text: `🚶 ${S.pendingArrival.name} attend aux portes du camp : accepte-le (onglet Habitants) avant la fin du jour.`, go: () => openTeamInspector() });
+  if (!hasBuilding('purificateur') && (S.water?.potable || 0) < 15) sugg.push({ prio: 1, text: `💧 Eau potable fragile (${Math.floor(S.water?.potable || 0)} unités, pas de Purificateur) : un coup de soif peut vite arriver.`, go: () => setBuildMode(true) });
+  if (!hasMarket() && S.gold >= 120) sugg.push({ prio: 1, text: `🏪 Tu vends tout à -30 % : un Marché (120🪙, 20⚙️) te ferait vendre au plein prix.`, go: () => setBuildMode(true) });
+  if (S.gold > 1000 && S.scrap < 20) sugg.push({ prio: 1, text: `🪙 Tu dors sur ${S.gold}🪙 mais la ferraille bloque (${S.scrap}⚙️) : achète-en au Grenier (arrivage du jour à ${shopPrice('scrap')}🪙/u).`, go: () => openGrenierInspector() });
+  if (nb >= bedCapacity() && avgMorale() >= 50) sugg.push({ prio: 1, text: `🛏️ Lits pleins (${nb}/${bedCapacity()}) : améliore la Maison (+2 lits par niveau) pour accueillir de nouveaux habitants.`, go: focusHouse });
+  const openQuests = (S.quests?.list || []).filter(q => !q.done).length;
+  if (openQuests > 0) sugg.push({ prio: 2, text: `📜 ${openQuests} quête(s) du jour en cours : les récompenses tombent toutes seules quand l'objectif est atteint.`, go: () => openVillageInspector() });
+  const nextUp = VILLAGE_UPGRADES.filter(u => !S.village?.[u.key]).sort((a, b) => a.gold - b.gold)[0];
+  if (nextUp) sugg.push({ prio: 2, text: `🌳 Prochaine amélioration du village : ${nextUp.label} (${nextUp.gold}🪙${nextUp.scrap ? `, ${nextUp.scrap}⚙️` : ''}${nextUp.wood ? `, ${nextUp.wood}🪵` : ''}) — ${nextUp.desc}`, go: () => openVillageInspector() });
+  if (hasBuilding('chenil') && S.dogs.length >= dogCapacity()) sugg.push({ prio: 2, text: `🐕 Chenil plein (${S.dogs.length}/${dogCapacity()}) : améliore-le (Niv.+) ou construis-en un second pour plus de chiens.`, go: () => openVillageInspector() });
+
+  sugg.sort((a, b) => a.prio - b.prio);
+  const top = sugg.slice(0, 5);
+  desc.textContent = top.length ? `Voici ce qui compte le plus pour ton village là, tout de suite (Jour ${S.day}) :` : `Tout va bien au village, chef. Rien d'urgent : développe à ton rythme.`;
+  acts.innerHTML = '';
+  const prioTags = ['🔴 Urgent', '🟠 Important', '🟢 Confort'];
+  top.forEach(s => {
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    const txt = document.createElement('span');
+    txt.style.fontSize = '11px';
+    txt.textContent = `${prioTags[s.prio]} — ${s.text}`;
+    row.appendChild(txt);
+    const b = document.createElement('button');
+    b.className = 'btn btn-g'; b.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
+    b.textContent = 'Y aller →';
+    b.onclick = s.go;
+    row.appendChild(b);
+    acts.appendChild(row);
+  });
+
+  const rest = VILLAGE_UPGRADES.filter(u => !S.village?.[u.key]);
+  if (rest.length) {
+    const head = document.createElement('div');
+    head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#ffd28a;padding:4px 2px;';
+    head.textContent = '🌳 Améliorations restantes (manquants en rouge)';
+    acts.appendChild(head);
+    rest.forEach(u => {
+      const miss = [];
+      if (S.gold < u.gold) miss.push(`${u.gold - S.gold}🪙`);
+      if (S.scrap < u.scrap) miss.push(`${u.scrap - S.scrap}⚙️`);
+      if ((S.wood || 0) < u.wood) miss.push(`${u.wood - (S.wood || 0)}🪵`);
+      const row = document.createElement('div');
+      row.style.cssText = 'width:100%;font-size:11px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+      row.innerHTML = `${u.label} — ${u.gold}🪙${u.scrap ? `, ${u.scrap}⚙️` : ''}${u.wood ? `, ${u.wood}🪵` : ''}${miss.length ? ` • <span style="color:#ff8a8a;">manque ${miss.join(', ')}</span>` : ' • <span style="color:#8aff9a;">achetable !</span>'}`;
+      acts.appendChild(row);
+    });
+  }
+}
+
+// Navigation : déplacement de la vue au clavier (ZQSD/flèches sur AZERTY = codes physiques), minicarte cliquable, double-clic pour centrer.
+const keysDown = new Set();
+addEventListener('keydown', e => { keysDown.add(e.code); });
+addEventListener('keyup', e => { keysDown.delete(e.code); });
+function jumpTo(wx, wz) {
+  const d = new THREE.Vector3(wx - controls.target.x, 0, wz - controls.target.z);
+  controls.target.add(d);
+  camera.position.add(d);
+}
+function drawMinimap() {
+  const cv = document.getElementById('minimap');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const mx = x => (x + 34) / 68 * W;
+  const my = z => (z + 28) / 52 * H;
+  ctx.fillStyle = '#22301f'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#2e6da4'; ctx.fillRect(0, my(-18.25), W, my(-12.75) - my(-18.25));
+  LOT_DEFS.forEach(def => {
+    const l = lotState(def.id);
+    ctx.fillStyle = l ? (l.state === 'cleared' ? '#5d8148' : '#8a6d35') : '#4c4038';
+    const r = def.rect;
+    ctx.fillRect(mx(r.x0), my(r.z0), mx(r.x1) - mx(r.x0), my(r.z1) - my(r.z0));
+  });
+  ctx.fillStyle = '#3f4e34'; ctx.fillRect(mx(-12), my(-10), mx(12) - mx(-12), my(10) - my(-10));
+  ctx.strokeStyle = '#c9a86a'; ctx.strokeRect(mx(-12.2), my(-10.2), mx(12.2) - mx(-12.2), my(10.2) - my(-10.2));
+  ctx.fillStyle = '#ffa94d';
+  S.customBuildings.forEach(b => { ctx.fillRect(mx(b.x) - 1.5, my(b.z) - 1.5, 3, 3); });
+  survivorAgents.forEach(a => {
+    ctx.fillStyle = '#' + createRoleColor(a.data.role).toString(16).padStart(6, '0');
+    const p = a.group.position;
+    ctx.fillRect(mx(p.x) - 1.5, my(p.z) - 1.5, 3, 3);
+  });
+  ctx.fillStyle = '#e8c07a';
+  dogAgents.forEach(a => { const p = a.group.position; ctx.fillRect(mx(p.x) - 1, my(p.z) - 1, 2, 2); });
+  ctx.fillStyle = '#ff4d4d';
+  zombies.forEach(z => { const p = z.mesh.position; ctx.fillRect(mx(p.x) - 1.5, my(p.z) - 1.5, 3, 3); });
+  ctx.strokeStyle = '#ffffff';
+  const tx = mx(controls.target.x), ty = my(controls.target.z);
+  ctx.beginPath();
+  ctx.moveTo(tx - 5, ty); ctx.lineTo(tx + 5, ty);
+  ctx.moveTo(tx, ty - 5); ctx.lineTo(tx, ty + 5);
+  ctx.stroke();
+}
+document.getElementById('minimap')?.addEventListener('click', (e) => {
+  const r = e.target.getBoundingClientRect();
+  const wx = ((e.clientX - r.left) / r.width) * 68 - 34;
+  const wz = ((e.clientY - r.top) / r.height) * 52 - 28;
+  jumpTo(wx, wz);
+});
+document.getElementById('navCamp')?.addEventListener('click', () => jumpTo(0, 0));
+document.getElementById('navRiver')?.addEventListener('click', () => jumpTo(0, -14));
+document.getElementById('navLots')?.addEventListener('click', () => jumpTo(18, 0));
+renderer.domElement.addEventListener('dblclick', (e) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables, true);
+  if (hits.length) {
+    const wp = new THREE.Vector3();
+    hits[0].object.getWorldPosition(wp);
+    jumpTo(wp.x, wp.z);
+  }
+});
+
 // ================= MODE CRÉATION =================
 let buildMode = false;
 let buildKind = 'plot';
@@ -2062,6 +2207,75 @@ function openGrenierInspector() {
   seedRow.style.cssText = 'width:100%;font-size:11px;color:#b8cde0;padding:4px 2px;';
   seedRow.textContent = '🌱 Graines : ' + Object.entries(CROPS).map(([k, c]) => `${c.icon} ${k === 'salades' ? '∞' : (S.seeds[k] || 0)}`).join(' • ');
   acts.appendChild(seedRow);
+
+  renderShopSection(acts);
+}
+
+function shopPrice(kind) {
+  const base = kind === 'scrap' ? (S.shop?.scrapPrice || 10) : 3;
+  return Math.max(1, Math.round(base * (hasMarket() ? 1 : 1.3)));
+}
+function rollShop() {
+  S.shop = { day: S.day, scrapStock: 100, woodStock: 200, scrapPrice: 8 + Math.floor(Math.random() * 7) };
+}
+function renderShopSection(acts) {
+  if (!S.shop || S.shop.day !== S.day) rollShop();
+  const head = document.createElement('div');
+  head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#ffd28a;padding:4px 2px;';
+  head.textContent = `🛒 Acheter — arrivage du jour : ferraille à ${shopPrice('scrap')}🪙/u ${hasMarket() ? '(prix Marché)' : '(marchand ambulant, +30 % — construis un Marché !)'} • Stock du marchand : ${S.shop.scrapStock}⚙️, ${S.shop.woodStock}🪵 (renouvelé chaque jour)`;
+  acts.appendChild(head);
+
+  [['scrap', '⚙️ Ferraille', S.shop.scrapStock], ['wood', '🪵 Bois', S.shop.woodStock]].forEach(([kind, label, stockLeft]) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
+    const name = document.createElement('span');
+    name.style.fontSize = '11px';
+    name.textContent = `${label} — ${shopPrice(kind)}🪙/u (reste ${stockLeft})`;
+    row.appendChild(name);
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:4px;';
+    [1, 10, 50].forEach(qty => {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.style.cssText = 'padding:3px 6px;font-size:10px;'; b.textContent = `×${qty}`;
+      b.onclick = () => {
+        const price = shopPrice(kind);
+        const left = kind === 'scrap' ? S.shop.scrapStock : S.shop.woodStock;
+        const can = Math.min(qty, left, Math.floor(S.gold / price));
+        if (can <= 0) return;
+        S.gold -= can * price;
+        if (kind === 'scrap') { S.scrap += can; S.shop.scrapStock -= can; } else { S.wood = (S.wood || 0) + can; S.shop.woodStock -= can; }
+        save();
+        addLog('Marché', `Achat : ${can} × ${label} (${can * price}🪙)`);
+        openGrenierInspector();
+      };
+      btns.appendChild(b);
+    });
+    row.appendChild(btns);
+    acts.appendChild(row);
+  });
+
+  const seedBuyRow = document.createElement('div');
+  seedBuyRow.style.cssText = 'width:100%;display:flex;gap:4px;flex-wrap:wrap;align-items:center;';
+  const seedLbl = document.createElement('span');
+  seedLbl.style.fontSize = '11px';
+  seedLbl.textContent = '🌱 Graines (5🪙) :';
+  seedBuyRow.appendChild(seedLbl);
+  Object.entries(CROPS).forEach(([k, c]) => {
+    if (k === 'salades') return;
+    const b = document.createElement('button');
+    b.className = 'btn'; b.style.cssText = 'padding:3px 6px;font-size:10px;';
+    b.textContent = `${c.icon} +1`;
+    b.title = `Acheter une graine de ${c.label} (5🪙)`;
+    b.onclick = () => {
+      if (S.gold < 5) return;
+      S.gold -= 5;
+      S.seeds[k] = (S.seeds[k] || 0) + 1;
+      save();
+      openGrenierInspector();
+    };
+    seedBuyRow.appendChild(b);
+  });
+  acts.appendChild(seedBuyRow);
 }
 
 function openTeamInspector() {
@@ -2365,6 +2579,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     if (f === 'grenier') { openGrenierInspector(); return; }
     if (f === 'village') { openVillageInspector(); return; }
     if (f === 'water') { openWaterInspector(); return; }
+    if (f === 'advisor') { openAdvisorInspector(); return; }
     if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
     else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
     else if (f === 'plots') { controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
@@ -2665,7 +2880,7 @@ function updateSurvivorsAI(dt) {
 
 // ================= BOUCLE PRINCIPALE =================
 const center = new THREE.Vector3(0, 0, 0);
-let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0, needsAcc = 0;
+let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0, needsAcc = 0, mapAcc = 0;
 let towerMul = 1, spotlightNight = false;
 
 function loop(now) {
@@ -2896,11 +3111,30 @@ function loop(now) {
     if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers[i].line.material.dispose(); tracers.splice(i, 1); }
   }
 
+  // Déplacement de la vue au clavier (ZQSD / flèches, codes physiques donc OK en AZERTY).
+  if (keysDown.size) {
+    const fwd = new THREE.Vector3();
+    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
+    const mv = new THREE.Vector3();
+    if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) mv.add(fwd);
+    if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) mv.sub(fwd);
+    if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) mv.add(right);
+    if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) mv.sub(right);
+    if (mv.lengthSq() > 0) {
+      mv.normalize().multiplyScalar(22 * dt);
+      camera.position.add(mv);
+      controls.target.add(mv);
+    }
+  }
+
   controls.update();
   renderer.render(scene, camera);
 
   hudAcc += dt;
   if (hudAcc >= 0.15) { hudAcc = 0; syncHud(); }
+  mapAcc += dt;
+  if (mapAcc >= 0.25) { mapAcc = 0; drawMinimap(); }
 }
 
 addEventListener('resize', () => {
@@ -2918,4 +3152,5 @@ syncHud();
 initDailySystem();
 if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
 if (S.weatherDay !== S.day) rollWeather();
+if (!S.shop || S.shop.day !== S.day) rollShop();
 requestAnimationFrame(loop);
