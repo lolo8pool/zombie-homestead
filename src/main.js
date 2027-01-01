@@ -3357,7 +3357,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       rotY: buildRotY,
       state: buildKind === 'plot' ? 'growing' : 'active',
       progress: 0.1,
-      crop: 'salades',
+      crop: buildKind === 'plot' ? (chooseCropAuto() || 'salades') : 'salades',
       level: 1,
     };
     S.customBuildings.push(item);
@@ -3675,8 +3675,9 @@ function openInspector(d) {
           S.stock[b.crop] = (S.stock[b.crop] || 0) + Math.round(c.yield * (1 + 0.2 * (bLevel(b) - 1)));
           S.seeds[b.crop] = (S.seeds[b.crop] || 0) + 1;
           questProgress('harvest', 1);
-          let crop = b.crop;
-          if ((S.seeds[crop] || 0) > 0) S.seeds[crop]--; else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
+          let crop = chooseCropAuto() || b.crop;
+          b.crop = crop;
+          if ((S.seeds[crop] || 0) > 0) S.seeds[crop]--; else if ((S.seeds.salades || 0) > 0) { crop = 'salades'; b.crop = crop; S.seeds.salades--; }
           b.state = 'growing'; b.progress = 0.02; save(); openInspector(d);
         }, 'btn-g'));
       }
@@ -4104,6 +4105,26 @@ function findGardenTask() {
   return null;
 }
 
+// Le Fermier choisit TOUT SEUL quoi planter (village autonome) : la culture la plus utile
+// au village en ce moment, c'est-à-dire celle dont le stock est le plus bas en tenant compte
+// de ce qui pousse déjà, parmi les graines disponibles. Résultat : une vraie rotation —
+// un peu de tout (nourriture variée, blé pour le pain, orge/maïs pour les animaux…),
+// au lieu de replanter éternellement la même culture sur chaque parcelle.
+function chooseCropAuto() {
+  const growing = {};
+  const countGrowing = (k) => { if (k) growing[k] = (growing[k] || 0) + 1; };
+  S.plots.forEach(p => { if (p.unlocked && p.state === 'growing') countGrowing(p.crop); });
+  S.customBuildings.forEach(b => { if (b.kind === 'plot' && b.state === 'growing') countGrowing(b.crop); });
+  const candidates = Object.keys(CROPS).filter(k => (S.seeds[k] || 0) > 0);
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => {
+    const needA = (S.stock[a] || 0) + (growing[a] || 0) * (CROPS[a].yield || 5);
+    const needB = (S.stock[b] || 0) + (growing[b] || 0) * (CROPS[b].yield || 5);
+    return needA - needB;
+  });
+  return candidates[0];
+}
+
 function harvestBasePlot(p, sz, authorName, svObj) {
   const c = CROPS[p.crop] || CROPS.carottes;
   let gain = c.yield * (sz || 1);
@@ -4117,7 +4138,7 @@ function harvestBasePlot(p, sz, authorName, svObj) {
   addLog(authorName || 'Potager', `Récolte : +${gain} ${c.icon} ${c.label} au Grenier (+1 graine)`);
 }
 function plantBasePlot(p, cropKey) {
-  let crop = cropKey || p.crop || 'carottes';
+  let crop = cropKey || chooseCropAuto() || p.crop || 'carottes';
   if ((S.seeds[crop] || 0) <= 0) crop = 'salades';
   if ((S.seeds[crop] || 0) <= 0) return false;
   S.seeds[crop]--;
@@ -4174,8 +4195,9 @@ function updateSurvivorsAI(dt) {
                 S.stock[b.crop] = (S.stock[b.crop] || 0) + Math.round(c.yield * (1 + 0.2 * (bLevel(b) - 1)));
                 S.seeds[b.crop] = (S.seeds[b.crop] || 0) + 1;
                 questProgress('harvest', 1);
-                let crop = b.crop;
-                if ((S.seeds[crop] || 0) > 0) { S.seeds[crop]--; } else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
+                let crop = chooseCropAuto() || b.crop;
+                b.crop = crop;
+                if ((S.seeds[crop] || 0) > 0) { S.seeds[crop]--; } else if ((S.seeds.salades || 0) > 0) { crop = 'salades'; b.crop = crop; S.seeds.salades--; }
                 b.state = 'growing'; b.progress = 0.02;
                 gainXP(agent.data, 4);
                 save();
