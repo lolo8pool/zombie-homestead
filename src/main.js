@@ -1700,29 +1700,47 @@ function buildPalissade() {
   if (palissadeGroup) { scene.remove(palissadeGroup); }
   palissadeGroup = new THREE.Group();
   const lv = S.palissade?.level || 1;
-  const bounds = currentBounds();
-  const halfW = bounds.maxX - bounds.cx + 0.2;
-  const halfD = bounds.maxZ - bounds.cz + 0.2;
-  const cx = bounds.cx, cz = bounds.cz;
+  // Tracé : le camp de base + un anneau autour de chaque lot défriché (côté commun ouvert).
+  const lotCleared = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && l.state === 'cleared'; };
+  const segs = [];
+  segs.push([-12.2, -10.2, 12.2, -10.2]);                 // camp nord
+  segs.push([-12.2, 10.2, -1.7, 10.2], [1.7, 10.2, 12.2, 10.2]); // camp sud (porte au centre)
+  if (lotCleared('bois')) { segs.push([-12.2, 10.2, -12.2, 6], [-12.2, -6, -12.2, -10.2]); } else { segs.push([-12.2, 10.2, -12.2, -10.2]); }
+  if (lotCleared('pre')) { segs.push([12.2, -10.2, 12.2, -6], [12.2, 6, 12.2, 10.2]); } else { segs.push([12.2, -10.2, 12.2, 10.2]); }
+  if (lotCleared('pre')) {
+    segs.push([12.5, -6, 20.5, -6], [20.5, 6, 12.5, 6]);
+    if (!lotCleared('berge')) segs.push([20.5, -6, 20.5, 6]);
+  }
+  if (lotCleared('berge')) segs.push([21, -6, 29, -6], [29, -6, 29, 6], [29, 6, 21, 6]);
+  if (lotCleared('bois')) {
+    segs.push([-20.5, -6, -12.5, -6], [-20.5, 6, -12.5, 6]);
+    if (!lotCleared('usine')) segs.push([-20.5, -6, -20.5, 6]);
+  }
+  if (lotCleared('usine')) segs.push([-29, -6, -21, -6], [-29, -6, -29, 6], [-29, 6, -21, 6]);
+  if (lotCleared('rive')) {
+    if (S.bridge) segs.push([-8, -19, -1, -19], [1, -19, 8, -19]);
+    else segs.push([-8, -19, 8, -19]);
+    segs.push([8, -19, 8, -24], [8, -24, -8, -24], [-8, -24, -8, -19]);
+  }
   if (lv >= 3) {
-    // Pierre et métal : panneaux gris + piliers de pierre
+    // Pierre et métal : panneaux gris + piliers de pierre aux extrémités
     const panelMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.55 });
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0x6f7268, roughness: 1 });
-    const segP = (w, x, z, rot) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.9, 0.22), panelMat);
-      m.position.set(x, 0.95, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true;
+    const topMat = new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.6, roughness: 0.5 });
+    const pillarPts = new Set();
+    segs.forEach(([x0, z0, x1, z1]) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const ang = Math.atan2(z1 - z0, x1 - x0);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(len, 1.9, 0.22), panelMat);
+      m.position.set((x0 + x1) / 2, 0.95, (z0 + z1) / 2); m.rotation.y = -ang; m.castShadow = true; m.receiveShadow = true;
       palissadeGroup.add(m);
-      const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.3), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.6, roughness: 0.5 }));
-      t.position.set(x, 1.98, z); t.rotation.y = rot;
+      const t = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.3), topMat);
+      t.position.set((x0 + x1) / 2, 1.98, (z0 + z1) / 2); t.rotation.y = -ang;
       palissadeGroup.add(t);
-    };
-    segP(halfW * 2, cx, cz - halfD, 0);
-    segP(halfW - 1.7, cx - (halfW + 1.7) / 2, cz + halfD, 0);
-    segP(halfW - 1.7, cx + (halfW + 1.7) / 2, cz + halfD, 0);
-    segP(halfD * 2, cx - halfW, cz, Math.PI / 2);
-    segP(halfD * 2, cx + halfW, cz, Math.PI / 2);
-    const corners = [[cx - halfW, cz - halfD], [cx + halfW, cz - halfD], [cx - halfW, cz + halfD], [cx + halfW, cz + halfD], [cx - 1.7, cz + halfD], [cx + 1.7, cz + halfD]];
-    corners.forEach(([px, pz]) => {
+      pillarPts.add(`${x0},${z0}`); pillarPts.add(`${x1},${z1}`);
+    });
+    pillarPts.forEach(k => {
+      const [px, pz] = k.split(',').map(Number);
       const pil = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.3, 0.55), pillarMat);
       pil.position.set(px, 1.15, pz); pil.castShadow = true;
       palissadeGroup.add(pil);
@@ -1767,14 +1785,10 @@ function buildPalissade() {
         palissadeGroup.add(cap);
       }
     };
-    run(cx - halfW, cz - halfD, cx + halfW, cz - halfD);       // nord
-    run(cx - halfW, cz + halfD, cx - 1.7, cz + halfD);         // sud gauche
-    run(cx + 1.7, cz + halfD, cx + halfW, cz + halfD);         // sud droit (porte au centre)
-    run(cx - halfW, cz + halfD, cx - halfW, cz - halfD);       // ouest
-    run(cx + halfW, cz - halfD, cx + halfW, cz + halfD);       // est
+    segs.forEach(([x0, z0, x1, z1]) => run(x0, z0, x1, z1));
     if (lv === 2) {
       const tipMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.7, roughness: 0.4 });
-      [[cx - halfW, cz - halfD], [cx + halfW, cz - halfD], [cx - halfW, cz + halfD], [cx + halfW, cz + halfD]].forEach(([px, pz]) => {
+      [[-12.2, -10.2], [12.2, -10.2], [-12.2, 10.2], [12.2, 10.2]].forEach(([px, pz]) => {
         const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), tipMat);
         tip.position.set(px, H + 0.65, pz);
         palissadeGroup.add(tip);
