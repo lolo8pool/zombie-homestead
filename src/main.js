@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
 
 const BASE = import.meta.env.BASE_URL || '/';
 const SAVE_KEY = 'zh_vite_3d_v6';
@@ -276,6 +279,7 @@ app.innerHTML = `
       <button id="repairBtn" class="btn">🔧 Réparer (-25🪙 → +50🧱)</button>
       <button id="resetBtn" class="btn">Reset</button>
       <button id="tutoBtn" class="btn">❓ Tutoriel</button>
+      <button id="cloudBtn" class="btn" style="display:none;background:#4a6fa5;">☁️ Compte Google</button>
     </div>
     <div style="display:flex;align-items:center;gap:6px;background:rgba(255,253,244,.65);border:1px solid #e2d7ba;border-radius:10px;padding:3px 6px;overflow-x:auto;">
       <span style="font-weight:900;color:#a86e14;font-size:11px;white-space:nowrap;">🧺 GRENIER</span>
@@ -293,6 +297,7 @@ app.innerHTML = `
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
       <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h15</span>
+      <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
 
@@ -462,10 +467,96 @@ try {
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
 const BUILD_TAG = 'v01/01-17h15';
+// ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
+// Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
+// Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
+// gratuite Spark), projet « lolo8pool » — le même que pour Belote Score.
+// Principe : la sauvegarde LOCALE reste la base du jeu ; quand le joueur est
+// connecté, une copie part dans Firestore (doc saves/{uid}) et la plus récente
+// des deux gagne. Sans compte ou hors ligne, le jeu est strictement inchangé.
+const FIREBASE_CONFIG = null; // ← config du projet Firebase, collée ici après l'étape console
+let cloudUser = null, cloudDb = null, cloudPushTimer = 0;
+
+function pushCloudSave() {
+  if (!cloudUser || !cloudDb) return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(async () => {
+    try {
+      const json = localStorage.getItem(SAVE_KEY);
+      if (!json) return;
+      await setDoc(doc(cloudDb, 'saves', cloudUser.uid), { json, updatedAt: S.savedAt || Date.now(), tag: BUILD_TAG });
+      const cs = document.getElementById('cloudStamp');
+      if (cs) cs.textContent = `☁️ Cloud synchronisé à ${new Date().toLocaleTimeString('fr-FR')}`;
+    } catch (e) { console.warn('pushCloudSave', e); }
+  }, 8000);
+}
+
+async function syncFromCloud(user) {
+  try {
+    const snap = await getDoc(doc(cloudDb, 'saves', user.uid));
+    if (snap.exists()) {
+      const data = snap.data();
+      // Partie locale toute neuve (nouvel appareil) : le cloud gagne toujours.
+      const localIsFresh = (S.day || 1) <= 1 && (S.wave || 0) <= 1 && (S.gold || 0) < 200;
+      if (data.json && (localIsFresh || (data.updatedAt || 0) > (S.savedAt || 0))) {
+        localStorage.setItem(SAVE_KEY, data.json);
+        addLog('Système', '☁️ Sauvegarde cloud trouvée : chargement de ta partie…');
+        setTimeout(() => location.reload(), 800);
+        return;
+      }
+    }
+    // La partie locale est la plus récente (ou première connexion) : elle part dans le cloud.
+    clearTimeout(cloudPushTimer);
+    const json = localStorage.getItem(SAVE_KEY);
+    if (json) await setDoc(doc(cloudDb, 'saves', user.uid), { json, updatedAt: S.savedAt || Date.now(), tag: BUILD_TAG });
+    const cs = document.getElementById('cloudStamp');
+    if (cs) cs.textContent = `☁️ Cloud synchronisé à ${new Date().toLocaleTimeString('fr-FR')}`;
+  } catch (e) { console.warn('syncFromCloud', e); }
+}
+
+function updateCloudButton() {
+  const btn = document.getElementById('cloudBtn');
+  if (!btn) return;
+  if (!FIREBASE_CONFIG) { btn.style.display = 'none'; return; }
+  btn.style.display = '';
+  btn.textContent = cloudUser ? `☁️ ${(cloudUser.displayName || 'Compte Google').split(' ')[0]} ✓` : '☁️ Compte Google';
+  btn.title = cloudUser ? 'Connecté au cloud — cliquer pour se déconnecter' : 'Connecter ton compte Google pour sauvegarder ta partie dans le cloud';
+}
+
+function initCloud() {
+  if (!FIREBASE_CONFIG) { updateCloudButton(); return; }
+  try {
+    const app = initializeApp(FIREBASE_CONFIG);
+    cloudDb = getFirestore(app);
+    const auth = getAuth(app);
+    onAuthStateChanged(auth, (user) => {
+      const was = cloudUser;
+      cloudUser = user;
+      updateCloudButton();
+      if (user && !was) { addLog('Système', `☁️ Connecté : ${user.displayName || user.email} — ta partie est sauvegardée dans le cloud.`); syncFromCloud(user); }
+      if (!user && was) addLog('Système', '☁️ Déconnecté du compte Google — la sauvegarde locale continue.');
+    });
+    const btn = document.getElementById('cloudBtn');
+    if (btn) btn.onclick = async () => {
+      try {
+        if (cloudUser) await signOut(auth);
+        else {
+          const provider = new GoogleAuthProvider();
+          try { await signInWithPopup(auth, provider); }
+          catch { await signInWithRedirect(auth, provider); }
+        }
+      } catch (e) { console.warn('cloudBtn', e); addLog('Système', '☁️ La connexion Google a échoué — réessaie.'); }
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pushCloudSave(); });
+  } catch (e) { console.warn('initCloud', e); }
+}
+
 const save = () => {
+  S.savedAt = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
   if (ss) ss.textContent = `● Sauvegardé à ${new Date().toLocaleTimeString('fr-FR')} · ${BUILD_TAG}`;
+  pushCloudSave();
 };
 
 // ================= SCÈNE THREE.JS =================
@@ -5116,6 +5207,7 @@ buildLotVisuals();
 buildBridge();
 rebuildDogs();
 syncHud();
+initCloud();
 initDailySystem();
 if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
 if (S.weatherDay !== S.day) rollWeather();
