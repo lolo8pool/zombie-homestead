@@ -5,13 +5,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const BASE = import.meta.env.BASE_URL || '/';
 const SAVE_KEY = 'zh_vite_3d_v6';
 
-const ART = [
-  { key: 'homestead', label: 'Homestead', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20.jpeg` },
-  { key: 'map', label: 'Carte', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20 (1).jpeg` },
-  { key: 'armory', label: 'Armurerie', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20 (2).jpeg` },
-  { key: 'missions', label: 'Missions', file: `${BASE}Gemini_Generated_Image_9b8fc136f69aea20 (3).jpeg` }
-];
-
 const BUILD_COSTS = {
   plot:   { gold: 45,  scrap: 0,  label: 'Parcelle',     refundGold: 20, refundScrap: 0 },
   farm:   { gold: 110, scrap: 10, label: 'Enclos',       refundGold: 50, refundScrap: 4 },
@@ -299,7 +292,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h15</span>
     </div>
   </div>
 
@@ -345,24 +338,14 @@ app.innerHTML = `
     <div id="campLog" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;color:#3d3428;"></div>
   </div>
 
-  <!-- Inspecteur -->
-  <div id="inspector" style="position:fixed;left:208px;bottom:12px;z-index:22;background:rgba(250,245,228,.96);border:2px solid #c9b98f;border-radius:14px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;color:#3d3428;box-shadow:0 3px 10px rgba(60,45,20,.2);">
+  <!-- Inspecteur : MASQUÉ par défaut (demande de Laurent : la carte vide « Homestead »
+       avec ses captures d'écran « ne sert à rien »). Il n'apparaît que lorsqu'on clique
+       un bâtiment, une parcelle, un habitant ou un onglet — showInspector() l'affiche. -->
+  <div id="inspector" style="display:none;position:fixed;left:208px;bottom:12px;z-index:22;background:rgba(250,245,228,.96);border:2px solid #c9b98f;border-radius:14px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;color:#3d3428;box-shadow:0 3px 10px rgba(60,45,20,.2);">
     <button id="inspClose" title="Fermer le panneau (Échap)" style="position:absolute;top:6px;right:8px;background:#e8dfc8;border:1px solid #c9b98f;border-radius:8px;width:24px;height:24px;font-weight:900;color:#8a5a12;cursor:pointer;line-height:1;">✕</button>
     <div id="inspTitle" style="font-weight:800;color:#a86e14;margin-bottom:3px;">Homestead</div>
     <div id="inspDesc" style="color:#4c4436;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
     <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px;"></div>
-    <div id="artGallery" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px;"></div>
-  </div>
-
-  <!-- Modale illustrations -->
-  <div id="artModal" style="position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.8);padding:20px;">
-    <div style="background:#faf5e4;border:2px solid #c9b98f;border-radius:14px;padding:14px;max-width:820px;width:100%;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong id="modalTitle" style="color:#a86e14;"></strong>
-        <button id="modalClose" class="btn">Fermer</button>
-      </div>
-      <img id="modalImg" style="width:100%;max-height:65vh;object-fit:contain;border-radius:8px;display:block;" />
-    </div>
   </div>
 
   <style>
@@ -396,29 +379,6 @@ function addLog(author, text) {
 }
 addLog('Alex_Gardien', 'Camp prêt : tes habitants travaillent selon leur rôle.');
 addLog('Léa_Botaniste', 'Clique sur un habitant ou l’onglet Habitants pour changer son métier.');
-
-// Galerie
-const gallery = document.getElementById('artGallery');
-const modal = document.getElementById('artModal');
-const modalImg = document.getElementById('modalImg');
-const modalTitle = document.getElementById('modalTitle');
-document.getElementById('modalClose').onclick = () => { modal.style.display = 'none'; };
-
-gallery.innerHTML = ART.map(a => `
-  <button data-art="${a.key}" style="padding:0;border:1px solid #5c6951;border-radius:6px;overflow:hidden;background:#1b221b;cursor:pointer;">
-    <img src="${encodeURI(a.file)}" alt="${a.label}" style="width:100%;height:38px;object-fit:cover;display:block;" onerror="this.style.opacity='0.2'">
-  </button>
-`).join('');
-
-gallery.querySelectorAll('button').forEach(btn => {
-  btn.onclick = () => {
-    const item = ART.find(x => x.key === btn.dataset.art);
-    if (!item) return;
-    modalTitle.textContent = item.label;
-    modalImg.src = encodeURI(item.file);
-    modal.style.display = 'flex';
-  };
-});
 
 // ================= ÉTAT PERSISTANT =================
 const defaultFarm = () => ({ level: 1, penLv: 1, sheep: 1, pigs: 0, cows: 0, horses: 0, chickens: 0, progress: 0, prod: { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 }, alert: '' });
@@ -501,7 +461,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-17h';
+const BUILD_TAG = 'v01/01-17h15';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
