@@ -2960,7 +2960,7 @@ function renderLotsSection(acts) {
     bb.onclick = () => {
       if (S.gold < 200 || (S.wood || 0) < 40) { addLog('Village', `Pas assez de ressources pour le pont : il faut 200🪙 et 40🪵 (tu as ${Math.floor(S.gold)}🪙 et ${Math.floor(S.wood || 0)}🪵).`); return; }
       S.gold -= 200; S.wood -= 40; S.bridge = true;
-      buildBridge(); buildLotVisuals(); save();
+      buildBridge(); buildLotVisuals(); buildPalissade(); save();
       addLog('Village', '🌉 Le pont sur la rivière est construit ! Le lot Rive Nord peut maintenant être acheté.');
       openVillageInspector();
     };
@@ -4287,6 +4287,7 @@ function loop(now) {
       l.progress = 100;
       const def = LOT_DEFS.find(d => d.id === l.id);
       buildLotVisuals();
+      buildPalissade();
       save();
       addLog('Village', `✅ Lot « ${def?.name || l.id} » défriché ! La palissade s'étend autour (+25 PV max) et tu peux construire dessus.`);
     }
