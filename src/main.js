@@ -45,6 +45,7 @@ const ROLE_LABELS = {
   guard:     '⚔️ Guerrier',
   baker:     '🍞 Boulanger',
   builder:   '🔨 Constructeur',
+  architect: '📐 Architecte',
   cook:      '👨‍🍳 Cuisinier',
   smith:     '⚒️ Forgeron',
   merchant:  '💰 Marchand',
@@ -54,7 +55,7 @@ const ROLE_LABELS = {
   scavenger: '🎒 Ferrailleur',
 };
 const ROLES = Object.keys(ROLE_LABELS);
-const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒' };
+const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒' };
 
 function xpNext(sv) { return (sv.level || 1) * 40; }
 function gainXP(sv, amt) {
@@ -172,6 +173,77 @@ function tickMerchant(dt) {
   save();
 }
 
+// ============ ARCHITECTE AUTOMATIQUE ============
+// Nouveau métier (demande de Laurent : « un géomètre ou architecte qui lancerait les
+// améliorations intelligemment, pour que le camp soit autonome »). Toutes les ~20 s,
+// l'Architecte évalue UNE amélioration à lancer, par priorité : les lits s'il ne reste
+// presque plus de place, la palissade, puis le bâtiment utile le moins avancé, puis la
+// Maison. RÈGLE D'OR : il garde toujours les réserves du camp (150 or, 15 ferraille,
+// 20 bois) — il ne mettra jamais le camp en danger pour une amélioration. Un seul
+// chantier d'amélioration à la fois ; le Constructeur fait ensuite le travail.
+let architectAcc = 0;
+function tickArchitect(dt) {
+  architectAcc += dt;
+  if (architectAcc < 20) return;
+  architectAcc = 0;
+  const a = S.survivors.find(sv => sv.role === 'architect' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+  if (!a) return;
+  if (S.houseUp || S.customBuildings.some(b => b.upgrading)) return;
+  const RES = { gold: 150, scrap: 15, wood: 20 };
+  const canAfford = (g, s, w) => S.gold - g >= RES.gold && S.scrap - s >= RES.scrap && (S.wood || 0) - w >= RES.wood;
+  const launchCustom = (b) => {
+    const cost = BUILD_COSTS[b.kind];
+    if (!cost) return false;
+    const lv = b.level || 1;
+    const uGold = Math.round(cost.gold * 0.8 * lv), uScrap = Math.round(cost.scrap * 0.8 * lv), uWood = Math.round((cost.wood || 0) * 0.8 * lv);
+    if (!canAfford(uGold, uScrap, uWood)) return false;
+    S.gold -= uGold; S.scrap -= uScrap; S.wood -= uWood;
+    b.upgrading = lv + 1; b.buildP = 0; b.buildDur = buildDurationUpgrade(lv + 1);
+    addLog('Architecte', `📐 ${a.name} lance l'amélioration : ${cost.label} → niveau ${lv + 1} (réserves du camp préservées)`);
+    gainXP(a, 4);
+    save();
+    return true;
+  };
+  const launchHouse = () => {
+    if (S.houseLv >= 8 || !canAfford(S.houseLv * 80, 10, 0)) return false;
+    S.gold -= S.houseLv * 80; S.scrap -= 10;
+    S.houseUp = { p: 0, dur: 15 + (S.houseLv + 1) * 20 };
+    addLog('Architecte', `📐 ${a.name} lance l'amélioration : Maison → niveau ${S.houseLv + 1} (+2 🛏️ lits)`);
+    gainXP(a, 4);
+    save();
+    return true;
+  };
+  // Priorité 1 : les lits — presque plus de place pour accueillir des habitants.
+  if (bedCapacity() - S.survivors.length <= 1) {
+    const cab = S.customBuildings.filter(b => b.kind === 'cabane' && b.state === 'active' && (b.level || 1) < 5).sort((x, y) => (x.level || 1) - (y.level || 1))[0];
+    if (cab && launchCustom(cab)) return;
+    if (launchHouse()) return;
+  }
+  // Priorité 2 : la palissade (seulement si le camp est riche : réserve d'or renforcée).
+  const palLv = S.palissade?.level || 1;
+  if (palLv < 3) {
+    const up = PALISSADE_UPGRADES[palLv];
+    if (up && S.gold - up.gold >= 250 && S.scrap - up.scrap >= RES.scrap) {
+      S.gold -= up.gold; S.scrap -= up.scrap;
+      if (!S.palissade) S.palissade = { level: 1 };
+      S.palissade.level = palLv + 1;
+      S.def = maxDef();
+      buildPalissade();
+      addLog('Architecte', `📐 ${a.name} a fait passer la palissade en ${up.label} !`);
+      gainXP(a, 4);
+      save();
+      return;
+    }
+  }
+  // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'traps'];
+  const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
+    .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
+  for (const b of candidates) { if (launchCustom(b)) return; }
+  // Priorité 4 : la Maison, pour continuer de grandir.
+  launchHouse();
+}
+
 // ================= UI =================
 const app = document.getElementById('app');
 app.style.cssText = 'position:fixed;inset:0;overflow:hidden;background:#0c110d;color:#f2eee4;font-family:system-ui,sans-serif;';
@@ -195,12 +267,14 @@ app.innerHTML = `
       <div class="pill"><span class="plabel">Défense</span>🛡️ <span id="defPow">0</span></div>
       <div class="pill"><span class="plabel">Palissade</span>🧱 <span id="def">100</span>/<span id="defMax">150</span></div>
       <div class="pill"><span class="plabel">Village</span>🏡 Niv. <span id="villageLv">1</span></div>
+      <div class="pill"><span class="plabel">Habitants</span>👥 <span id="popCount">0</span>/<span id="popBeds">0</span> 🛏️</div>
     </div>
     <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
       <div class="pill">💀 Jour <span id="day">1</span></div>
       <div class="pill" style="color:#a86e14;border-color:#d9a94e;background:#fdf3d3;">🕐 Prochaine attaque à 19h00 — dans <span id="countdown">--:--:--</span></div>
       <div class="pill" style="color:#b3372c;border-color:#d98a80;background:#fbe9e4;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
       <div class="pill"><span id="weatherPill">☀️ Soleil</span></div>
+      <div class="pill" id="arrivalPill" style="display:none;color:#1d6b35;border-color:#7fb069;background:#e5f4dd;font-weight:800;">🚶 <span id="arrivalName"></span> veut rejoindre le village ! → onglet 👥 Habitants pour l'accepter</div>
       <div style="flex:1;"></div>
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
       <button id="moveToggleBtn" class="btn">✥ Déplacer</button>
@@ -225,7 +299,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-16h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-16h30</span>
     </div>
   </div>
 
@@ -419,12 +493,13 @@ try {
   if (S.bridge === undefined) S.bridge = false;
   if (S.shop === undefined) S.shop = null;
   if (S.houseUp === undefined) S.houseUp = null;
+  if (S.arrivalsToday === undefined) S.arrivalsToday = 0;
 } catch {
   S = defaultState();
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-16h';
+const BUILD_TAG = 'v01/01-16h30';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
@@ -1397,7 +1472,7 @@ const survivorAgents = [];
 function createRoleColor(role) {
   const colors = {
     garden: 0x67d96f, farm: 0xf2c14e, guard: 0x5da9ff, baker: 0xe8a04c,
-    builder: 0xd97b38, cook: 0xf2f0e6, smith: 0xb8b0a4, merchant: 0xffd94d,
+    builder: 0xd97b38, architect: 0x4a6fa5, cook: 0xf2f0e6, smith: 0xb8b0a4, merchant: 0xffd94d,
     healer: 0xff6b6b, trainer: 0xa678d8, lumberjack: 0x3f9e57, scavenger: 0x8a9a5b,
   };
   return colors[role] ?? 0x5da9ff;
@@ -1457,8 +1532,8 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
       const straw = new THREE.MeshStandardMaterial({ color: 0xdcbc72, roughness: 0.9 });
       hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.27, 0.025, 14), straw));
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), straw); dome.position.y = 0.01; hat.add(dome);
-    } else if (role === 'builder' || role === 'smith') {
-      const helmMat = new THREE.MeshStandardMaterial({ color: role === 'builder' ? 0xe8b93b : 0x8a8f96, roughness: 0.4, metalness: 0.2 });
+    } else if (role === 'builder' || role === 'smith' || role === 'architect') {
+      const helmMat = new THREE.MeshStandardMaterial({ color: role === 'builder' ? 0xe8b93b : role === 'architect' ? 0xf5f5f0 : 0x8a8f96, roughness: 0.4, metalness: 0.2 });
       const helm = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), helmMat); helm.position.y = 0.02; hat.add(helm);
       const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.02, 14), helmMat); brim.position.y = 0.02; hat.add(brim);
     } else if (role === 'cook' || role === 'baker') {
@@ -1507,6 +1582,10 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
     } else if (role === 'builder' || role === 'smith') {
       const h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 6), woodM); h.rotation.x = 0.3; tool.add(h);
       const hd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.16), steelM); hd.position.set(0, 0.12, 0.04); tool.add(hd);
+    } else if (role === 'architect') {
+      // Un plan roulé sous le bras, cerclé de rouge.
+      const plan = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.7 })); plan.rotation.x = 0.3; tool.add(plan);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.05, 8), new THREE.MeshStandardMaterial({ color: 0xc94f42, roughness: 0.6 })); band.rotation.x = 0.3; tool.add(band);
     } else if (role === 'cook') {
       const h = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.30, 6), steelM); h.rotation.x = 0.4; tool.add(h);
       const cup = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), steelM); cup.position.set(0, -0.10, 0.06); cup.scale.y = 0.6; tool.add(cup);
@@ -2473,19 +2552,28 @@ const CHILD_NAMES = ['P’tit Louis', 'Rose', 'Gabin', 'Alba', 'Marius', 'Céles
 let arrivalCheckCounter = 0;
 
 function maybeArrival() {
-  if (S.pendingArrival || S.lastArrivalDay === S.day) return false;
-  if (S.survivors.length >= bedCapacity()) return false;
+  if (S.pendingArrival) return false;
+  const freeBeds = bedCapacity() - S.survivors.length;
+  if (freeBeds <= 0) return false;
+  // 1 visiteur par jour — 2 si le village est accueillant : ≥4 lits libres, moral ≥ 70 %, nourriture ≥ 25.
+  // (Avant : uniquement au changement de jour, donc AUCUN visiteur pendant toute la première
+  // journée de jeu — Laurent s'en est plaint : « pourquoi ils n'arrivent pas tout seuls ».)
+  const maxToday = (freeBeds >= 4 && avgMorale() >= 70 && foodPoints() >= 25) ? 2 : 1;
+  if ((S.arrivalsToday || 0) >= maxToday) return false;
   if (foodPoints() < 10 || avgMorale() < 50) return false;
   const free = ARRIVAL_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
   if (!free.length) return false;
   const name = free[Math.floor(Math.random() * free.length)];
   S.pendingArrival = { name, modelIdx: Math.floor(Math.random() * 6) };
+  S.arrivalsToday = (S.arrivalsToday || 0) + 1;
+  S.lastArrivalDay = S.day;
   addLog('Village', `🚶 ${name} arrive aux portes du camp et demande à vous rejoindre ! Ouvre l'onglet 👥 Habitants pour accepter ou refuser.`);
   save();
   return true;
 }
 
 function rollDailyPopulation() {
+  S.arrivalsToday = 0;
   // Vieillissement des enfants : bébé (2 j) → enfant (3 j) → adulte.
   let grew = false;
   S.survivors.forEach(sv => {
@@ -2533,7 +2621,7 @@ function ensureWorkforce() {
     if (!pick) return;
     pick.role = role;
     changed = true;
-    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand' }[role] || role;
+    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte' }[role] || role;
     addLog('Village', `${label} ${pick.name} devient ${roleName} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
   };
   fillRole('lumberjack', '🪓', 'le village manquait de bois');
@@ -2542,6 +2630,8 @@ function ensureWorkforce() {
   if (S.customBuildings.some(b => b.state === 'building' || b.upgrading) || S.houseUp) fillRole('builder', '🔨', 'un chantier attendait un Constructeur pour avancer vite');
   // Quand le village est assez grand, un Marchand vend les surplus du Grenier tout seul.
   if (adults.length >= 7) fillRole('merchant', '💰', 'personne ne vendait les surplus du Grenier pour faire rentrer l\'or tout seul');
+  // Et un Architecte pour lancer les améliorations tout seul quand le village grandit encore.
+  if (adults.length >= 8) fillRole('architect', '📐', 'personne ne planifiait les améliorations du camp');
   if (changed) { buildSurvivors(); save(); }
 }
 
@@ -3184,6 +3274,7 @@ function openAdvisorInspector() {
   if (!hasMarket() && S.gold >= 120) sugg.push({ prio: 1, text: `🏪 Tu vends tout à -30 % : un Marché (120🪙, 20⚙️) te ferait vendre au plein prix.`, go: () => setBuildMode(true) });
   if (S.gold > 1000 && S.scrap < 20) sugg.push({ prio: 1, text: `🪙 Tu dors sur ${S.gold}🪙 mais la ferraille bloque (${S.scrap}⚙️) : achète-en au Grenier (arrivage du jour à ${shopPrice('scrap')}🪙/u).`, go: () => openGrenierInspector() });
   if (nb >= bedCapacity() && avgMorale() >= 50) sugg.push({ prio: 1, text: `🛏️ Lits pleins (${nb}/${bedCapacity()}) : construis une 🏠 Cabane (Mode Création, +2 lits) ou améliore la Maison (+2 lits par niveau) pour accueillir de nouveaux habitants.`, go: focusHouse });
+  if (!S.survivors.some(sv => sv.role === 'architect' && (!sv.stage || sv.stage === 'adulte'))) sugg.push({ prio: 3, text: `📐 Pas d'Architecte : assigne ce métier à un habitant (onglet Habitants) et il lancera TOUT SEUL les améliorations utiles — bâtiments, Maison, palissade — en gardant toujours les réserves du camp (150🪙, 15⚙️, 20🪵).`, go: openTeamInspector });
   const openQuests = (S.quests?.list || []).filter(q => !q.done).length;
   if (openQuests > 0) sugg.push({ prio: 2, text: `📜 ${openQuests} quête(s) du jour en cours : les récompenses tombent toutes seules quand l'objectif est atteint.`, go: () => openVillageInspector() });
   const nextUp = VILLAGE_UPGRADES.filter(u => !S.village?.[u.key]).sort((a, b) => a.gold - b.gold)[0];
@@ -4039,6 +4130,15 @@ function syncHud() {
   if (defPowEl) defPowEl.textContent = defensePower();
   const villageLvEl = document.getElementById('villageLv');
   if (villageLvEl) villageLvEl.textContent = villageLevel();
+  const popCountEl = document.getElementById('popCount');
+  if (popCountEl) popCountEl.textContent = S.survivors.length;
+  const popBedsEl = document.getElementById('popBeds');
+  if (popBedsEl) popBedsEl.textContent = bedCapacity();
+  const arrivalPillEl = document.getElementById('arrivalPill');
+  if (arrivalPillEl) {
+    arrivalPillEl.style.display = S.pendingArrival ? '' : 'none';
+    if (S.pendingArrival) document.getElementById('arrivalName').textContent = S.pendingArrival.name;
+  }
   const weatherEl = document.getElementById('weatherPill');
   if (weatherEl) weatherEl.textContent = `${weatherIcon()} ${S.weather || 'Soleil'}`;
   const stockEl = document.getElementById('stockItems');
@@ -4560,6 +4660,16 @@ function updateSurvivorsAI(dt) {
         agent.merch.wait += dt;
         if (agent.merch.wait > 5) { agent.merch.wait = 0; agent.merch.phase = agent.merch.phase === 'market' ? 'grenier' : 'market'; }
       }
+    } else if (role === 'architect') {
+      // Architecte : il supervise le chantier en cours ; sinon, il étudie ses plans près de la Maison.
+      const cb = S.customBuildings.find(b => b.state === 'building' || b.upgrading);
+      const site = cb ? { x: cb.x + 2.8, z: cb.z + 2.8 } : (S.houseUp ? { x: houseGroup.position.x + 3.2, z: houseGroup.position.z + 2.5 } : null);
+      if (site) {
+        moveAgentToward(agent, site.x, site.z, 2.8 * lvlMul, dt);
+      } else {
+        const t2 = performance.now() * 0.0006 + idx * 2.1;
+        moveAgentToward(agent, houseGroup.position.x + Math.cos(t2) * 2.6, houseGroup.position.z + 2.2 + Math.sin(t2) * 1.6, 1.8 * lvlMul, dt);
+      }
     } else if (role === 'builder') {
       // Constructeur : il va MARTELER sur le chantier en cours (bâtiment neuf, amélioration,
       // Maison en travaux) et le fait avancer ×3. Sans chantier, il vit autour du camp
@@ -4588,7 +4698,7 @@ function updateSurvivorsAI(dt) {
 
 // ================= BOUCLE PRINCIPALE =================
 const center = new THREE.Vector3(0, 0, 0);
-let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0, needsAcc = 0, mapAcc = 0;
+let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0, needsAcc = 0, mapAcc = 0, arrivalAcc = 0;
 let towerMul = 1, spotlightNight = false;
 
 function loop(now) {
@@ -4624,6 +4734,11 @@ function loop(now) {
   needsAcc += dt;
   if (needsAcc >= 1) { needsAcc = 0; tickNeeds(); }
   tickMerchant(dt);
+  tickArchitect(dt);
+  // Les visiteurs peuvent se présenter EN COURS de journée (pas seulement au changement
+  // de jour) : un essai toutes les ~45 s, maybeArrival applique ses propres conditions.
+  arrivalAcc += dt;
+  if (arrivalAcc >= 45) { arrivalAcc = 0; maybeArrival(); }
 
   // CHANTIERS : les bâtiments se construisent sous les yeux du joueur — le bâtiment grandit,
   // un échafaudage l'entoure, et un Constructeur qui martèle dessus fait avancer le chantier ×3.
