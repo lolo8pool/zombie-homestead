@@ -330,7 +330,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-23h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -546,7 +546,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-23h45';
+const BUILD_TAG = 'v01/01-24h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -3552,6 +3552,12 @@ function checkDailyAttack() {
     S.lastDayStr = dayStr(now);
     S.day++;
     addLog('Système', `☀️ Jour ${S.day} — un nouveau jour commence au village.`);
+    if (seasonOf(S.day).key !== seasonOf(S.day - 1).key) {
+      const ns = currentSeason();
+      const tips = { printemps: 'les cultures repartent fort (+10 %) et les couples ont plus de chances d\'avoir un bébé.', ete: 'grosse chaleur : cultures +30 %, mais tout le monde boit 50 % de plus — surveille l\'eau potable !', automne: 'cueillette doublée (baies et champignons) et cultures +15 % — remplis le Grenier avant l\'hiver !', hiver: 'le froid bloque presque toutes les cultures (sauf avec la Serre du Village), la rivière gèle en partie et les récupérateurs ne donnent plus rien : Puits et réserves deviennent vitaux.' };
+      addLog('Système', `${ns.icon} CHANGEMENT DE SAISON : bienvenue en ${ns.label} — ${tips[ns.key]}`);
+      applySeasonVisual();
+    }
     rollDailyPopulation();
     save();
   }
@@ -3722,7 +3728,7 @@ function rollDailyPopulation() {
   }
   for (const [pa, pb] of couples) {
     if (foodPoints() < 15 || S.survivors.length >= bedCapacity()) break;
-    if (Math.random() < 0.30) {
+    if (Math.random() < (currentSeason().key === 'printemps' ? 0.45 : 0.30)) { // 🌱 le printemps favorise les naissances
       const freeNames = CHILD_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
       const name = freeNames.length ? freeNames[Math.floor(Math.random() * freeNames.length)] : `Bébé du Jour ${S.day}`;
       S.survivors.push({ id: 'bb' + Date.now() + Math.floor(Math.random() * 999), name, role: 'garden', modelIdx: Math.floor(Math.random() * 6), ...freshSurvivorStats(), stage: 'bebe', hunger: 10, morale: 90, parents: [pa.name, pb.name] });
@@ -4104,8 +4110,32 @@ function dailyDogCare() {
 function isNightReal() { const h = new Date().getHours(); return h >= 19 || h < 7; }
 function bLevel(b) { return b?.level || 1; }
 function bestLevel(kind) { return S.customBuildings.filter(b => b.kind === kind).reduce((m, b) => Math.max(m, bLevel(b)), 0); }
+// ============ SAISONS (idée de Laurent, 01/01/2027) ============
+// Le cycle du village : 4 jours de jeu par saison, 16 jours le cycle complet.
+// Chaque saison change VRAIMENT la vie du village : vitesse des cultures, soif,
+// rivière et récupérateurs gelés, pêche sur glace, cueillette d'automne doublée,
+// naissances de printemps… et la couleur même de la prairie et de la brume.
+const SEASONS = [
+  { key: 'printemps', label: 'Printemps', icon: '🌱', ground: 0xaec79b, fog: 0xb9c9b4 },
+  { key: 'ete',       label: 'Été',       icon: '☀️', ground: 0xb9c4a4, fog: 0xc2cdb2 },
+  { key: 'automne',   label: 'Automne',   icon: '🍂', ground: 0xc9b183, fog: 0xc9bfa4 },
+  { key: 'hiver',     label: 'Hiver',     icon: '❄️', ground: 0xdfe8dd, fog: 0xd8dee2 },
+];
+function seasonOf(day) { return SEASONS[Math.floor(((Math.max(1, day) - 1) % 16) / 4)]; }
+function currentSeason() { return seasonOf(S.day); }
+function applySeasonVisual() {
+  const s = currentSeason();
+  if (typeof outerGround !== 'undefined' && outerGround) outerGround.material.color.setHex(s.ground);
+  if (scene.fog) scene.fog.color.setHex(s.fog);
+}
+
 function growthMul() {
   let m = S.village?.arrosage ? 1.25 : 1;
+  const seas = currentSeason().key;
+  if (seas === 'printemps') m *= 1.1;
+  else if (seas === 'ete') m *= 1.3;
+  else if (seas === 'automne') m *= 1.15;
+  else if (seas === 'hiver' && !S.village?.serre) m *= 0.15; // ❄️ l'hiver gèle presque toutes les cultures (la Serre du Village protège)
   if (isNightReal() && !S.village?.serre) m *= 0.5; // la nuit réelle, ça pousse moitié moins vite (sauf avec la Serre)
   if (S.weather === 'Pluie') m *= 1.15; // la pluie arrose les cultures
   if ((S.water?.brute || 0) + (S.water?.potable || 0) <= 0) m *= 0.25; // plus d'eau du tout : les cultures souffrent
@@ -4253,11 +4283,12 @@ function tickWaterEnergy() {
   const wCap = waterCap(), eCap = energyCap();
 
   // Sources d'eau : puisage à la rivière (continu) + récupérateurs de pluie.
-  S.water.brute = Math.min(wCap, S.water.brute + 0.06);
-  const puitsN = powerUnits('puits'); // 🪣 les Puits puisent la nappe souterraine, même sans pluie
+  const seasonKey = currentSeason().key;
+  S.water.brute = Math.min(wCap, S.water.brute + (seasonKey === 'hiver' ? 0.02 : 0.06)); // ❄️ la rivière gèle en partie l'hiver
+  const puitsN = powerUnits('puits'); // 🪣 les Puits puisent la nappe souterraine, même sans pluie — et même en hiver
   if (puitsN > 0) S.water.brute = Math.min(wCap, S.water.brute + 0.05 * puitsN);
   const recups = powerUnits('recuperateur');
-  if (recups > 0) S.water.brute = Math.min(wCap, S.water.brute + (S.weather === 'Pluie' ? 0.15 : 0.012) * recups);
+  if (recups > 0 && seasonKey !== 'hiver') S.water.brute = Math.min(wCap, S.water.brute + (S.weather === 'Pluie' ? 0.15 : 0.012) * recups); // ❄️ récupérateurs gelés l'hiver
 
   // Purification : eau brute → eau potable.
   const purif = powerUnits('purificateur');
@@ -4270,9 +4301,9 @@ function tickWaterEnergy() {
     }
   }
 
-  // Consommation d'eau potable : les habitants boivent.
+  // Consommation d'eau potable : les habitants boivent (50 % de plus en été ☀️).
   const nb = S.survivors.length;
-  const drink = 0.006 * nb;
+  const drink = 0.006 * nb * (seasonKey === 'ete' ? 1.5 : 1);
   if (S.water.potable >= drink) { S.water.potable -= drink; S.thirst = false; }
   else {
     S.water.potable = 0;
@@ -5574,7 +5605,7 @@ function syncHud() {
     if (S.pendingArrival) document.getElementById('arrivalName').textContent = S.pendingArrival.name;
   }
   const weatherEl = document.getElementById('weatherPill');
-  if (weatherEl) weatherEl.textContent = `${weatherIcon()} ${S.weather || 'Soleil'}`;
+  if (weatherEl) weatherEl.textContent = `${weatherIcon()} ${S.weather || 'Soleil'} · ${currentSeason().icon} ${currentSeason().label}`;
   const stockEl = document.getElementById('stockItems');
   if (stockEl) {
     const html = Object.keys(ITEM_DEFS).map(k => {
@@ -6186,7 +6217,7 @@ function updateSurvivorsAI(dt) {
       if (moveAgentToward(agent, fi.spot.x, fi.spot.z, 2.6 * lvlMul, dt)) {
         agent.working = 'garden';
         fi.wait += dt;
-        if (fi.wait >= 7) {
+        if (fi.wait >= (currentSeason().key === 'hiver' ? 12 : 7)) { // ❄️ l'hiver, il faut casser la glace : la pêche est plus lente
           fi.wait = 0;
           S.stock.poisson = (S.stock.poisson || 0) + 1;
           gainXP(sv, 3);
@@ -6207,9 +6238,10 @@ function updateSurvivorsAI(dt) {
         if (ga.wait >= 3) ga.phase = 'back';
       } else {
         if (moveAgentToward(agent, -2, 3.5, 2.8 * lvlMul, dt)) {
-          S.stock.baies = (S.stock.baies || 0) + 2;
-          let msg = `🧺 ${sv.name} revient de cueillette : +2🫐 de baies`;
-          if (Math.random() < 0.55) { S.stock.champignons = (S.stock.champignons || 0) + 1; msg += ' et +1🍄 champignons'; }
+          const aut = currentSeason().key === 'automne'; // 🍂 en automne, la cueillette est doublée
+          S.stock.baies = (S.stock.baies || 0) + (aut ? 4 : 2);
+          let msg = `🧺 ${sv.name} revient de cueillette : +${aut ? 4 : 2}🫐 de baies`;
+          if (Math.random() < (aut ? 0.8 : 0.55)) { const cm = aut ? 2 : 1; S.stock.champignons = (S.stock.champignons || 0) + cm; msg += ` et +${cm}🍄 champignons`; }
           addLog(sv.name, msg + '.');
           gainXP(sv, 4);
           save();
@@ -6786,6 +6818,7 @@ addEventListener('resize', () => {
 });
 
 if (window.__zhSetProgress) window.__zhSetProgress(88, 'Ta sauvegarde est chargée, dernière main aux défenses…');
+applySeasonVisual();
 applyVisualUpgrades(S);
 buildPalissade();
 buildLotVisuals();
