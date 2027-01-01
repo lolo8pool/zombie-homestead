@@ -167,7 +167,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-14h</span>
     </div>
   </div>
 
@@ -362,10 +362,13 @@ try {
 } catch {
   S = defaultState();
 }
+// Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
+// quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
+const BUILD_TAG = 'v01/01-14h';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
-  if (ss) ss.textContent = `● Sauvegardé à ${new Date().toLocaleTimeString('fr-FR')}`;
+  if (ss) ss.textContent = `● Sauvegardé à ${new Date().toLocaleTimeString('fr-FR')} · ${BUILD_TAG}`;
 };
 
 // ================= SCÈNE THREE.JS =================
