@@ -296,7 +296,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-18h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-18h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -466,7 +466,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-18h';
+const BUILD_TAG = 'v01/01-18h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2250,6 +2250,74 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
 }
 const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6] };
 
+// ======== ATELIER « BÂTIMENTS RÉALISTES » ========
+// Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
+// réalistes, une boulangerie doit ressembler à une boulangerie ». Chaque métier de
+// bâtiment reçoit ses signes distinctifs : enseigne dessinée, auvent rayé, produits
+// et outils du métier visibles de loin.
+function prismRoof(w, h, d, mat) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-w / 2, 0); shape.lineTo(w / 2, 0); shape.lineTo(0, h); shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  return m;
+}
+function stripeTexture(c1, c2) {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 32;
+  const cx = cv.getContext('2d');
+  for (let i = 0; i < 8; i++) { cx.fillStyle = i % 2 ? c1 : c2; cx.fillRect(i * 16, 0, 16, 32); }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+function solarTexture() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#16355f'; cx.fillRect(0, 0, 128, 128);
+  cx.fillStyle = '#1f4d8a';
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) cx.fillRect(4 + x * 31, 4 + y * 31, 27, 27);
+  cx.strokeStyle = '#9fc3ee'; cx.lineWidth = 2; cx.strokeRect(1, 1, 126, 126);
+  return new THREE.CanvasTexture(cv);
+}
+function emojiSign(emoji, w = 0.9) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#6e5136'; cx.fillRect(0, 0, 128, 128);
+  cx.fillStyle = '#8a6844'; cx.fillRect(9, 9, 110, 110);
+  cx.font = '82px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText(emoji, 64, 70);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, w, 0.07), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: 0.85 }));
+  m.castShadow = true;
+  return m;
+}
+function breadLoaf(s = 1) {
+  const grp = new THREE.Group();
+  const loaf = new THREE.Mesh(new THREE.CapsuleGeometry(0.11 * s, 0.3 * s, 3, 8), new THREE.MeshStandardMaterial({ color: 0xd9a45c, roughness: 0.8 }));
+  loaf.rotation.z = Math.PI / 2; loaf.castShadow = true;
+  grp.add(loaf);
+  for (let i = -1; i <= 1; i++) {
+    const cut = new THREE.Mesh(new THREE.BoxGeometry(0.03 * s, 0.03 * s, 0.14 * s), new THREE.MeshStandardMaterial({ color: 0xf2ddae }));
+    cut.position.set(i * 0.12 * s, 0.1 * s, 0); cut.rotation.y = 0.5;
+    grp.add(cut);
+  }
+  return grp;
+}
+function produceCrate(colors) {
+  const grp = new THREE.Group();
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.45), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb08c58, roughness: 0.95 }));
+  crate.position.y = 0.15; crate.castShadow = true;
+  grp.add(crate);
+  colors.forEach((c, i) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 7), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+    s.position.set(-0.18 + (i % 3) * 0.18, 0.34, i > 2 ? 0.1 : -0.08);
+    s.castShadow = true;
+    grp.add(s);
+  });
+  return grp;
+}
+
 function buildCustomVisual(data) {
   const g = new THREE.Group();
   g.position.set(data.x, 0, data.z);
@@ -2282,6 +2350,19 @@ function buildCustomVisual(data) {
     const fb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8 }));
     fb.position.set(-0.6, 0.45, 0); fb.castShadow = true;
     g.add(fb);
+    // Abri à foin dans un coin, botte de foin et abreuvoir : un vrai enclos.
+    const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xd9b84a, roughness: 1 }));
+    hay.rotation.z = Math.PI / 2; hay.position.set(1.15, 0.42, -1.05); hay.castShadow = true; g.add(hay);
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.45), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5c3e, roughness: 0.95 }));
+    trough.position.set(-1.1, 0.21, 1.05); trough.castShadow = true; g.add(trough);
+    const troughWater = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.05, 0.32), new THREE.MeshStandardMaterial({ color: 0x3f9fd8, roughness: 0.25 }));
+    troughWater.position.set(-1.1, 0.34, 1.05); g.add(troughWater);
+    [[1.5, -1.3], [0.6, -1.3]].forEach(([px, pz]) => {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), postMat);
+      sp.position.set(px, 0.5, pz); g.add(sp);
+    });
+    const shelterRoof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 1.1), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 }));
+    shelterRoof.position.set(1.05, 1.05, -1.15); shelterRoof.rotation.z = -0.12; shelterRoof.castShadow = true; g.add(shelterRoof);
     g.remove(fb); const shm = makeAnimal('sheep'); g.add(shm); registerAnimal(shm, 'sheep', 'custom'); tag(g, 'custom', { id: data.id });
   } else if (data.kind === 'turret') {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
@@ -2323,60 +2404,195 @@ function buildCustomVisual(data) {
     shield.position.set(0, 1.05, 0.62); shield.rotation.x = -0.12;
     g.add(receiver, barrel, muzzle, sight, ammoBox, shield);
   } else if (data.kind === 'market') {
-    const stall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 1.6), new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.9 }));
-    stall.position.y = 0.55; stall.castShadow = true;
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 2.1), new THREE.MeshStandardMaterial({ color: 0xb8452e, roughness: 0.8 }));
-    awning.position.y = 1.75; awning.rotation.z = 0.08; awning.castShadow = true;
-    const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.8, 0.12), postMat); post1.position.set(-1.25, 0.9, 0.9);
-    const post2 = post1.clone(); post2.position.x = 1.25;
-    g.add(stall, awning, post1, post2);
+    // ÉTAL DE MARCHÉ : 4 poteaux, toit de toile rayée verte, comptoir chargé de
+    // cageots de fruits et légumes, tonneau et enseigne 🍎.
+    [[-1.3, -0.85], [1.3, -0.85], [-1.3, 0.85], [1.3, 0.85]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.0, 0.11), postMat);
+      p.position.set(px, 1.0, pz); p.castShadow = true; g.add(p);
+    });
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.07, 2.3), new THREE.MeshStandardMaterial({ map: stripeTexture('#2e7d4f', '#f4ead8'), roughness: 0.9 }));
+    canopy.position.y = 2.05; canopy.rotation.x = 0.1; canopy.castShadow = true;
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.75, 1.1), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7448, roughness: 0.95 }));
+    counter.position.set(0, 0.38, 0.25); counter.castShadow = true;
+    g.add(canopy, counter);
+    const crate1 = produceCrate([0xd43a2a, 0xd43a2a, 0xe07b2a, 0xd43a2a, 0xe07b2a, 0xd43a2a]); crate1.position.set(-0.75, 0.76, 0.25); g.add(crate1);
+    const crate2 = produceCrate([0x77a83c, 0x77a83c, 0x9cc24f, 0x77a83c, 0x9cc24f, 0x77a83c]); crate2.position.set(0.15, 0.76, 0.3); crate2.rotation.y = 0.3; g.add(crate2);
+    const crate3 = produceCrate([0xe8862a, 0xe8862a, 0xd96f1e, 0xe8862a, 0xd96f1e, 0xe8862a]); crate3.position.set(0.95, 0.76, 0.2); crate3.rotation.y = -0.2; g.add(crate3);
+    const crate4 = produceCrate([0xf2e3c9, 0xf2e3c9, 0xe8d5a8, 0xf2e3c9, 0xe8d5a8, 0xf2e3c9]); crate4.position.set(-0.5, 0, 1.15); g.add(crate4);
+    const barrelM = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.75, 10), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 }));
+    barrelM.position.set(1.35, 0.38, 1.05); barrelM.castShadow = true; g.add(barrelM);
+    const signM = emojiSign('🍎', 0.5); signM.position.set(1.3, 1.6, 0.99); g.add(signM);
   } else if (data.kind === 'bakery') {
-    const bodyB = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.7, 2.0), new THREE.MeshStandardMaterial({ color: 0x9c7a54, roughness: 0.9 }));
-    bodyB.position.y = 0.85; bodyB.castShadow = true;
-    const roofB = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.9, 4), new THREE.MeshStandardMaterial({ color: 0x6e4630 }));
-    roofB.position.y = 2.15; roofB.rotation.y = Math.PI / 4; roofB.castShadow = true;
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), new THREE.MeshStandardMaterial({ color: 0x5c5650 }));
-    chimney.position.set(0.7, 2.4, 0.4); chimney.castShadow = true;
-    g.add(bodyB, roofB, chimney);
+    // BOULANGERIE reconnaissable au premier coup d'œil : murs en pierre, toit de
+    // tuiles, vitrine chaude éclairée, auvent rayé rouge, enseigne 🥖, étal de
+    // pains devant et sacs de farine près de la porte.
+    const bodyB = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 2.1), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8cfc0, roughness: 0.95 }));
+    bodyB.position.y = 0.8; bodyB.castShadow = true; bodyB.receiveShadow = true;
+    const roofB = prismRoof(3.0, 1.0, 2.5, new THREE.MeshStandardMaterial({ color: 0xa8542e, roughness: 0.85 }));
+    roofB.position.y = 1.6;
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.1, 0.42), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0x9a958c, roughness: 1 }));
+    chimney.position.set(0.75, 2.3, 0.45); chimney.castShadow = true;
+    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.08), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5a38, roughness: 0.9 }));
+    winFrame.position.set(-0.35, 0.95, 1.06);
+    const winGlow = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.68, 0.04), new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xff9d2e, emissiveIntensity: 0.85 }));
+    winGlow.position.set(-0.35, 0.95, 1.11);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.25, 0.07), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6e4f30, roughness: 0.9 }));
+    door.position.set(0.78, 0.63, 1.06);
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.85), new THREE.MeshStandardMaterial({ map: stripeTexture('#b8452e', '#f4ead8'), roughness: 0.85 }));
+    awn.position.set(-0.2, 1.52, 1.32); awn.rotation.x = 0.42; awn.castShadow = true;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.6 }));
+    arm.rotation.z = Math.PI / 2; arm.position.set(0.78, 1.95, 1.3);
+    const sign = emojiSign('🥖', 0.55); sign.position.set(1.12, 1.58, 1.3);
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.5), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.9 }));
+    shelf.position.set(-0.35, 0.55, 1.45);
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.55, 0.07), postMat); legL.position.set(-0.9, 0.27, 1.45);
+    const legR = legL.clone(); legR.position.x = 0.2;
+    g.add(bodyB, roofB, chimney, winFrame, winGlow, door, awn, arm, sign, shelf, legL, legR);
+    [-0.75, -0.35, 0.05].forEach((lx, i) => { const b = breadLoaf(1); b.position.set(lx, 0.66, 1.45); b.rotation.y = i * 0.4; g.add(b); });
+    [[1.15, 1.35], [1.32, 1.02]].forEach(([sx, sz]) => {
+      const sack = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 7), new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 1 }));
+      sack.scale.set(1, 0.78, 1); sack.position.set(sx, 0.2, sz); sack.castShadow = true;
+      g.add(sack);
+    });
   } else if (data.kind === 'cuisine') {
-    const bodyC = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 1.9), new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.9 }));
-    bodyC.position.y = 0.75; bodyC.castShadow = true;
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x3c3c3c, metalness: 0.5 }));
-    pot.position.set(0.4, 1.8, 0); pot.castShadow = true;
-    const fire = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff7b2e, emissive: 0xd94f04, emissiveIntensity: 0.9 }));
-    fire.position.set(0.4, 1.45, 0);
-    g.add(bodyC, pot, fire);
+    // CUISINE : maisonnette en bois + coin cuisson EXTÉRIEUR — chaudron suspendu
+    // au-dessus d'un vrai feu de bois, table de préparation, réserve de bûches.
+    const bodyC = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.5, 1.9), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xc9a877, roughness: 0.95 }));
+    bodyC.position.set(-0.3, 0.75, -0.35); bodyC.castShadow = true; bodyC.receiveShadow = true;
+    const roofC2 = prismRoof(2.7, 0.85, 2.3, new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 }));
+    roofC2.position.set(-0.3, 1.5, -0.35);
+    const chimC = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.9, 0.36), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0x9a958c, roughness: 1 }));
+    chimC.position.set(-0.95, 2.1, -0.6); chimC.castShadow = true;
+    g.add(bodyC, roofC2, chimC);
+    // Foyer extérieur : anneau de pierres, bûches, feu, trépied et chaudron.
+    const fireX = 0.95, fireZ = 0.75;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.18), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xa8a294, roughness: 1 }));
+      st.position.set(fireX + Math.cos(a) * 0.42, 0.08, fireZ + Math.sin(a) * 0.42);
+      st.rotation.y = -a; g.add(st);
+    }
+    [[0.25, 0.3], [-0.2, 0.9]].forEach(([lx, lz], i) => {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 7), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 1 }));
+      log.rotation.z = Math.PI / 2; log.rotation.y = i * 0.9; log.position.set(fireX + lx * 0.3, 0.1, fireZ + (lz - 0.6) * 0.3);
+      g.add(log);
+    });
+    const fire = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff7b2e, emissive: 0xd94f04, emissiveIntensity: 1.1 }));
+    fire.position.set(fireX, 0.22, fireZ); fire.scale.y = 1.25; g.add(fire);
+    const triMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.6, roughness: 0.5 });
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.25, 6), triMat);
+      leg.position.set(fireX + Math.cos(a) * 0.3, 0.6, fireZ + Math.sin(a) * 0.3);
+      leg.rotation.z = Math.cos(a) * 0.42; leg.rotation.x = -Math.sin(a) * 0.42;
+      g.add(leg);
+    }
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.27, 0.36, 10), new THREE.MeshStandardMaterial({ color: 0x2e2e2e, metalness: 0.55, roughness: 0.45 }));
+    pot.position.set(fireX, 0.62, fireZ); pot.castShadow = true; g.add(pot);
+    const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0xc96a1e, roughness: 0.35 }));
+    soup.position.set(fireX, 0.8, fireZ); g.add(soup);
+    // Table de préparation avec planches et bols.
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.07, 0.6), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7448, roughness: 0.95 }));
+    table.position.set(-0.85, 0.62, 0.95); table.castShadow = true; g.add(table);
+    [[-1.3, 0.75], [-0.4, 0.75], [-1.3, 1.15], [-0.4, 1.15]].forEach(([tx, tz]) => {
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.07), postMat);
+      tl.position.set(tx, 0.31, tz); g.add(tl);
+    });
+    [[-1.05, 0.9], [-0.65, 1.0]].forEach(([bx, bz]) => {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.09, 0.1, 9), new THREE.MeshStandardMaterial({ color: 0xb8452e, roughness: 0.7 }));
+      bowl.position.set(bx, 0.7, bz); g.add(bowl);
+    });
+    const boardLoaf = breadLoaf(0.9); boardLoaf.position.set(-0.85, 0.7, 0.88); g.add(boardLoaf);
   } else if (data.kind === 'infirmary') {
-    const bodyI = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 2.0), new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: 0.85 }));
-    bodyI.position.y = 0.9; bodyI.castShadow = true;
-    const crossMat = new THREE.MeshStandardMaterial({ color: 0xd42b2b, emissive: 0x8c1414, emissiveIntensity: 0.5 });
-    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.1), crossMat); crossV.position.set(0, 1.35, 1.03);
-    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.1), crossMat); crossH.position.set(0, 1.35, 1.03);
-    const roofI = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 2.2), new THREE.MeshStandardMaterial({ color: 0xb8452e }));
-    roofI.position.y = 1.9;
-    g.add(bodyI, crossV, crossH, roofI);
+    // INFIRMERIE : bâtiment blanc, toit rouge en prisme, croix rouge devant ET
+    // sur le toit (visible du ciel), porte et fenêtres claires.
+    const bodyI = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.7, 2.0), new THREE.MeshStandardMaterial({ color: 0xf0eee6, roughness: 0.85 }));
+    bodyI.position.y = 0.85; bodyI.castShadow = true; bodyI.receiveShadow = true;
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0xd42b2b, emissive: 0x8c1414, emissiveIntensity: 0.45 });
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.1), crossMat); crossV.position.set(-0.7, 1.15, 1.03);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.1), crossMat); crossH.position.set(-0.7, 1.15, 1.03);
+    const roofI = prismRoof(2.9, 0.85, 2.4, new THREE.MeshStandardMaterial({ color: 0xb8452e, roughness: 0.85 }));
+    roofI.position.y = 1.7;
+    const crossTopV = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 1.1), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdddddd, emissiveIntensity: 0.25 }));
+    crossTopV.position.set(0, 2.62, 0); crossTopV.rotation.x = 0; crossTopV.rotation.z = 0;
+    const crossTopH = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.3), crossTopV.material);
+    crossTopH.position.set(0, 2.62, 0);
+    const doorI = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 0.07), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a9aa8, roughness: 0.8 }));
+    doorI.position.set(0.65, 0.6, 1.03);
+    const winI = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0xbfe0f2, emissive: 0x6fa8c9, emissiveIntensity: 0.35 }));
+    winI.position.set(0.65, 1.25, 1.03);
+    g.add(bodyI, crossV, crossH, roofI, crossTopV, crossTopH, doorI, winI);
   } else if (data.kind === 'chenil') {
+    // CHENIL : enclos grillagé bas, DEUX niches avec toit en prisme et porte
+    // ronde, gamelles et un os à ronger.
     const floorC = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 2.8), new THREE.MeshStandardMaterial({ color: 0x4a422c, roughness: 0.95 }));
     floorC.position.y = 0.07; floorC.receiveShadow = true;
-    const niche = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.1), new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.9 }));
-    niche.position.set(-0.8, 0.45, -0.6); niche.castShadow = true;
-    const roofC = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0x6e4630 }));
-    roofC.position.set(-0.8, 1.15, -0.6); roofC.rotation.y = Math.PI / 4;
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0xb8452e }));
-    bowl.position.set(0.9, 0.16, 0.7);
-    g.add(floorC, niche, roofC, bowl);
+    g.add(floorC);
+    [[0, -1.36, 3.2, 0], [0, 1.36, 3.2, 0], [-1.56, 0, 2.8, Math.PI / 2], [1.56, 0, 2.8, Math.PI / 2]].forEach(([x, z, len, rot]) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.4, 0.08), fenceMat);
+      rail.position.set(x, 0.32, z); rail.rotation.y = rot; g.add(rail);
+    });
+    [[-0.85, -0.65], [0.55, -0.7]].forEach(([nx, nz]) => {
+      const niche = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 1.05), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa5713d, roughness: 0.95 }));
+      niche.position.set(nx, 0.54, nz); niche.castShadow = true; g.add(niche);
+      const roofN = prismRoof(1.4, 0.45, 1.25, new THREE.MeshStandardMaterial({ color: 0x6e4630, roughness: 0.9 }));
+      roofN.position.set(nx, 0.94, nz); g.add(roofN);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.26, 12), new THREE.MeshStandardMaterial({ color: 0x1f150c, roughness: 1 }));
+      hole.position.set(nx, 0.48, nz + 0.54); g.add(hole);
+    });
+    [[0.9, 0.75, 0xb8452e], [1.25, 0.7, 0x2e6da4]].forEach(([bx, bz, bc]) => {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.13, 10), new THREE.MeshStandardMaterial({ color: bc, roughness: 0.6 }));
+      bowl.position.set(bx, 0.2, bz); g.add(bowl);
+    });
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xf2ead6, roughness: 0.8 });
+    const bone = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 7), boneMat);
+    shaft.rotation.z = Math.PI / 2; bone.add(shaft);
+    [[-0.17, 0.05], [-0.17, -0.05], [0.17, 0.05], [0.17, -0.05]].forEach(([ex, ez]) => {
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), boneMat);
+      knob.position.set(ex, 0, ez); bone.add(knob);
+    });
+    bone.position.set(-0.2, 0.18, 0.8); bone.rotation.y = 0.7;
+    g.add(bone);
   } else if (data.kind === 'watchtower') {
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
+    // TOUR DE GUET : poteaux contreventés, plateforme avec garde-corps complet,
+    // échelle d'accès et drapeau rouge au sommet.
+    const legMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6a48, roughness: 0.95 });
     [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz]) => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.22), legMat);
       leg.position.set(lx, 2.2, lz); leg.castShadow = true;
       g.add(leg);
     });
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.1, 2.3), new THREE.MeshStandardMaterial({ color: 0x7d6248, roughness: 0.9 }));
-    cab.position.y = 4.9; cab.castShadow = true;
-    const roofT = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.8, 4), new THREE.MeshStandardMaterial({ color: 0x54432a }));
-    roofT.position.y = 5.85; roofT.rotation.y = Math.PI / 4; roofT.castShadow = true;
-    g.add(cab, roofT);
+    [[0, -0.8, 0], [0, 0.8, 0]].forEach(([bx, bz]) => {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.1), legMat);
+      brace.position.set(bx, 1.6, bz); brace.rotation.z = 0.75;
+      g.add(brace);
+      const brace2 = brace.clone(); brace2.rotation.z = -0.75; g.add(brace2);
+    });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 2.3), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7448, roughness: 0.95 }));
+    deck.position.y = 4.45; deck.castShadow = true; g.add(deck);
+    [[0, -1.1, 2.3, 0], [0, 1.1, 2.3, 0], [-1.1, 0, 2.3, Math.PI / 2], [1.1, 0, 2.3, Math.PI / 2]].forEach(([x, z, len, rot]) => {
+      [4.85, 5.2].forEach(ry => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.09), legMat);
+        rail.position.set(x, ry, z); rail.rotation.y = rot; g.add(rail);
+      });
+    });
+    const roofT = prismRoof(2.7, 0.8, 2.7, new THREE.MeshStandardMaterial({ color: 0x54432a, roughness: 0.9 }));
+    roofT.position.y = 5.45; g.add(roofT);
+    // Échelle sur la face sud.
+    const ladMat = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.95 });
+    [-0.3, 0.3].forEach(lx => {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.07, 4.4, 0.07), ladMat);
+      side.position.set(lx, 2.2, 1.0); g.add(side);
+    });
+    for (let i = 0; i < 8; i++) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), ladMat);
+      rung.position.set(0, 0.5 + i * 0.52, 1.0); g.add(rung);
+    }
+    const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), ladMat);
+    flagPole.position.set(0.9, 6.3, 0.9); g.add(flagPole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.32, 0.03), new THREE.MeshStandardMaterial({ color: 0xc22e2e, roughness: 0.8 }));
+    flag.position.set(1.18, 6.62, 0.9); g.add(flag);
   } else if (data.kind === 'traps') {
     const baseT = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 2.4), new THREE.MeshStandardMaterial({ color: 0x3a3f35, roughness: 1 }));
     baseT.position.y = 0.05; baseT.receiveShadow = true;
@@ -2387,42 +2603,105 @@ function buildCustomVisual(data) {
       spike.position.set(sx, 0.32, sz);
       g.add(spike);
     }
+    // Panneau d'avertissement au coin du champ de pièges.
+    const warnPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), postMat);
+    warnPost.position.set(1.25, 0.45, 1.25); g.add(warnPost);
+    const warnSign = emojiSign('⚠️', 0.45); warnSign.position.set(1.25, 0.95, 1.25); warnSign.rotation.y = 0.6; g.add(warnSign);
   } else if (data.kind === 'spotlight') {
+    // PROJECTEUR : socle béton, mât, fourche et boîtier de lampe cylindrique
+    // avec lentille éclairée (la lumière réelle est allumée la nuit par le jeu).
+    const baseS = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.35, 10), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xa8a294, roughness: 1 }));
+    baseS.position.y = 0.17; g.add(baseS);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.6, roughness: 0.5 }));
-    pole.position.y = 1.7; pole.castShadow = true;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xffd94d, emissive: 0xffb52e, emissiveIntensity: 0.7 }));
-    head.position.y = 3.5;
+    pole.position.y = 1.85; pole.castShadow = true;
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x2b2f33, metalness: 0.6, roughness: 0.4 }));
+    housing.rotation.x = Math.PI / 2 - 0.35; housing.position.y = 3.65;
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.27, 12), new THREE.MeshStandardMaterial({ color: 0xffe9a8, emissive: 0xffc95e, emissiveIntensity: 0.9 }));
+    lens.position.set(0, 3.56, 0.24); lens.rotation.x = -0.35;
     const lamp = new THREE.PointLight(0xffd9a0, 0, 13);
-    lamp.position.y = 3.4;
-    g.add(pole, head, lamp);
+    lamp.position.y = 3.5;
+    g.add(pole, housing, lens, lamp);
     light = lamp;
   } else if (data.kind === 'reservoir') {
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.3, 14), new THREE.MeshStandardMaterial({ color: 0x7d94a6, metalness: 0.4, roughness: 0.5 }));
-    tank.position.y = 1.15; tank.castShadow = true;
-    const topT = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.5, 14), new THREE.MeshStandardMaterial({ color: 0x54687a }));
-    topT.position.y = 2.55;
-    g.add(tank, topT);
+    // CHÂTEAU D'EAU miniature : cuve surélevée sur 4 pieds, échelle, jauge de
+    // niveau bleue sur le devant et tuyau de descente.
+    const legMatR = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5c3e, roughness: 0.95 });
+    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.16), legMatR);
+      leg.position.set(lx, 0.55, lz); leg.castShadow = true; g.add(leg);
+    });
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.9, 14), new THREE.MeshStandardMaterial({ color: 0x7d94a6, metalness: 0.45, roughness: 0.45 }));
+    tank.position.y = 2.05; tank.castShadow = true;
+    const topT = new THREE.Mesh(new THREE.ConeGeometry(1.28, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0x54687a, roughness: 0.6 }));
+    topT.position.y = 3.27;
+    const bandR = new THREE.Mesh(new THREE.CylinderGeometry(1.17, 1.17, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0x54687a, metalness: 0.5, roughness: 0.5 }));
+    bandR.position.y = 1.35;
+    const gauge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.06), new THREE.MeshStandardMaterial({ color: 0xe8f2f8, roughness: 0.4 }));
+    gauge.position.set(0.55, 2.0, 1.13);
+    const gaugeFill = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.95, 0.07), new THREE.MeshStandardMaterial({ color: 0x2e8fd8, emissive: 0x1a5f8c, emissiveIntensity: 0.4 }));
+    gaugeFill.position.set(0.55, 1.75, 1.14);
+    const pipeDown = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.15, 8), new THREE.MeshStandardMaterial({ color: 0x54687a, metalness: 0.5 }));
+    pipeDown.position.set(-0.5, 0.55, 0.9);
+    g.add(tank, topT, bandR, gauge, gaugeFill, pipeDown);
   } else if (data.kind === 'purificateur') {
-    const bodyP = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 1.4), new THREE.MeshStandardMaterial({ color: 0xdde4e8, roughness: 0.6 }));
-    bodyP.position.y = 0.6; bodyP.castShadow = true;
+    // PURIFICATEUR : cuve principale + 2 colonnes filtrantes blanches à bandes
+    // bleues, tuyauterie et panneau de contrôle à voyants.
+    const bodyP = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 1.4), new THREE.MeshStandardMaterial({ color: 0xdde4e8, roughness: 0.55, metalness: 0.15 }));
+    bodyP.position.y = 0.5; bodyP.castShadow = true;
     const pipeMat = new THREE.MeshStandardMaterial({ color: 0x2e6da4, metalness: 0.5, roughness: 0.4 });
-    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 8), pipeMat);
-    pipe1.rotation.z = Math.PI / 2; pipe1.position.set(0, 1.35, -0.4);
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshStandardMaterial({ color: 0x3f9fd8, emissive: 0x1a5f8c, emissiveIntensity: 0.6 }));
-    drop.position.set(0, 1.75, 0.3); drop.scale.y = 1.3;
-    g.add(bodyP, pipe1, drop);
+    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.9, 8), pipeMat);
+    pipe1.rotation.z = Math.PI / 2; pipe1.position.set(0, 1.62, -0.3);
+    g.add(bodyP, pipe1);
+    [-0.55, 0.55].forEach(fx => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.35, 12), new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.4 }));
+      col.position.set(fx, 1.05, -0.3); col.castShadow = true; g.add(col);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 12), pipeMat);
+      band.position.set(fx, 1.35, -0.3); g.add(band);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 10), pipeMat);
+      cap.position.set(fx, 1.79, -0.3); g.add(cap);
+    });
+    const panelP = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.06), new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.5, metalness: 0.3 }));
+    panelP.position.set(0, 0.62, 0.72); g.add(panelP);
+    [[0x53d769, -0.18], [0xffc95e, 0], [0x3f9fd8, 0.18]].forEach(([dc, dx]) => {
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), new THREE.MeshStandardMaterial({ color: dc, emissive: dc, emissiveIntensity: 0.8 }));
+      dot.position.set(dx, 0.68, 0.76); g.add(dot);
+    });
+    const signP = emojiSign('💧', 0.5); signP.position.set(-1.15, 1.15, 0.4); signP.rotation.y = -0.4; g.add(signP);
   } else if (data.kind === 'recuperateur') {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.7 }));
+    // RÉCUPÉRATEUR DE PLUIE : grand collecteur incliné qui verse dans l'entonnoir,
+    // tonneau bleu cerclé, robinet en bas et tuyau de trop-plein.
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 1.1, 12), new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.65 }));
     barrel.position.y = 0.55; barrel.castShadow = true;
-    const funnel = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x9db8c6, side: THREE.DoubleSide }));
-    funnel.rotation.x = Math.PI; funnel.position.y = 1.35;
-    g.add(barrel, funnel);
+    [0.25, 0.85].forEach(by => {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.565, 0.565, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0x1d4e79, roughness: 0.6 }));
+      ring.position.y = by; g.add(ring);
+    });
+    const funnel = new THREE.Mesh(new THREE.ConeGeometry(0.8, 0.45, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x9db8c6, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.3 }));
+    funnel.rotation.x = Math.PI; funnel.position.y = 1.32;
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 1.5), new THREE.MeshStandardMaterial({ color: 0xb9ccd6, roughness: 0.45, metalness: 0.45 }));
+    sheet.position.set(-0.55, 1.95, -0.45); sheet.rotation.z = 0.38; sheet.rotation.x = 0.22; sheet.castShadow = true;
+    const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 7), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.5 }));
+    poleR.position.set(-1.35, 0.95, -0.95);
+    const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 7), new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.7, roughness: 0.35 }));
+    tap.rotation.x = Math.PI / 2; tap.position.set(0, 0.28, 0.6);
+    const tapTop = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0xc22e2e, roughness: 0.6 }));
+    tapTop.position.set(0, 0.38, 0.68);
+    g.add(barrel, funnel, sheet, poleR, tap, tapTop);
   } else if (data.kind === 'solaire') {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.18), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.5 }));
-    frame.position.y = 0.5;
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.6), new THREE.MeshStandardMaterial({ color: 0x1d3f6e, metalness: 0.7, roughness: 0.25 }));
-    panel.position.y = 1.15; panel.rotation.x = -0.5; panel.castShadow = true;
-    g.add(frame, panel);
+    // PANNEAU SOLAIRE : cellules bleues quadrillées sous cadre alu, posé sur un
+    // pied en A incliné vers le soleil, boîtier de jonction derrière.
+    const legMatS = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 });
+    const legF = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.75, 0.12), legMatS); legF.position.set(0, 0.37, 0.55);
+    const legB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.25, 0.12), legMatS); legB.position.set(0, 0.62, -0.5);
+    const panelG = new THREE.Group();
+    const frameP = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.07, 1.7), new THREE.MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.7, roughness: 0.35 }));
+    frameP.castShadow = true;
+    const cells = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.09, 1.56), new THREE.MeshStandardMaterial({ map: solarTexture(), metalness: 0.4, roughness: 0.3 }));
+    const jbox = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.3), new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.6 }));
+    jbox.position.set(0, -0.12, 0);
+    panelG.add(frameP, cells, jbox);
+    panelG.position.y = 1.2; panelG.rotation.x = -0.5;
+    g.add(legF, legB, panelG);
   } else if (data.kind === 'eolienne') {
     const poleW = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 5.2, 8), new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.5, metalness: 0.3 }));
     poleW.position.y = 2.6; poleW.castShadow = true;
@@ -2441,22 +2720,42 @@ function buildCustomVisual(data) {
     g.add(hub);
     blades = hub;
   } else if (data.kind === 'batterie') {
-    const boxBat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x2c3136, roughness: 0.6, metalness: 0.3 }));
-    boxBat.position.y = 0.55; boxBat.castShadow = true;
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.22, 0.92), new THREE.MeshStandardMaterial({ color: 0x53d769, emissive: 0x1d7a2e, emissiveIntensity: 0.7 }));
-    strip.position.y = 0.95;
-    g.add(boxBat, strip);
+    // ARMOIRE BATTERIE : caisson métal posé sur une plaque rayée jaune/noir,
+    // porte à fentes d'aération, bornes + et − sur le dessus, voyant vert.
+    const skid = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 1.1), new THREE.MeshStandardMaterial({ map: stripeTexture('#e8c832', '#2b2b2e'), roughness: 0.8 }));
+    skid.position.y = 0.045; g.add(skid);
+    const boxBat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x394048, roughness: 0.5, metalness: 0.45 }));
+    boxBat.position.y = 0.64; boxBat.castShadow = true;
+    g.add(boxBat);
+    for (let i = 0; i < 3; i++) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.03), new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.8 }));
+      vent.position.set(-0.15, 0.95 - i * 0.16, 0.46); g.add(vent);
+    }
+    const ledB = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), new THREE.MeshStandardMaterial({ color: 0x53d769, emissive: 0x53d769, emissiveIntensity: 1 }));
+    ledB.position.set(0.55, 1.0, 0.46); g.add(ledB);
+    [[0xc22e2e, -0.4], [0x1c1c1e, 0.4]].forEach(([tc, tx]) => {
+      const term = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 9), new THREE.MeshStandardMaterial({ color: tc, roughness: 0.5, metalness: 0.3 }));
+      term.position.set(tx, 1.27, 0); term.castShadow = true; g.add(term);
+    });
   } else if (data.kind === 'cabane') {
     // Petite maison d'habitation : +2 lits (puis +1 par niveau) pour accueillir de nouveaux habitants.
     const cab = makeCabin(1 + ((data.level || 1) - 1) * 0.6);
     cab.scale.setScalar(0.8);
     g.add(cab);
   } else if (data.kind === 'road') {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 2.3), new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 1 }));
+    // CHEMIN DE TERRE battue (fini la dalle de béton) : terre texturée, deux
+    // traces de pas plus sombres et quelques cailloux sur les bords.
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 2.3), new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xcbb489, roughness: 1 }));
     slab.position.y = 0.035; slab.receiveShadow = true;
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.075, 2.3), new THREE.MeshStandardMaterial({ color: 0x9a917e, roughness: 1 }));
-    line.position.y = 0.038;
-    g.add(slab, line);
+    g.add(slab);
+    [-0.55, 0.55].forEach(rx => {
+      const rut = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.075, 2.3), new THREE.MeshStandardMaterial({ color: 0x9a7d55, roughness: 1 }));
+      rut.position.set(rx, 0.038, 0); g.add(rut);
+    });
+    [[-1.0, -0.9], [1.02, 0.4], [-1.02, 0.85]].forEach(([px, pz]) => {
+      const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09), new THREE.MeshStandardMaterial({ color: 0x9a958c, roughness: 1 }));
+      peb.position.set(px, 0.09, pz); peb.rotation.set(px * 3, pz * 2, 0); g.add(peb);
+    });
   }
 
   scene.add(g);
