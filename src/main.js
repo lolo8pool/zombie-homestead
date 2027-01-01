@@ -24,6 +24,47 @@ const ROLE_LABELS = {
   guard:  '🛡️ Garde',
 };
 
+// ================= GRENIER, CULTURES & PRODUITS (Étape 2) =================
+const CROPS = {
+  salades:  { label: 'Salades',         icon: '🥬', grow: 30,  yield: 6, price: 4,  food: 1 },
+  carottes: { label: 'Carottes',        icon: '🥕', grow: 45,  yield: 5, price: 5,  food: 1 },
+  tomates:  { label: 'Tomates',         icon: '🍅', grow: 60,  yield: 5, price: 11, food: 1 },
+  pdt:      { label: 'Pommes de terre', icon: '🥔', grow: 75,  yield: 6, price: 6,  food: 1 },
+  mais:     { label: 'Maïs',            icon: '🌽', grow: 60,  yield: 6, price: 7,  food: 1 },
+  ble:      { label: 'Blé',             icon: '🌾', grow: 90,  yield: 8, price: 5,  food: 0 },
+  orge:     { label: 'Orge',            icon: '🌾', grow: 75,  yield: 7, price: 5,  food: 0 },
+  courges:  { label: 'Courges',         icon: '🎃', grow: 100, yield: 5, price: 9,  food: 2 },
+};
+const PRODUCTS = {
+  oeufs:   { label: 'Œufs',    icon: '🥚', price: 6,  food: 1 },
+  laine:   { label: 'Laine',   icon: '🧶', price: 14, food: 0 },
+  lait:    { label: 'Lait',    icon: '🥛', price: 8,  food: 1 },
+  viande:  { label: 'Viande',  icon: '🍖', price: 16, food: 3 },
+  pain:    { label: 'Pain',    icon: '🍞', price: 9,  food: 2 },
+  fumier:  { label: 'Fumier',  icon: '💩', price: 3,  food: 0 },
+  poisson: { label: 'Poisson', icon: '🐟', price: 12, food: 2 },
+};
+const ITEM_DEFS = {
+  ...Object.fromEntries(Object.entries(CROPS).map(([k, v]) => [k, { label: v.label, icon: v.icon, price: v.price, food: v.food }])),
+  ...PRODUCTS,
+};
+const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0 });
+const defaultSeeds = () => ({ salades: 99, carottes: 2, tomates: 2, pdt: 2, mais: 2, ble: 3, orge: 3, courges: 1 });
+
+function foodPoints() {
+  return Object.entries(S.stock || {}).reduce((t, [k, q]) => t + (ITEM_DEFS[k]?.food || 0) * q, 0);
+}
+function consumeFoodPoint() {
+  const order = ['salades', 'carottes', 'tomates', 'pdt', 'mais', 'oeufs', 'lait', 'courges', 'poisson', 'pain', 'viande'];
+  for (const k of order) { if ((S.stock[k] || 0) > 0) { S.stock[k]--; return k; } }
+  return null;
+}
+function hasMarket() { return S.customBuildings.some(b => b.kind === 'market'); }
+function sellPrice(k) {
+  const base = ITEM_DEFS[k]?.price || 0;
+  return hasMarket() ? base : Math.max(1, Math.floor(base * 0.7));
+}
+
 // ================= UI =================
 const app = document.getElementById('app');
 app.style.cssText = 'position:fixed;inset:0;overflow:hidden;background:#0c110d;color:#f2eee4;font-family:system-ui,sans-serif;';
@@ -49,7 +90,7 @@ app.innerHTML = `
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
       <button id="waveBtn" class="btn btn-r">🧟 Attaque test</button>
-      <button id="eatBtn" class="btn btn-g">Manger (-1🥕 → +25❤️)</button>
+      <button id="eatBtn" class="btn btn-g">Manger (Grenier → +25❤️)</button>
       <button id="repairBtn" class="btn">Réparer (-25🪙 → +50🛡️)</button>
       <button id="resetBtn" class="btn">Reset</button>
     </div>
@@ -62,6 +103,7 @@ app.innerHTML = `
     <button class="tab" data-focus="armory">Armurerie</button>
     <button class="tab" data-focus="plots">Potager</button>
     <button class="tab" data-focus="farm">Élevage</button>
+    <button class="tab" data-focus="grenier">🧺 Grenier</button>
     <button class="tab" data-focus="team">👥 Habitants</button>
   </div>
 
@@ -149,12 +191,12 @@ gallery.querySelectorAll('button').forEach(btn => {
 });
 
 // ================= ÉTAT PERSISTANT =================
-const defaultFarm = () => ({ level: 1, penLv: 1, sheep: 1, pigs: 0, cows: 0, horses: 0, progress: 0 });
+const defaultFarm = () => ({ level: 1, penLv: 1, sheep: 1, pigs: 0, cows: 0, horses: 0, chickens: 0, progress: 0, prod: { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 }, alert: '' });
 const defaultPlots = () => ([
-  { state: 'growing', progress: 0.35, sizeLv: 1, unlocked: true },
-  { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false },
-  { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false },
-  { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false },
+  { state: 'growing', progress: 0.35, sizeLv: 1, unlocked: true,  crop: 'carottes', fertilized: false },
+  { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false, crop: 'carottes', fertilized: false },
+  { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false, crop: 'carottes', fertilized: false },
+  { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false, crop: 'carottes', fertilized: false },
 ]);
 const defaultSurvivors = () => ([
   { id: 'joe',   name: 'Joe',   role: 'guard',  modelIdx: 0 },
@@ -170,6 +212,8 @@ const defaultState = () => ({
   day: 1, lastAttack: null, pendingDaily: null,
   plots: defaultPlots(),
   farm: defaultFarm(),
+  stock: defaultStock(),
+  seeds: defaultSeeds(),
   survivors: defaultSurvivors(),
   customBuildings: []
 });
@@ -186,6 +230,11 @@ try {
   if (!S.day) S.day = 1;
   if (S.lastAttack === undefined) S.lastAttack = null;
   if (S.pendingDaily === undefined) S.pendingDaily = null;
+  if (!S.stock) S.stock = defaultStock(); else S.stock = { ...defaultStock(), ...S.stock };
+  if (!S.seeds) S.seeds = defaultSeeds(); else S.seeds = { ...defaultSeeds(), ...S.seeds };
+  if (S.food > 0) { S.stock.carottes += S.food; S.food = 0; }
+  S.plots.forEach(p => { if (!p.crop) p.crop = 'carottes'; if (p.fertilized === undefined) p.fertilized = false; });
+  S.customBuildings.forEach(b => { if (b.kind === 'plot' && !b.crop) b.crop = 'salades'; });
 } catch {
   S = defaultState();
 }
@@ -1072,6 +1121,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       rotY: buildRotY,
       state: buildKind === 'plot' ? 'growing' : 'active',
       progress: 0.1,
+      crop: 'salades',
     };
     S.customBuildings.push(item);
     buildCustomVisual(item);
@@ -1101,6 +1151,52 @@ function mkBtn(label, fn, cls = '') {
   b.textContent = label;
   b.onclick = fn;
   return b;
+}
+
+function openGrenierInspector() {
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  title.textContent = '🧺 Grenier du village';
+  desc.textContent = `Nourriture totale : ${foodPoints()} points • ${hasMarket() ? 'Marché construit : vente au plein prix.' : 'Vente directe à -30 % (construis un Marché pour le plein prix).'}`;
+  acts.innerHTML = '';
+
+  Object.keys(ITEM_DEFS).forEach(k => {
+    const q = S.stock[k] || 0;
+    if (q <= 0) return;
+    const def = ITEM_DEFS[k];
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
+    const name = document.createElement('span');
+    name.textContent = `${def.icon} ${def.label} × ${q}${def.food ? ` (${def.food}🍽)` : ''} — ${sellPrice(k)}🪙/u`;
+    name.style.fontSize = '11px';
+    row.appendChild(name);
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:4px;';
+    const sell = (n) => {
+      const qty = Math.min(n, S.stock[k] || 0);
+      if (qty <= 0) return;
+      S.stock[k] -= qty;
+      S.gold += qty * sellPrice(k);
+      save();
+      addLog('Grenier', `Vente : ${qty} × ${def.label} (+${qty * sellPrice(k)}🪙)`);
+      openGrenierInspector();
+    };
+    const b1 = document.createElement('button');
+    b1.className = 'btn'; b1.style.cssText = 'padding:3px 6px;font-size:10px;'; b1.textContent = 'Vendre 1';
+    b1.onclick = () => sell(1);
+    const bAll = document.createElement('button');
+    bAll.className = 'btn btn-g'; bAll.style.cssText = 'padding:3px 6px;font-size:10px;'; bAll.textContent = 'Tout';
+    bAll.onclick = () => sell(S.stock[k] || 0);
+    btns.appendChild(b1); btns.appendChild(bAll);
+    row.appendChild(btns);
+    acts.appendChild(row);
+  });
+
+  const seedRow = document.createElement('div');
+  seedRow.style.cssText = 'width:100%;font-size:11px;color:#b8cde0;padding:4px 2px;';
+  seedRow.textContent = '🌱 Graines : ' + Object.entries(CROPS).map(([k, c]) => `${c.icon} ${k === 'salades' ? '∞' : (S.seeds[k] || 0)}`).join(' • ');
+  acts.appendChild(seedRow);
 }
 
 function openTeamInspector() {
@@ -1167,10 +1263,15 @@ function openInspector(d) {
     const cost = BUILD_COSTS[b.kind];
     title.textContent = `${cost.label} (ajouté)`;
     if (b.kind === 'plot') {
-      desc.textContent = b.state === 'ready' ? 'Mûre !' : `Croissance ${Math.round((b.progress || 0) * 100)}%`;
+      const c = CROPS[b.crop] || CROPS.salades;
+      desc.textContent = b.state === 'ready' ? `${c.icon} ${c.label} mûre(s) !` : `${c.icon} ${c.label} — Croissance ${Math.round((b.progress || 0) * 100)}%`;
       if (b.state === 'ready') {
-        acts.appendChild(mkBtn('Récolter (+45🪙 +2🥕)', () => {
-          S.gold += 45; S.food += 2; b.state = 'growing'; b.progress = 0; save(); openInspector(d);
+        acts.appendChild(mkBtn(`Récolter (+${c.yield} ${c.icon} au Grenier)`, () => {
+          S.stock[b.crop] = (S.stock[b.crop] || 0) + c.yield;
+          S.seeds[b.crop] = (S.seeds[b.crop] || 0) + 1;
+          let crop = b.crop;
+          if ((S.seeds[crop] || 0) > 0) S.seeds[crop]--; else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
+          b.state = 'growing'; b.progress = 0.02; save(); openInspector(d);
         }, 'btn-g'));
       }
     } else if (b.kind === 'farm') {
@@ -1202,19 +1303,18 @@ function openInspector(d) {
       return;
     }
     title.textContent = `Parcelle #${d.idx + 1} (Taille Niv.${sz})`;
-    desc.textContent = p.state === 'empty' ? 'Vide.' : p.state === 'ready' ? 'Mûre !' : `Croissance ${Math.round(p.progress * 100)}%`;
+    const cropDef = CROPS[p.crop] || CROPS.carottes;
+    desc.textContent = p.state === 'empty' ? 'Vide : choisis une culture (le Jardinier replante tout seul).' : p.state === 'ready' ? `${cropDef.icon} ${cropDef.label} mûre(s) !` : `${cropDef.icon} ${cropDef.label} — Croissance ${Math.round(p.progress * 100)}%${p.fertilized ? ' (engrais fumier : +50 %)' : ''}`;
     if (p.state === 'empty') {
-      acts.appendChild(mkBtn('Planter (15🪙)', () => {
-        if (S.gold < 15) return;
-        S.gold -= 15; p.state = 'growing'; p.progress = 0.05; save(); openInspector(d);
-      }));
+      Object.entries(CROPS).forEach(([k, c]) => {
+        acts.appendChild(mkBtn(`${c.icon} ${c.label} (${c.grow}s, +${c.yield * sz}) 🌱×${k === 'salades' ? '∞' : (S.seeds[k] || 0)}`, () => {
+          if (plantBasePlot(p, k)) { addLog('Potager', `Planté : ${c.icon} ${c.label} sur la parcelle #${d.idx + 1}`); openInspector(d); }
+        }, 'btn-g'));
+      });
     }
     if (p.state === 'ready') {
-      const gGain = 45 * sz;
-      const fGain = 2 * sz;
-      acts.appendChild(mkBtn(`Récolter (+${gGain}🪙 +${fGain}🥕)`, () => {
-        S.gold += gGain; S.food += fGain; p.state = 'empty'; p.progress = 0; save();
-        addLog('Potager', `Récolte Niv.${sz} (+${gGain}🪙, +${fGain}🥕).`);
+      acts.appendChild(mkBtn(`Récolter (+${cropDef.yield * sz} ${cropDef.icon} au Grenier)`, () => {
+        harvestBasePlot(p, sz, 'Potager');
         openInspector(d);
       }, 'btn-g'));
     }
@@ -1287,6 +1387,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     tab.classList.add('active');
     const f = tab.dataset.focus;
     if (f === 'team') { openTeamInspector(); return; }
+    if (f === 'grenier') { openGrenierInspector(); return; }
     if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
     else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
     else if (f === 'plots') { controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
@@ -1297,7 +1398,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 
 function syncHud() {
   document.getElementById('gold').textContent = S.gold;
-  document.getElementById('food').textContent = S.food;
+  document.getElementById('food').textContent = foodPoints();
   document.getElementById('scrap').textContent = S.scrap;
   document.getElementById('hp').textContent = Math.round(S.hp);
   document.getElementById('def').textContent = Math.round(S.def);
@@ -1329,11 +1430,12 @@ function syncHud() {
 
 document.getElementById('waveBtn').onclick = queueWave;
 document.getElementById('eatBtn').onclick = () => {
-  if (S.food < 1) return;
-  S.food--;
+  const k = consumeFoodPoint();
+  if (!k) { addLog('Camp', 'Le Grenier est vide : rien à manger !'); return; }
   S.hp = Math.min(100, S.hp + 25);
   if (S.hp > 0) window._gameOverLogged = false;
   save();
+  addLog('Camp', `Repas pris au Grenier (${ITEM_DEFS[k].icon} ${ITEM_DEFS[k].label}) : +25❤️`);
 };
 document.getElementById('repairBtn').onclick = () => {
   if (S.gold < 25 || S.def >= 150) return;
@@ -1410,11 +1512,33 @@ function findGardenTask() {
   }
   for (let i = 0; i < S.plots.length; i++) {
     const p = S.plots[i];
-    if (p.unlocked && p.state === 'empty' && S.gold >= 15) {
+    if (p.unlocked && p.state === 'empty') {
       return { type: 'base', idx: i, action: 'plant', pos: plotMeshes[i].g.position };
     }
   }
   return null;
+}
+
+function harvestBasePlot(p, sz, authorName) {
+  const c = CROPS[p.crop] || CROPS.carottes;
+  let gain = c.yield * (sz || 1);
+  if (p.fertilized) { gain = Math.round(gain * 1.5); p.fertilized = false; }
+  S.stock[p.crop] = (S.stock[p.crop] || 0) + gain;
+  S.seeds[p.crop] = (S.seeds[p.crop] || 0) + 1;
+  p.state = 'empty'; p.progress = 0;
+  save();
+  addLog(authorName || 'Potager', `Récolte : +${gain} ${c.icon} ${c.label} au Grenier (+1 graine)`);
+}
+function plantBasePlot(p, cropKey) {
+  let crop = cropKey || p.crop || 'carottes';
+  if ((S.seeds[crop] || 0) <= 0) crop = 'salades';
+  if ((S.seeds[crop] || 0) <= 0) return false;
+  S.seeds[crop]--;
+  p.crop = crop;
+  p.state = 'growing'; p.progress = 0.02;
+  if ((S.stock.fumier || 0) > 0) { S.stock.fumier--; p.fertilized = true; }
+  save();
+  return true;
 }
 
 function updateSurvivorsAI(dt) {
@@ -1436,19 +1560,22 @@ function updateSurvivorsAI(dt) {
             agent.workTimer = 0;
             if (agent.task.type === 'base') {
               const p = S.plots[agent.task.idx];
-              const sz = p.sizeLv || 1;
               if (agent.task.action === 'harvest' && p.state === 'ready') {
-                S.gold += 45 * sz; S.food += 2 * sz; p.state = 'empty'; p.progress = 0; save();
-                addLog(agent.data.name, `Récolte auto #${agent.task.idx + 1} (+${45 * sz}🪙, +${2 * sz}🥕)`);
-              } else if (agent.task.action === 'plant' && p.state === 'empty' && S.gold >= 15) {
-                S.gold -= 15; p.state = 'growing'; p.progress = 0.05; save();
-                addLog(agent.data.name, `Plante auto #${agent.task.idx + 1} (-15🪙)`);
+                harvestBasePlot(p, p.sizeLv || 1, agent.data.name);
+              } else if (agent.task.action === 'plant' && p.state === 'empty') {
+                if (plantBasePlot(p)) addLog(agent.data.name, `Plante auto #${agent.task.idx + 1} (${(CROPS[p.crop] || {}).icon || ''} ${p.crop})`);
               }
             } else if (agent.task.type === 'custom') {
               const b = S.customBuildings.find(x => x.id === agent.task.id);
               if (b && b.state === 'ready') {
-                S.gold += 45; S.food += 2; b.state = 'growing'; b.progress = 0; save();
-                addLog(agent.data.name, 'Récolte auto sur parcelle ajoutée (+45🪙, +2🥕)');
+                const c = CROPS[b.crop] || CROPS.salades;
+                S.stock[b.crop] = (S.stock[b.crop] || 0) + c.yield;
+                S.seeds[b.crop] = (S.seeds[b.crop] || 0) + 1;
+                let crop = b.crop;
+                if ((S.seeds[crop] || 0) > 0) { S.seeds[crop]--; } else { crop = 'salades'; b.crop = crop; if ((S.seeds.salades || 0) > 0) S.seeds.salades--; }
+                b.state = 'growing'; b.progress = 0.02;
+                save();
+                addLog(agent.data.name, `Récolte auto (parcelle ajoutée) : +${c.yield} ${c.icon} au Grenier, replanté en ${crop}`);
               }
             }
             agent.task = null;
@@ -1504,7 +1631,7 @@ function loop(now) {
 
   S.plots.forEach(p => {
     if (p.unlocked && p.state === 'growing') {
-      p.progress += dt * 0.12;
+      p.progress += dt / (CROPS[p.crop]?.grow || 45);
       if (p.progress >= 1) { p.progress = 1; p.state = 'ready'; }
     }
   });
@@ -1530,7 +1657,7 @@ function loop(now) {
     const { data, group, plant } = rt;
     if (data.kind === 'plot') {
       if (data.state === 'growing') {
-        data.progress = Math.min(1, (data.progress || 0) + dt * 0.12);
+        data.progress = Math.min(1, (data.progress || 0) + dt / (CROPS[data.crop]?.grow || 45));
         if (data.progress >= 1) data.state = 'ready';
       }
       if (plant) {
