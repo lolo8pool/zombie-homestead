@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-20h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-21h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -492,7 +492,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-20h45';
+const BUILD_TAG = 'v01/01-21h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -1277,6 +1277,7 @@ for (let i = 0; i < 20; i++) {
   const rx = Math.cos(a) * (20 + (i % 3) * 3.5);
   const rz = Math.sin(a) * (17 + (i % 3) * 3.5);
   if (rz > 9 && Math.abs(rx) < 16) continue;
+  if (Math.abs(rx) < 2.8 && rz < -10.5 && rz > -21.5) continue; // pas SUR le pont ! (l'anneau d'origine y posait un gros rocher en plein passage — Laurent : « il y a un gros caillou sur le pont, pourquoi ? »)
   if (i % 3 === 0) {
     const fb = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), rockMat);
     fb.position.y = 0.5;
@@ -5466,13 +5467,17 @@ function updateSurvivorsAI(dt) {
         if (bz) moveAgentToward(agent, bz.mesh.position.x, bz.mesh.position.z, 3.3 * lvlMul * (trained ? 1.2 : 1), dt);
       } else {
         // La ronde : coins et portes du camp, pause d'observation à chaque point —
-        // et les lots défrichés aussi, si le Camp militaire est construit.
-        if (!agent.patrol) agent.patrol = { i: idx % 4, wait: 0 };
+        // et les lots défrichés aussi, si le Camp militaire est construit. Sécurité :
+        // si un point est inatteignable (un bâtiment posé dessus, un obstacle), le
+        // garde n'y reste pas bloqué éternellement — au bout de 6 s, il passe au
+        // point suivant. (Premier contrôle en ligne : des gardes semblaient figés.)
+        if (!agent.patrol) agent.patrol = { i: idx % 4, wait: 0, stuck: 0 };
         const pts = [[-10.4, -8.4], [0, -8.6], [10.4, -8.4], [10.6, 0], [10.4, 8.4], [0, 8.6], [-10.4, 8.4], [-10.6, 0]];
         if (trained) for (const def of LOT_DEFS) if (lotOpen(def.id)) pts.push([(def.rect.x0 + def.rect.x1) / 2, (def.rect.z0 + def.rect.z1) / 2]);
         const p = pts[agent.patrol.i % pts.length];
-        if (agent.patrol.wait > 0) agent.patrol.wait -= dt;
-        else if (moveAgentToward(agent, p[0], p[1], 2.1 * lvlMul * (trained ? 1.25 : 1), dt)) { agent.patrol.i++; agent.patrol.wait = 1.6; }
+        if (agent.patrol.wait > 0) { agent.patrol.wait -= dt; agent.patrol.stuck = 0; }
+        else if (moveAgentToward(agent, p[0], p[1], 2.5 * lvlMul * (trained ? 1.25 : 1), dt)) { agent.patrol.i++; agent.patrol.wait = 1.2; agent.patrol.stuck = 0; }
+        else { agent.patrol.stuck += dt; if (agent.patrol.stuck > 6) { agent.patrol.i++; agent.patrol.stuck = 0; } }
       }
     } else if (role === 'scavenger') {
       // Expéditions : il sort du camp, fouille, et revient avec de la ferraille (rendement ÷2 la nuit réelle).
