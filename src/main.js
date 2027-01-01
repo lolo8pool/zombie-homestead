@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-21h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-21h15</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -492,7 +492,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-21h';
+const BUILD_TAG = 'v01/01-21h15';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -3410,7 +3410,7 @@ let palissadeGroup = null;
 // Tracé des murs (segments [x0, z0, x1, z1]) : source unique pour l'affichage ET les collisions.
 // Portails des lots défrichés (segments d'ouverture), recalculés par palissadeSegments() :
 // buildPalissade y dessine montants et linteau, zombieSegments les referme pour les zombies.
-let _lotGates = [];
+let _villageGates = [];
 function palissadeSegments() {
   // GÉNÉRIQUE depuis l'expansion « village immense » (16 lots) : les murs sont calculés
   // depuis les rectangles de LOT_DEFS, plus aucun lot codé en dur.
@@ -3471,28 +3471,32 @@ function palissadeSegments() {
     if (edge === 'z0') return Math.abs(o.z1 - r.z0) < 0.8 && o.x0 < r.x1 && o.x1 > r.x0;
     return Math.abs(o.z0 - r.z1) < 0.8 && o.x0 < r.x1 && o.x1 > r.x0;
   });
-  _lotGates = [];
+  // LES 4 ENTRÉES DU VILLAGE — et pas une de plus (règle de Laurent : « je t'ai dit
+  // seulement 4 entrées »). Avant, CHAQUE lot défriché avait son propre portail sur
+  // son côté extérieur : des portes partout dans la palissade extérieure, incohérent.
+  // Désormais : une entrée par point cardinal, posée sur le côté extérieur le plus
+  // lointain le long de l'axe (x=0 pour nord/sud, z=0 pour est/ouest) — l'entrée
+  // « avance » toute seule quand le village grandit. S'il n'y a aucun lot dans une
+  // direction, c'est la porte du camp elle-même qui sert d'entrée (voir plus haut).
+  // Les côtés intérieurs (camp↔lot, lot↔lot) restent ouverts : c'est la circulation
+  // DANS le village, pas des entrées. Les zombies voient les 4 entrées fermées.
+  _villageGates = [];
+  const colX = LOT_DEFS.filter(d => isCleared(d.id) && d.rect.x0 <= 0 && d.rect.x1 >= 0);
+  const rowZ = LOT_DEFS.filter(d => isCleared(d.id) && d.rect.z0 <= 0 && d.rect.z1 >= 0);
+  // Candidats PAR DIRECTION (un lot du sud ne doit jamais devenir l'« entrée nord »).
+  const outerN = colX.filter(d => d.rect.z1 <= CAMP.z0 + 0.8).reduce((b, d) => (!b || d.rect.z0 < b.rect.z0) ? d : b, null);
+  const outerS = colX.filter(d => d.rect.z0 >= CAMP.z1 - 0.8).reduce((b, d) => (!b || d.rect.z1 > b.rect.z1) ? d : b, null);
+  const outerE = rowZ.filter(d => d.rect.x0 >= CAMP.x1 - 0.8).reduce((b, d) => (!b || d.rect.x1 > b.rect.x1) ? d : b, null);
+  const outerW = rowZ.filter(d => d.rect.x1 <= CAMP.x0 + 0.8).reduce((b, d) => (!b || d.rect.x0 < b.rect.x0) ? d : b, null);
+  if (outerN) _villageGates.push({ lotId: outerN.id, edge: 'z0', seg: [-1.2, outerN.rect.z0, 1.2, outerN.rect.z0] });
+  if (outerS) _villageGates.push({ lotId: outerS.id, edge: 'z1', seg: [-1.2, outerS.rect.z1, 1.2, outerS.rect.z1] });
+  if (outerE) _villageGates.push({ lotId: outerE.id, edge: 'x1', seg: [outerE.rect.x1, -1.2, outerE.rect.x1, 1.2] });
+  if (outerW) _villageGates.push({ lotId: outerW.id, edge: 'x0', seg: [outerW.rect.x0, -1.2, outerW.rect.x0, 1.2] });
   for (const def of LOT_DEFS) {
     if (!isCleared(def.id)) continue;
     const r = def.rect;
-    // PORTAIL du lot : sur son côté extérieur le plus éloigné du camp, une vraie
-    // ENTRÉE dans l'anneau (montants + linteau dessinés par buildPalissade) — avant,
-    // un lot acheté « devant » le camp fermait l'entrée du village (plainte de
-    // Laurent). Les zombies voient le portail fermé (zombieSegments), pas les habitants.
-    const drawn = ['z0', 'z1', 'x1', 'x0'].filter(e => !facesCamp(r, e) && !neighborOpen(r, e) && !(def.id === 'rive' && e === 'z1'));
-    let gate = null;
-    if (drawn.length) {
-      const mid = (e) => (e === 'z0' || e === 'z1') ? { x: (r.x0 + r.x1) / 2, z: e === 'z0' ? r.z0 : r.z1 } : { x: e === 'x0' ? r.x0 : r.x1, z: (r.z0 + r.z1) / 2 };
-      drawn.sort((a, b) => { const ma = mid(a), mb = mid(b); return (mb.x * mb.x + mb.z * mb.z) - (ma.x * ma.x + ma.z * ma.z); });
-      const e = drawn[0], m = mid(e);
-      const c = (e === 'z0' || e === 'z1') ? m.x : m.z;
-      gate = { edge: e, c };
-      if (e === 'z0') _lotGates.push({ seg: [c - 1.2, r.z0, c + 1.2, r.z0] });
-      else if (e === 'z1') _lotGates.push({ seg: [c - 1.2, r.z1, c + 1.2, r.z1] });
-      else if (e === 'x1') _lotGates.push({ seg: [r.x1, c - 1.2, r.x1, c + 1.2] });
-      else _lotGates.push({ seg: [r.x0, c - 1.2, r.x0, c + 1.2] });
-    }
-    const gapsFor = (e) => (gate && gate.edge === e) ? [[gate.c - 1.2, gate.c + 1.2]] : (def.id === 'rive' && e === 'z1' && S.bridge ? [[-1, 1]] : []);
+    const gateHere = (e) => _villageGates.some(g => g.lotId === def.id && g.edge === e);
+    const gapsFor = (e) => gateHere(e) ? [[-1.2, 1.2]] : (def.id === 'rive' && e === 'z1' && S.bridge ? [[-1, 1]] : []);
     if (!facesCamp(r, 'z0') && !neighborOpen(r, 'z0')) pushSide(r.z0, r.x0, r.x1, gapsFor('z0'), true);
     if (!facesCamp(r, 'z1') && !neighborOpen(r, 'z1')) pushSide(r.z1, r.x0, r.x1, gapsFor('z1'), true);
     if (!facesCamp(r, 'x1') && !neighborOpen(r, 'x1')) pushSide(r.x1, r.z0, r.z1, gapsFor('x1'), false);
@@ -3579,10 +3583,10 @@ function buildPalissade() {
       });
     }
   }
-  // Portails des lots : 2 gros montants + un linteau = une entrée qu'on VOIT.
+  // Les 4 entrées du village : 2 gros montants + un linteau = une entrée qu'on VOIT.
   const gateH = lv >= 3 ? 1.9 : lv === 2 ? 1.55 : 1.2;
   const gateMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 });
-  _lotGates.forEach(gt => {
+  _villageGates.forEach(gt => {
     const [x0, z0, x1, z1] = gt.seg;
     const ang = Math.atan2(z1 - z0, x1 - x0);
     [[x0, z0], [x1, z1]].forEach(([px, pz]) => {
@@ -5173,7 +5177,7 @@ function stepCrossesWall(x0, z0, x1, z1, segs = wallSegments()) {
 // ouvrir une porte — ils frappent la palissade, portes comprises. Les habitants et
 // les chiens, eux, passent librement (segments normaux, avec les ouvertures).
 const GATE_DOORS = [[-1.7, 10.2, 1.7, 10.2], [-1.7, -10.2, 1.7, -10.2], [12.2, -1.7, 12.2, 1.7], [-12.2, -1.7, -12.2, 1.7]];
-function zombieSegments() { return wallSegments().concat(GATE_DOORS, _lotGates.map(g => g.seg)); }
+function zombieSegments() { return wallSegments().concat(GATE_DOORS, _villageGates.map(g => g.seg)); }
 // Tente un pas : entier si libre, sinon glissé le long du mur (un seul axe), sinon rien.
 function tryStepPosSegs(p, nx, nz, segs) {
   if (!stepCrossesWall(p.x, p.z, nx, nz, segs)) { p.x = nx; p.z = nz; return true; }
@@ -5196,9 +5200,9 @@ function gatePoints() {
   const lotOpen = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && (l.state === 'clearing' || l.state === 'cleared'); };
   // Centre de chaque lot ouvert = point de passage pour la navigation (générique, 16 lots).
   for (const def of LOT_DEFS) if (lotOpen(def.id)) pts.push({ x: (def.rect.x0 + def.rect.x1) / 2, z: (def.rect.z0 + def.rect.z1) / 2 });
-  // Les portails des lots défrichés sont aussi des points de passage.
+  // Les 4 entrées du village sont aussi des points de passage.
   wallSegments();
-  _lotGates.forEach(g => pts.push({ x: (g.seg[0] + g.seg[2]) / 2, z: (g.seg[1] + g.seg[3]) / 2 }));
+  _villageGates.forEach(g => pts.push({ x: (g.seg[0] + g.seg[2]) / 2, z: (g.seg[1] + g.seg[3]) / 2 }));
   const rive = (S.lots || []).find(l => l.id === 'rive');
   if (rive && rive.state === 'cleared' && S.bridge) { pts.push({ x: 0, z: -16.6 }, { x: 0, z: -21.4 }); }
   return pts;
