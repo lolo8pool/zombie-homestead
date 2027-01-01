@@ -24,6 +24,39 @@
 </head>
 <body>
   <div id="app"></div>
+
+  <!-- Écran de chargement (demande de Laurent) : le logo du jeu, une phrase de
+       bienvenue et un pourcentage, pendant que le monde, la sauvegarde et les
+       habitants se mettent en place. Le jeu (main.js) fait avancer la jauge aux
+       vraies étapes du démarrage, puis appelle __zhReady() quand tout est prêt. -->
+  <div id="zhLoader" style="position:fixed;inset:0;z-index:99990;background:radial-gradient(120% 120% at 50% 20%,#2a5a40 0%,#1e4634 55%,#12291d 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#f5eedd;text-align:center;padding:20px;transition:opacity .7s ease;">
+    <img src="icon-512.png" alt="Zombie Homestead" style="width:min(200px,52vw);height:auto;border-radius:22px;box-shadow:0 12px 34px rgba(0,0,0,.5);" />
+    <div style="font-size:15px;line-height:1.45;max-width:420px;opacity:.95;">🧟 Bienvenue à <strong>Zombie Homestead</strong> !<br/>Ton village se réveille : on charge ta sauvegarde, tes habitants se mettent au travail et les défenses se préparent… Tiens bon !</div>
+    <div style="width:min(340px,80vw);height:14px;background:rgba(0,0,0,.35);border:1px solid rgba(245,238,221,.35);border-radius:999px;overflow:hidden;">
+      <div id="zhLoadFill" style="height:100%;width:0%;background:linear-gradient(90deg,#e8a33d,#f5c15c);border-radius:999px;transition:width .18s ease;"></div>
+    </div>
+    <div id="zhLoadPct" style="font-size:30px;font-weight:800;letter-spacing:1px;">0%</div>
+    <div id="zhLoadStep" style="font-size:12px;opacity:.75;">Démarrage…</div>
+  </div>
+  <script>
+    (function () {
+      var pct = 0, target = 25, done = false;
+      var fill = document.getElementById('zhLoadFill'), txt = document.getElementById('zhLoadPct'), step = document.getElementById('zhLoadStep');
+      var iv = setInterval(function () {
+        if (pct < target) { pct = Math.min(target, pct + 1); fill.style.width = pct + '%'; txt.textContent = pct + '%'; }
+        if (done && pct >= 100) {
+          clearInterval(iv);
+          var l = document.getElementById('zhLoader');
+          l.style.opacity = '0';
+          setTimeout(function () { l.style.display = 'none'; }, 750);
+        }
+      }, 30);
+      window.__zhSetProgress = function (p, label) { if (p > target) target = p; if (label) step.textContent = label; };
+      window.__zhReady = function () { target = 100; done = true; step.textContent = 'Prêt ! Bon jeu 🎮'; };
+      // Sécurité : ne jamais rester bloqué sur l'écran de chargement.
+      setTimeout(function () { if (!done) window.__zhReady(); }, 25000);
+    })();
+  </script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

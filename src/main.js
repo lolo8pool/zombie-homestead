@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-21h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-22h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -472,6 +472,7 @@ const defaultState = () => ({
 let S;
 try {
   S = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || defaultState();
+  if (window.__zhSetProgress) window.__zhSetProgress(35, 'Chargement de ta sauvegarde…');
   if (!Array.isArray(S.plots) || S.plots.length !== 4) S.plots = defaultPlots();
   if (!S.farm) S.farm = defaultFarm();
   else S.farm = { ...defaultFarm(), ...S.farm };
@@ -520,7 +521,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-21h45';
+const BUILD_TAG = 'v01/01-22h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2129,6 +2130,7 @@ function buildSurvivors() {
 }
 buildSurvivors();
 ensureWorkforce();
+if (window.__zhSetProgress) window.__zhSetProgress(45, 'Le village et ses habitants se mettent en place…');
 
 function updateSurvivorBadge(data) {
   const agent = survivorAgents.find(a => a.data.id === data.id);
@@ -3036,6 +3038,7 @@ function rebuildCustomBuildings() {
   rebuildAnimalsVisual(); // les gros animaux suivent les Grands Champs (construction, retrait, déplacement)
 }
 rebuildCustomBuildings();
+if (window.__zhSetProgress) window.__zhSetProgress(70, 'Construction des bâtiments…');
 
 // ================= ZOMBIES & COMBAT =================
 const zombies = [];
@@ -6162,6 +6165,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+if (window.__zhSetProgress) window.__zhSetProgress(88, 'Ta sauvegarde est chargée, dernière main aux défenses…');
 applyVisualUpgrades(S);
 buildPalissade();
 buildLotVisuals();
@@ -6174,3 +6178,6 @@ if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
 if (S.weatherDay !== S.day) rollWeather();
 if (!S.shop || S.shop.day !== S.day) rollShop();
 requestAnimationFrame(loop);
+// Écran de chargement : quelques images rendues derrière l'écran, puis on le
+// laisse s'effacer en fondu (le jeu est prêt).
+setTimeout(() => { if (window.__zhReady) window.__zhReady(); }, 400);
