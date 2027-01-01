@@ -50,6 +50,12 @@ const BUILD_COSTS = {
   barbeles:     { gold: 60,  scrap: 15, wood: 0,  label: 'Barbelés', icon: '🌀', refundGold: 30, refundScrap: 6, refundWood: 0 },
   fosse:        { gold: 80,  scrap: 5,  wood: 15, label: 'Fossé à pieux', icon: '⚠️', refundGold: 40, refundScrap: 2, refundWood: 6 },
   sirene:       { gold: 150, scrap: 25, wood: 10, label: 'Sirène d’alerte', icon: '🚨', refundGold: 75, refundScrap: 10, refundWood: 4 },
+  poulailler:   { gold: 90,  scrap: 10, wood: 15, label: 'Poulailler', icon: '🐔', refundGold: 45, refundScrap: 4, refundWood: 6 },
+  canard:       { gold: 110, scrap: 10, wood: 15, label: 'Enclos à canards', icon: '🦆', refundGold: 55, refundScrap: 4, refundWood: 6 },
+  oies:         { gold: 120, scrap: 10, wood: 20, label: 'Enclos à oies', icon: '🪿', refundGold: 60, refundScrap: 4, refundWood: 8 },
+  clapier:      { gold: 80,  scrap: 5,  wood: 15, label: 'Clapier à lapins', icon: '🐰', refundGold: 40, refundScrap: 2, refundWood: 6 },
+  pigeonnier:   { gold: 130, scrap: 15, wood: 10, label: 'Pigeonnier', icon: '🕊️', refundGold: 65, refundScrap: 6, refundWood: 4 },
+  chevrerie:    { gold: 150, scrap: 15, wood: 25, label: 'Chèvrerie', icon: '🐐', refundGold: 75, refundScrap: 6, refundWood: 10 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -274,7 +280,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps', 'grange', 'citerne', 'cloture', 'sniper', 'grenade', 'sirene'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps', 'grange', 'citerne', 'cloture', 'sniper', 'grenade', 'sirene', 'poulailler', 'canard', 'oies', 'clapier', 'pigeonnier', 'chevrerie'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -339,7 +345,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -372,6 +378,12 @@ app.innerHTML = `
       <button class="build-item" data-build="champ">🐴 Grand Champ (180🪙, 15⚙️, 20🪵)</button>
       <button class="build-item" data-build="chasse">🏹 Cabane de chasse (130🪙, 10⚙️, 30🪵)</button>
         <button class="build-item" data-build="cloture">⚡ Clôture électrique (120🪙, 20⚙️, 10🪵)</button>
+        <button class="build-item" data-build="poulailler">🐔 Poulailler (90🪙, 10⚙️, 15🪵)</button>
+        <button class="build-item" data-build="canard">🦆 Enclos à canards (110🪙, 10⚙️, 15🪵)</button>
+        <button class="build-item" data-build="oies">🪿 Enclos à oies (120🪙, 10⚙️, 20🪵)</button>
+        <button class="build-item" data-build="clapier">🐰 Clapier à lapins (80🪙, 5⚙️, 15🪵)</button>
+        <button class="build-item" data-build="pigeonnier">🕊️ Pigeonnier (130🪙, 15⚙️, 10🪵)</button>
+        <button class="build-item" data-build="chevrerie">🐐 Chèvrerie (150🪙, 15⚙️, 25🪵)</button>
     </div>
     <div class="build-group" data-cat="habitations">
       <button class="build-item" data-build="cabane">🏠 Cabane (100🪙, 5⚙️, 25🪵) • +2🛏️ lits</button>
@@ -479,7 +491,7 @@ addLog('Alex_Gardien', 'Camp prêt : tes habitants travaillent selon leur rôle.
 addLog('Léa_Botaniste', 'Clique sur un habitant ou l’onglet Habitants pour changer son métier.');
 
 // ================= ÉTAT PERSISTANT =================
-const defaultFarm = () => ({ level: 1, penLv: 1, sheep: 1, pigs: 0, cows: 0, horses: 0, chickens: 0, progress: 0, prod: { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 }, alert: '' });
+const defaultFarm = () => ({ level: 1, penLv: 1, sheep: 1, pigs: 0, cows: 0, horses: 0, chickens: 0, ducks: 0, geese: 0, rabbits: 0, pigeons: 0, goats: 0, progress: 0, prod: { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 }, alert: '' });
 const defaultPlots = () => ([
   { state: 'growing', progress: 0.35, sizeLv: 1, unlocked: true,  crop: 'carottes', fertilized: false },
   { state: 'empty',   progress: 0,    sizeLv: 1, unlocked: false, crop: 'carottes', fertilized: false },
@@ -564,7 +576,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-24h30';
+const BUILD_TAG = 'v01/01-24h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -1986,7 +1998,8 @@ function makeAnimal(kind) {
     hoof.position.set(0, -lowLen + 0.01, 0.015); knee.add(hoof);
     return { hip, knee };
   };
-  let legs = [], neck = null, tail = null;
+  let legs = [], neck = null, tail = null, smallRig = null;
+  const mkBirdLeg = (mat, x, hipY = 0.17, len = 0.17) => { const hip = new THREE.Group(); hip.position.set(x, hipY, 0.01); g.add(hip); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, len, 5), mat); l.position.y = -len / 2; hip.add(l); const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.015, 0.09), mat); foot.position.set(0, -len, 0.02); hip.add(foot); return hip; };
 
   if (kind === 'sheep') {
     const wool = M(0xeae6db, 1), dark = M(0x3a3632, 0.8);
@@ -2076,7 +2089,108 @@ function makeAnimal(kind) {
     const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.36, 5), coat);
     tm.position.y = 0.14; tm.rotation.x = 0.5; tail.add(tm);
     tail.rotation.x = -0.7;
+  } else if (kind === 'goat') {
+    const coat = M(0xd8d2c4, 0.95), dark = M(0x6b5d4a, 0.9), hoofM = M(0x4c4438, 0.8);
+    legs = [mkLeg(coat, hoofM, -0.26, 0.17, 0.52, 0.27, 0.25, 0.05), mkLeg(coat, hoofM, 0.26, 0.17, 0.52, 0.27, 0.25, 0.05), mkLeg(coat, hoofM, -0.26, -0.17, 0.52, 0.27, 0.25, 0.05), mkLeg(coat, hoofM, 0.26, -0.17, 0.52, 0.27, 0.25, 0.05)];
+    ball(g, coat, 1.05, 0.72, 0.66, 0, 0.72, 0);
+    neck = new THREE.Group(); neck.position.set(0, 0.86, 0.34); neck.rotation.x = 0.25; g.add(neck);
+    ball(neck, coat, 0.34, 0.32, 0.46, 0, 0.06, 0.10);
+    [-1, 1].forEach(sd => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.26, 5), dark);
+      horn.position.set(0.11 * sd, 0.24, -0.02); horn.rotation.x = -0.75; neck.add(horn);
+      const ear = ball(neck, coat, 0.22, 0.07, 0.11, 0.20 * sd, 0.12, 0.02); ear.rotation.z = 0.3 * sd;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), M(0x1d1a16, 0.4));
+      eye.position.set(0.14 * sd, 0.10, 0.26); neck.add(eye);
+    });
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 5), dark);
+    beard.position.set(0, -0.14, 0.26); beard.rotation.x = 2.9; neck.add(beard);
+    tail = new THREE.Group(); tail.position.set(0, 0.88, -0.36); g.add(tail);
+    const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.22, 5), coat);
+    tm.position.y = 0.08; tm.rotation.x = -0.5; tail.add(tm);
+  } else if (kind === 'chicken') {
+    const feather = M(0xf3ead8, 0.95), red = M(0xc23b2e, 0.7), orange = M(0xe8912d, 0.7);
+    ball(g, feather, 0.52, 0.44, 0.62, 0, 0.30, -0.02);
+    const tailG = new THREE.Group(); tailG.position.set(0, 0.38, -0.28); g.add(tailG);
+    [-0.15, 0, 0.15].forEach(tx => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.26, 5), feather); f.position.set(tx, 0.10, -0.03); f.rotation.x = -0.7; f.rotation.z = tx * 1.3; tailG.add(f); });
+    const head = new THREE.Group(); head.position.set(0, 0.44, 0.24); g.add(head);
+    ball(head, feather, 0.26, 0.26, 0.26, 0, 0.05, 0.03);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6), orange); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.03, 0.19); head.add(beak);
+    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.16), red); comb.position.set(0, 0.20, 0.03); head.add(comb);
+    const wattle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.05), red); wattle.position.set(0, -0.08, 0.13); head.add(wattle);
+    [-1, 1].forEach(sd => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), M(0x1d1a16, 0.4)); eye.position.set(0.10 * sd, 0.08, 0.11); head.add(eye); });
+    const wingL = new THREE.Group(); wingL.position.set(-0.24, 0.38, -0.02); g.add(wingL);
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.20, 0.34), feather); wm.position.set(-0.02, -0.08, 0); wingL.add(wm);
+    const wingR = new THREE.Group(); wingR.position.set(0.24, 0.38, -0.02); g.add(wingR);
+    const wm2 = wm.clone(); wm2.position.x = 0.02; wingR.add(wm2);
+    smallRig = { small: { head, tail: tailG, wingL, wingR, legL: mkBirdLeg(orange, -0.08), legR: mkBirdLeg(orange, 0.08) }, neck: head, tail: tailG };
+  } else if (kind === 'duck') {
+    const bodyM = M(0xd8d5cc, 0.9), green = M(0x2e7d4f, 0.7), yellow = M(0xf2b234, 0.7), orange = M(0xe8912d, 0.7);
+    ball(g, bodyM, 0.56, 0.42, 0.68, 0, 0.27, -0.02);
+    const tailG = new THREE.Group(); tailG.position.set(0, 0.33, -0.32); g.add(tailG);
+    const tf = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), bodyM); tf.rotation.x = -1.9; tailG.add(tf);
+    const head = new THREE.Group(); head.position.set(0, 0.42, 0.27); g.add(head);
+    ball(head, green, 0.27, 0.27, 0.27, 0, 0.06, 0.02);
+    const beak = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.19), yellow); beak.position.set(0, 0.02, 0.20); head.add(beak);
+    [-1, 1].forEach(sd => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), M(0x1d1a16, 0.4)); eye.position.set(0.11 * sd, 0.09, 0.10); head.add(eye); });
+    const wingL = new THREE.Group(); wingL.position.set(-0.26, 0.36, -0.02); g.add(wingL);
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.18, 0.36), bodyM); wm.position.set(-0.02, -0.07, 0); wingL.add(wm);
+    const wingR = new THREE.Group(); wingR.position.set(0.26, 0.36, -0.02); g.add(wingR);
+    const wm2 = wm.clone(); wm2.position.x = 0.02; wingR.add(wm2);
+    smallRig = { small: { head, tail: tailG, wingL, wingR, legL: mkBirdLeg(orange, -0.09, 0.15, 0.15), legR: mkBirdLeg(orange, 0.09, 0.15, 0.15) }, neck: head, tail: tailG };
+  } else if (kind === 'goose') {
+    const bodyM = M(0xf5f2ea, 0.95), orange = M(0xe8912d, 0.7);
+    ball(g, bodyM, 0.62, 0.50, 0.80, 0, 0.36, -0.02);
+    const tailG = new THREE.Group(); tailG.position.set(0, 0.44, -0.38); g.add(tailG);
+    const tf = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.26, 6), bodyM); tf.rotation.x = -1.8; tailG.add(tf);
+    const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.42, 7), bodyM); neckM.position.set(0, 0.58, 0.30); neckM.rotation.x = 0.25; g.add(neckM);
+    const head = new THREE.Group(); head.position.set(0, 0.80, 0.36); g.add(head);
+    ball(head, bodyM, 0.26, 0.24, 0.30, 0, 0.02, 0.03);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 6), orange); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.0, 0.22); head.add(beak);
+    [-1, 1].forEach(sd => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), M(0x1d1a16, 0.4)); eye.position.set(0.10 * sd, 0.06, 0.13); head.add(eye); });
+    const wingL = new THREE.Group(); wingL.position.set(-0.29, 0.44, -0.02); g.add(wingL);
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.42), bodyM); wm.position.set(-0.02, -0.08, 0); wingL.add(wm);
+    const wingR = new THREE.Group(); wingR.position.set(0.29, 0.44, -0.02); g.add(wingR);
+    const wm2 = wm.clone(); wm2.position.x = 0.02; wingR.add(wm2);
+    smallRig = { small: { head, tail: tailG, wingL, wingR, legL: mkBirdLeg(orange, -0.10, 0.22, 0.22), legR: mkBirdLeg(orange, 0.10, 0.22, 0.22) }, neck: head, tail: tailG };
+  } else if (kind === 'rabbit') {
+    const fur = M(0x9a8a7a, 0.95), white = M(0xf0ebe2, 0.95), pink = M(0xd98a94, 0.7);
+    ball(g, fur, 0.46, 0.38, 0.58, 0, 0.23, -0.03);
+    const tailG = new THREE.Group(); tailG.position.set(0, 0.30, -0.30); g.add(tailG);
+    ball(tailG, white, 0.16, 0.16, 0.16, 0, 0, 0);
+    const head = new THREE.Group(); head.position.set(0, 0.33, 0.25); g.add(head);
+    ball(head, fur, 0.30, 0.28, 0.28, 0, 0.02, 0.02);
+    const earL = new THREE.Group(); earL.position.set(-0.08, 0.14, 0); head.add(earL);
+    const em = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.30, 0.03), fur); em.position.y = 0.15; earL.add(em);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.012), pink); inner.position.set(0, 0.15, 0.014); earL.add(inner);
+    earL.rotation.x = -0.15; earL.rotation.z = -0.12;
+    const earR = new THREE.Group(); earR.position.set(0.08, 0.14, 0); head.add(earR);
+    const em2 = em.clone(); earR.add(em2); const inner2 = inner.clone(); earR.add(inner2);
+    earR.rotation.x = -0.15; earR.rotation.z = 0.12;
+    ball(head, pink, 0.07, 0.05, 0.05, 0, -0.01, 0.16);
+    [-1, 1].forEach(sd => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), M(0x1d1a16, 0.4)); eye.position.set(0.11 * sd, 0.06, 0.11); head.add(eye); });
+    const legL = new THREE.Group(); legL.position.set(-0.10, 0.12, 0.16); g.add(legL);
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.022, 0.12, 5), fur); fl.position.y = -0.06; legL.add(fl);
+    const legR = new THREE.Group(); legR.position.set(0.10, 0.12, 0.16); g.add(legR);
+    const fr = fl.clone(); legR.add(fr);
+    [-1, 1].forEach(sd => { const back = ball(g, fur, 0.16, 0.14, 0.34, 0.20 * sd, 0.10, -0.16); });
+    smallRig = { small: { head, tail: tailG, legL, legR, earL, earR }, neck: head, tail: tailG };
+  } else if (kind === 'pigeon') {
+    const bodyM = M(0x8d99ae, 0.9), dark = M(0x5d6d7e, 0.9), shine = M(0x43aa8b, 0.6), red = M(0xd43a2a, 0.7);
+    ball(g, bodyM, 0.40, 0.36, 0.54, 0, 0.26, -0.02);
+    ball(g, shine, 0.26, 0.26, 0.24, 0, 0.34, 0.16);
+    const tailG = new THREE.Group(); tailG.position.set(0, 0.28, -0.28); g.add(tailG);
+    const tf = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.03, 0.24), dark); tf.position.set(0, 0.02, -0.10); tf.rotation.x = 0.35; tailG.add(tf);
+    const head = new THREE.Group(); head.position.set(0, 0.44, 0.22); g.add(head);
+    ball(head, bodyM, 0.21, 0.21, 0.21, 0, 0.03, 0.02);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 5), dark); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.02, 0.14); head.add(beak);
+    [-1, 1].forEach(sd => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), red); eye.position.set(0.08 * sd, 0.06, 0.08); head.add(eye); });
+    const wingL = new THREE.Group(); wingL.position.set(-0.18, 0.34, -0.02); g.add(wingL);
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.30), dark); wm.position.set(-0.015, -0.06, 0); wingL.add(wm);
+    const wingR = new THREE.Group(); wingR.position.set(0.18, 0.34, -0.02); g.add(wingR);
+    const wm2 = wm.clone(); wm2.position.x = 0.015; wingR.add(wm2);
+    smallRig = { small: { head, tail: tailG, wingL, wingR, legL: mkBirdLeg(red, -0.06, 0.14, 0.14), legR: mkBirdLeg(red, 0.06, 0.14, 0.14) }, neck: head, tail: tailG };
   }
+  if (smallRig) { g.rig = smallRig; return g; }
   const rig = { legs, neck, tail };
   g.rig = rig;
   return g;
@@ -2116,6 +2230,77 @@ function updateAnimalPoses(dt, now) {
       else if (e.kind === 'cow' || e.kind === 'horse') rig.tail.rotation.z = Math.sin(t * 2.0 + e.seed * 4.0) * 0.28;
     }
   });
+}
+
+// ============ PETITS ANIMAUX VISIBLES (demande de Laurent, 01/01/2027) ============
+// Poules, canards, oies, lapins, pigeons et chèvres vivent dans LEUR bâtiment
+// dédié (poulailler, clapier, pigeonnier…) et on les VOIT se promener dans
+// leur enclos : promenades, picorages, oreilles qui remuent, pigeons perchés.
+const smallAnimalAgents = [];
+function spawnSmallAnimal(pen, i) {
+  const am = makeAnimal(pen.kind);
+  const perched = pen.kind === 'pigeon' && i % 3 === 2;
+  const a = { group: am, rig: am.rig, kind: pen.kind, cx: pen.cx, cz: pen.cz, r: pen.r, phase: Math.random() * 6, seed: Math.random() * 10, wait: Math.random() * 3, tx: pen.cx, tz: pen.cz, perched };
+  if (perched) {
+    const spots = [[-0.55, 2.15, 0.32], [0.45, 2.55, -0.2], [0.05, 2.95, 0.28], [-0.3, 2.5, 0.35]];
+    const sp = spots[i % spots.length];
+    am.position.set(pen.cx + sp[0], sp[1], pen.cz + sp[2]);
+    am.rotation.y = Math.random() * 6.28;
+  } else {
+    am.position.set(pen.cx + (Math.random() * 2 - 1) * pen.r * 0.7, 0, pen.cz + (Math.random() * 2 - 1) * pen.r * 0.7);
+    am.rotation.y = Math.random() * 6.28;
+  }
+  scene.add(am);
+  smallAnimalAgents.push(a);
+}
+function poseSmallWalk(rig, phase) {
+  const sm = rig.small;
+  if (!sm) { poseQuadrupedWalk(rig, phase, 0.45); return; }
+  if (sm.legL) { sm.legL.rotation.x = Math.sin(phase) * 0.7; sm.legR.rotation.x = Math.sin(phase + Math.PI) * 0.7; }
+  if (sm.head) sm.head.rotation.x = Math.sin(phase * 2) * 0.08;
+}
+function poseSmallIdle(rig, t, a) {
+  const sm = rig.small;
+  if (!sm) {
+    poseQuadrupedIdle(rig);
+    if (rig.neck) { const graze = Math.sin(t * 0.3 + a.seed * 3.1) > 0.15; rig.neck.rotation.x += ((graze ? 0.55 : 0.04) - rig.neck.rotation.x) * 0.06; }
+    if (rig.tail) rig.tail.rotation.z = Math.sin(t * 2 + a.seed * 4) * 0.25;
+    return;
+  }
+  if (sm.legL) { sm.legL.rotation.x *= 0.8; sm.legR.rotation.x *= 0.8; }
+  const peck = Math.sin(t * 0.9 + a.seed * 4.0) > 0.35;
+  if (sm.head) { const target = peck ? 0.65 : 0.05; sm.head.rotation.x += (target - sm.head.rotation.x) * 0.12; sm.head.rotation.y = Math.sin(t * 0.5 + a.seed * 6) * 0.3; }
+  if (sm.tail) sm.tail.rotation.y = Math.sin(t * 5 + a.seed * 3) * 0.3;
+  if (sm.earL) { sm.earL.rotation.x = -0.15 + Math.sin(t * 1.3 + a.seed * 5) * 0.1; sm.earR.rotation.x = -0.15 + Math.cos(t * 1.1 + a.seed * 4) * 0.1; }
+  if (sm.wingL) { if (Math.sin(t * 0.23 + a.seed * 7) > 0.965) { sm.wingL.rotation.z = 0.7; sm.wingR.rotation.z = -0.7; } else { sm.wingL.rotation.z *= 0.8; sm.wingR.rotation.z *= 0.8; } }
+}
+function updateSmallAnimals(dt, now) {
+  const t = now * 0.001;
+  for (const a of smallAnimalAgents) {
+    if (!a.rig) continue;
+    if (a.perched) {
+      const sm = a.rig.small;
+      if (sm && sm.head) sm.head.rotation.y = Math.sin(t * 0.7 + a.seed * 5) * 0.5;
+      if (sm && sm.tail) sm.tail.rotation.x = Math.sin(t * 3 + a.seed) * 0.12;
+      continue;
+    }
+    const dx = a.tx - a.group.position.x, dz = a.tz - a.group.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.12) {
+      const sp = (a.kind === 'rabbit' ? 1.6 : a.kind === 'goat' ? 0.9 : 0.55) * dt;
+      a.group.position.x += (dx / dist) * Math.min(sp, dist);
+      a.group.position.z += (dz / dist) * Math.min(sp, dist);
+      a.group.position.y = a.kind === 'rabbit' ? Math.abs(Math.sin(a.phase)) * 0.09 : 0;
+      a.group.rotation.y = Math.atan2(dx, dz);
+      a.phase += dt * (a.kind === 'rabbit' ? 15 : 9);
+      poseSmallWalk(a.rig, a.phase);
+    } else {
+      a.group.position.y = 0;
+      a.wait -= dt;
+      poseSmallIdle(a.rig, t, a);
+      if (a.wait <= 0) { const ang = Math.random() * Math.PI * 2, rr = Math.random() * a.r; a.tx = a.cx + Math.cos(ang) * rr; a.tz = a.cz + Math.sin(ang) * rr; a.wait = 1.5 + Math.random() * 4; }
+    }
+  }
 }
 
 // ================= PLANTATIONS RÉALISTES (une forme par culture) =================
@@ -2403,6 +2588,10 @@ function updatePenScale() {
 // ===== GRANDS CHAMPS (Laurent, 01/01/2027) : les gros animaux (moutons, cochons,
 // vaches, chevaux) vivent dans de grands champs construits, bien plus vastes que
 // l'enclos — l'enclos de base ne garde que les poules et les petits animaux. =====
+function smallSpeciesCap(kind) {
+  const per = { poulailler: 6, canard: 5, oies: 5, clapier: 8, pigeonnier: 8, chevrerie: 5 }[kind] || 5;
+  return (S.customBuildings || []).filter(b => b.kind === kind && b.state !== 'building').reduce((t, b) => t + per + ((b.level || 1) - 1) * 2, 0);
+}
 function pastureCapacity() {
   return (S.customBuildings || []).filter(b => b.kind === 'champ' && b.state === 'active')
     .reduce((t, b) => t + 6 + ((b.level || 1) - 1) * 2, 0);
@@ -2457,6 +2646,29 @@ function rebuildAnimalsVisual() {
     registerAnimal(am, sp.kind);
     animalsMeshGroup.add(holder);
   });
+
+  // Petites espèces : chacune dans SON bâtiment (poulailler, enclos à canards,
+  // clapier, pigeonnier, chèvrerie) — on les voit se promener dans leur enclos.
+  // Les poules sans poulailler restent visibles à l'enclos de base.
+  smallAnimalAgents.forEach(a => scene.remove(a.group));
+  smallAnimalAgents.length = 0;
+  const pens = [];
+  (S.customBuildings || []).filter(b => b.state !== 'building').forEach(b => {
+    const lv = b.level || 1;
+    if (b.kind === 'poulailler') pens.push({ kind: 'chicken', cx: b.x, cz: b.z, r: 1.6, left: 6 + (lv - 1) * 2 });
+    else if (b.kind === 'canard') pens.push({ kind: 'duck', cx: b.x, cz: b.z, r: 1.6, left: 5 + (lv - 1) * 2 });
+    else if (b.kind === 'oies') pens.push({ kind: 'goose', cx: b.x, cz: b.z, r: 1.6, left: 5 + (lv - 1) * 2 });
+    else if (b.kind === 'clapier') pens.push({ kind: 'rabbit', cx: b.x, cz: b.z, r: 1.5, left: 8 + (lv - 1) * 2 });
+    else if (b.kind === 'pigeonnier') pens.push({ kind: 'pigeon', cx: b.x, cz: b.z, r: 1.5, left: 8 + (lv - 1) * 2 });
+    else if (b.kind === 'chevrerie') pens.push({ kind: 'goat', cx: b.x, cz: b.z, r: 1.7, left: 5 + (lv - 1) * 2 });
+  });
+  pens.push({ kind: 'chicken', cx: farmGroup.position.x, cz: farmGroup.position.z, r: 1.7, left: 99 });
+  const counts = { chicken: f.chickens || 0, duck: f.ducks || 0, goose: f.geese || 0, rabbit: f.rabbits || 0, pigeon: f.pigeons || 0, goat: f.goats || 0 };
+  for (const pen of pens) {
+    const n = Math.min(counts[pen.kind] || 0, pen.left);
+    counts[pen.kind] -= n;
+    for (let i = 0; i < n; i++) spawnSmallAnimal(pen, i);
+  }
 }
 rebuildAnimalsVisual();
 
@@ -2489,7 +2701,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6], sniper: [3.0, 3.0, 6.4], grenade: [3.0, 3.0, 2.8], barbeles: [3.2, 3.2, 1.2], fosse: [3.4, 3.4, 1.2], sirene: [1.6, 1.6, 4.6] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6], sniper: [3.0, 3.0, 6.4], grenade: [3.0, 3.0, 2.8], barbeles: [3.2, 3.2, 1.2], fosse: [3.4, 3.4, 1.2], sirene: [1.6, 1.6, 4.6], poulailler: [4.6, 4.0, 2.6], canard: [4.6, 4.0, 2.4], oies: [4.6, 4.0, 2.6], clapier: [4.6, 4.0, 2.2], pigeonnier: [2.6, 2.6, 3.8], chevrerie: [5.0, 4.2, 2.8] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2932,6 +3144,74 @@ function buildCustomVisual(data) {
       [-0.45, 0.45].forEach(hx => { const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), M(0xffb300)); horn.rotation.z = hx > 0 ? -Math.PI / 2 : Math.PI / 2; horn.position.set(hx, 4.15, 0); g.add(horn); });
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0x881111, emissive: 0xff2222, emissiveIntensity: 1.6 })); lamp.position.y = 4.55; g.add(lamp);
       const sign = emojiSign('🚨', 0.8); sign.position.set(0, 5.2, 0); g.add(sign);
+    } else if (data.kind === 'poulailler') {
+      const house = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.15, 1.4), M(0xa4713d)); house.position.set(-0.9, 0.58, -0.9); g.add(house);
+      const roof = prismRoof(2.0, 0.7, 1.6, M(0x9c3d31)); roof.position.set(-0.9, 1.5, -0.9); g.add(roof);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.06), M(0x4e342e)); door.position.set(-0.9, 0.35, -0.16); g.add(door);
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.9), M(0x8a6a42)); ramp.position.set(-0.9, 0.18, 0.35); ramp.rotation.x = 0.35; g.add(ramp);
+      const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 6), M(0x8a6a42)); perch.rotation.z = Math.PI / 2; perch.position.set(0.9, 0.55, 0.6); g.add(perch);
+      [-1.55, 2.25].forEach(px => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.6, 0.09), M(0x8a6a42)); post.position.set(px, 0.3, 0.6); g.add(post); });
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.07, 10), M(0xd9b23a)); straw.position.set(0.7, 0.04, -0.7); g.add(straw);
+      const fenceM = M(0x8a6a42), wireM2 = M(0xb0bec5, 0.35);
+      const fc = [[-1.95, -1.95], [1.95, -1.95], [1.95, 1.95], [-1.95, 1.95]];
+      fc.forEach(([px, pz]) => { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.11), fenceM); pp.position.set(px, 0.48, pz); g.add(pp); });
+      for (let sd = 0; sd < 4; sd++) { const a = fc[sd], b = fc[(sd + 1) % 4]; [0.4, 0.8].forEach(h => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const wgeo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.025, 0.025), wireM2); wgeo.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2); wgeo.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(wgeo); }); }
+      const sign = emojiSign('🐔', 0.9); sign.position.set(-0.9, 2.3, -0.9); g.add(sign);
+    } else if (data.kind === 'canard') {
+      const pond = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.07, 14), M(0x7ec3e8, 0.25)); pond.position.set(0.6, 0.04, 0.5); g.add(pond);
+      [-1.2, -0.2, 0.8].forEach(px => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.09), M(0x8a6a42)); post.position.set(px, 0.5, -1.2); g.add(post); });
+      const roofS = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 1.1), M(0x9c3d31)); roofS.position.set(-0.2, 1.05, -1.2); roofS.rotation.z = 0.06; g.add(roofS);
+      const nest = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, 0.18, 9), M(0xd9b23a)); nest.position.set(-1.2, 0.09, 0.9); g.add(nest);
+      const fenceM = M(0x8a6a42), wireM2 = M(0xb0bec5, 0.35);
+      const fc = [[-1.95, -1.95], [1.95, -1.95], [1.95, 1.95], [-1.95, 1.95]];
+      fc.forEach(([px, pz]) => { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.11), fenceM); pp.position.set(px, 0.48, pz); g.add(pp); });
+      for (let sd = 0; sd < 4; sd++) { const a = fc[sd], b = fc[(sd + 1) % 4]; [0.4, 0.8].forEach(h => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const wgeo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.025, 0.025), wireM2); wgeo.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2); wgeo.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(wgeo); }); }
+      const sign = emojiSign('🦆', 0.9); sign.position.set(0, 1.9, 0); g.add(sign);
+    } else if (data.kind === 'oies') {
+      const house = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 1.3), M(0xb08954)); house.position.set(-0.8, 0.5, -1.0); g.add(house);
+      const roof = prismRoof(2.1, 0.65, 1.5, M(0x707a52)); roof.position.set(-0.8, 1.32, -1.0); g.add(roof);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.65, 0.06), M(0x4e342e)); door.position.set(-0.8, 0.33, -0.32); g.add(door);
+      [[0.9, 0.8], [1.4, 0.2], [0.5, 1.3]].forEach(([tx, tz]) => { const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 6), M(0x63913f)); tuft.position.set(tx, 0.2, tz); g.add(tuft); });
+      const trough = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 0.4), M(0x607d8b)); trough.position.set(1.0, 0.11, -0.9); g.add(trough);
+      const fenceM = M(0x8a6a42), wireM2 = M(0xb0bec5, 0.35);
+      const fc = [[-1.95, -1.95], [1.95, -1.95], [1.95, 1.95], [-1.95, 1.95]];
+      fc.forEach(([px, pz]) => { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.11), fenceM); pp.position.set(px, 0.48, pz); g.add(pp); });
+      for (let sd = 0; sd < 4; sd++) { const a = fc[sd], b = fc[(sd + 1) % 4]; [0.4, 0.8].forEach(h => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const wgeo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.025, 0.025), wireM2); wgeo.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2); wgeo.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(wgeo); }); }
+      const sign = emojiSign('🪿', 0.9); sign.position.set(-0.8, 2.1, -1.0); g.add(sign);
+    } else if (data.kind === 'clapier') {
+      [-1.3, 0, 1.3].forEach((hx, hi) => {
+        const hutch = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.75), M(0xa4713d)); hutch.position.set(hx, 0.55, -1.1); g.add(hutch);
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.04), M(0xb0bec5, 0.35)); wire.position.set(hx, 0.55, -0.71); g.add(wire);
+        const roof = prismRoof(1.2, 0.35, 0.9, M(0x9c3d31)); roof.position.set(hx, 1.03, -1.1); g.add(roof);
+        [-0.4, 0.4].forEach(lx => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.07), M(0x6d4c41)); leg.position.set(hx + lx, 0.14, -1.1); g.add(leg); });
+      });
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.07, 10), M(0xd9b23a)); straw.position.set(0.3, 0.04, 0.7); g.add(straw);
+      const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 6), M(0xe67e22)); carrot.rotation.x = 2.6; carrot.position.set(-0.8, 0.08, 0.9); g.add(carrot);
+      const fenceM = M(0x8a6a42), wireM2 = M(0xb0bec5, 0.35);
+      const fc = [[-1.8, -1.8], [1.8, -1.8], [1.8, 1.8], [-1.8, 1.8]];
+      fc.forEach(([px, pz]) => { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.11), fenceM); pp.position.set(px, 0.48, pz); g.add(pp); });
+      for (let sd = 0; sd < 4; sd++) { const a = fc[sd], b = fc[(sd + 1) % 4]; [0.4, 0.8].forEach(h => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const wgeo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.025, 0.025), wireM2); wgeo.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2); wgeo.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(wgeo); }); }
+      const sign = emojiSign('🐰', 0.9); sign.position.set(0, 1.8, -1.1); g.add(sign);
+    } else if (data.kind === 'pigeonnier') {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.85, 2.9, 10), M(0xb8ab90)); tower.position.y = 1.45; g.add(tower);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.85, 10), M(0x9c3d31)); roof.position.y = 3.32; g.add(roof);
+      const holeM = M(0x2e2118);
+      [[0, 2.5, 0.78], [0.55, 2.2, 0.55], [-0.55, 2.2, 0.55], [0.3, 2.75, 0.68], [-0.3, 2.75, 0.68], [0, 1.9, 0.82]].forEach(([hx, hy, hz]) => { const hole = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.06), holeM); hole.position.set(hx, hy, hz); hole.lookAt(hx * 3, hy, hz * 3); g.add(hole); });
+      [[-0.55, 2.15, 0.32], [0.45, 2.55, -0.2], [0.05, 2.95, 0.28], [-0.3, 2.5, 0.35]].forEach(([px, py, pz]) => { const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5), M(0x8a6a42)); perch.rotation.z = Math.PI / 2; perch.position.set(px, py - 0.18, pz); g.add(perch); });
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.8, 0.06), M(0x4e342e)); door.position.set(0, 0.4, 0.83); g.add(door);
+      const sign = emojiSign('🕊️', 0.9); sign.position.set(0, 4.1, 0); g.add(sign);
+    } else if (data.kind === 'chevrerie') {
+      [[-2.0, -1.5], [2.0, -1.5], [-2.0, 1.5], [2.0, 1.5]].forEach(([px, pz]) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.0, 0.13), M(0x8a6a42)); post.position.set(px, 1.0, pz); g.add(post); });
+      const roof = prismRoof(4.5, 1.0, 3.5, M(0x707a52)); roof.position.set(0, 2.5, 0); g.add(roof);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.1, 0.08), M(0xa4713d)); back.position.set(0, 0.55, -1.55); g.add(back);
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.4), M(0x6d4c41)); rack.position.set(-1.2, 0.45, -1.2); g.add(rack);
+      const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.1, 8), M(0xd9b23a)); hay.rotation.z = Math.PI / 2; hay.position.set(-1.2, 0.62, -1.2); g.add(hay);
+      const trough = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 0.4), M(0x607d8b)); trough.position.set(1.2, 0.11, 0.9); g.add(trough);
+      const fenceM = M(0x8a6a42), wireM2 = M(0xb0bec5, 0.35);
+      const fc = [[-2.1, -2.1], [2.1, -2.1], [2.1, 2.1], [-2.1, 2.1]];
+      fc.forEach(([px, pz]) => { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.11), fenceM); pp.position.set(px, 0.48, pz); g.add(pp); });
+      for (let sd = 0; sd < 4; sd++) { const a = fc[sd], b = fc[(sd + 1) % 4]; [0.4, 0.8].forEach(h => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const wgeo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.025, 0.025), wireM2); wgeo.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2); wgeo.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(wgeo); }); }
+      const sign = emojiSign('🐐', 0.9); sign.position.set(0, 3.3, 0); g.add(sign);
     } else if (data.kind === 'champ') {
     // GRAND CHAMP : vaste pâture clôturée (9,6 × 7,2 m) pour les gros animaux —
     // râtelier à foin, abreuvoir, abri ouvert, bottes de foin, enseigne 🐴 au portail.
@@ -3399,7 +3679,7 @@ function tickWildAnimals(dt) {
     wildAcc = 0;
     const h = new Date().getHours();
     const isNight = h >= 21 || h < 5;
-    const totalFarm = (S.farm.chickens || 0) + (S.farm.sheep || 0) + (S.farm.pigs || 0) + (S.farm.cows || 0) + (S.farm.horses || 0);
+    const totalFarm = (S.farm.chickens || 0) + (S.farm.ducks || 0) + (S.farm.geese || 0) + (S.farm.rabbits || 0) + (S.farm.pigeons || 0) + (S.farm.goats || 0) + (S.farm.sheep || 0) + (S.farm.pigs || 0) + (S.farm.cows || 0) + (S.farm.horses || 0);
     if (isNight && totalFarm > 0 && !wildAnimals.some(w => w.kind === 'wolf') && Math.random() < 0.30) {
       const n = 2 + Math.floor(Math.random() * 2);
       for (let i = 0; i < n; i++) spawnWild('wolf');
@@ -3476,6 +3756,11 @@ function tickWildAnimals(dt) {
           let victim = null;
           if (hasBuilding('grange')) { victim = '__grange__'; addLog('Village', '🏚️ Les loups repartent bredouilles : le bétail dort en sécurité dans la Grange fermée !'); }
           else if ((f.chickens || 0) > 0) { f.chickens--; victim = 'une poule'; }
+          else if ((f.ducks || 0) > 0) { f.ducks--; victim = 'un canard'; }
+          else if ((f.rabbits || 0) > 0) { f.rabbits--; victim = 'un lapin'; }
+          else if ((f.pigeons || 0) > 0) { f.pigeons--; victim = 'un pigeon'; }
+          else if ((f.geese || 0) > 0) { f.geese--; victim = 'une oie'; }
+          else if ((f.goats || 0) > 0) { f.goats--; victim = 'une chèvre'; }
           else if ((f.sheep || 0) > 0) { f.sheep--; victim = 'un mouton'; }
           else if ((f.pigs || 0) > 0) { f.pigs--; victim = 'un cochon'; }
           else if ((f.cows || 0) > 0) { f.cows--; victim = 'une vache'; }
@@ -3831,6 +4116,12 @@ function rollDailyPopulation() {
   if (!S.armorUp && (S.stock.cuir || 0) >= 3 && S.survivors.some(sv => sv.role === 'guard' && (!sv.stage || sv.stage === 'adulte'))) {
     S.stock.cuir -= 3; S.armorUp = true;
     addLog('Village', '🛡️ Armures de cuir renforcé cousues pour les gardes (3 🧥 Cuirs du Grenier) : leurs dégâts augmentent de 25 % pour toujours !');
+  }
+  // 🐰 Les lapins se reproduisent vite : +1 lapin certains matins s'il y a la place au Clapier.
+  if ((S.farm.rabbits || 0) >= 2 && (S.farm.rabbits || 0) < smallSpeciesCap('clapier') && Math.random() < 0.5) {
+    S.farm.rabbits++;
+    addLog('Élevage', '🐰 Les lapins se sont reproduits : +1 lapin au Clapier !');
+    rebuildAnimalsVisual();
   }
   const couples = [];
   const seenP = new Set();
@@ -4935,7 +5226,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture' || kind === 'sniper' || kind === 'grenade' || kind === 'barbeles' || kind === 'fosse') ? 3.4 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture' || kind === 'sniper' || kind === 'grenade' || kind === 'barbeles' || kind === 'fosse' || kind === 'poulailler' || kind === 'canard' || kind === 'oies' || kind === 'clapier' || kind === 'pigeonnier' || kind === 'chevrerie') ? 3.4 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -5011,7 +5302,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne' || buildKind === 'grange') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture' || buildKind === 'citerne' || buildKind === 'cloture' || buildKind === 'sniper' || buildKind === 'grenade' || buildKind === 'barbeles' || buildKind === 'fosse') ? 3.0 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne' || buildKind === 'grange') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture' || buildKind === 'citerne' || buildKind === 'cloture' || buildKind === 'sniper' || buildKind === 'grenade' || buildKind === 'barbeles' || buildKind === 'fosse' || buildKind === 'poulailler' || buildKind === 'canard' || buildKind === 'oies' || buildKind === 'clapier' || buildKind === 'chevrerie') ? 3.0 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -5478,6 +5769,30 @@ function openInspector(d) {
       acts.appendChild(mkBtn('+ Cochon (55🪙) 🍖', () => { if (S.gold < 55 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 55; f2.pigs++; save(); rebuildAnimalsVisual(); openInspector(d); }));
       acts.appendChild(mkBtn('+ Vache (95🪙, 5⚙️) 🥛', () => { if (S.gold < 95 || S.scrap < 5 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 95; S.scrap -= 5; f2.cows++; save(); rebuildAnimalsVisual(); openInspector(d); }));
       acts.appendChild(mkBtn('+ Cheval (120🪙, 8⚙️) 💩', () => { if (S.gold < 120 || S.scrap < 8 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 120; S.scrap -= 8; f2.horses++; save(); rebuildAnimalsVisual(); openInspector(d); }));
+    } else if (b.kind === 'poulailler') {
+      const cap = smallSpeciesCap('poulailler'), n = S.farm.chickens || 0;
+      desc.textContent = `🐔 Poulailler : tes poules vivent ICI, bien visibles dans leur parcours — elles picorent, se promènent et pondent des 🥚 Œufs (elles mangent blé/maïs au Grenier). ${n} poule(s) au village, ${cap} place(s) dans tes poulaillers. Sans poulailler, les poules restent à l'enclos de base.`;
+      acts.appendChild(mkBtn('+ Poule (25🪙) 🥚', () => { if (S.gold < 25 || (S.farm.chickens || 0) >= smallSpeciesCap('poulailler')) return; S.gold -= 25; S.farm.chickens = (S.farm.chickens || 0) + 1; save(); rebuildAnimalsVisual(); openInspector(d); addLog('Élevage', '🐔 Une poule rejoint le poulailler !'); }));
+    } else if (b.kind === 'canard') {
+      const cap = smallSpeciesCap('canard'), n = S.farm.ducks || 0;
+      desc.textContent = `🦆 Enclos à canards : une petite mare, un abri, et tes canards qui barbotent et se promènent — ils pondent des 🥚 Œufs (ils mangent du blé au Grenier). ${n} canard(s), ${cap} place(s).`;
+      acts.appendChild(mkBtn('+ Canard (35🪙) 🥚', () => { if (S.gold < 35 || (S.farm.ducks || 0) >= smallSpeciesCap('canard')) return; S.gold -= 35; S.farm.ducks = (S.farm.ducks || 0) + 1; save(); rebuildAnimalsVisual(); openInspector(d); addLog('Élevage', '🦆 Un canard rejoint la mare !'); }));
+    } else if (b.kind === 'oies') {
+      const cap = smallSpeciesCap('oies'), n = S.farm.geese || 0;
+      desc.textContent = `🪿 Enclos à oies : grandes, blanches et bruyantes — tes oies se promènent fièrement, pondent des 🥚 Œufs et donnent parfois de la 🍖 Viande (elles mangent de l'orge au Grenier). ${n} oie(s), ${cap} place(s).`;
+      acts.appendChild(mkBtn('+ Oie (45🪙) 🥚', () => { if (S.gold < 45 || (S.farm.geese || 0) >= smallSpeciesCap('oies')) return; S.gold -= 45; S.farm.geese = (S.farm.geese || 0) + 1; save(); rebuildAnimalsVisual(); openInspector(d); addLog('Élevage', '🪿 Une oie rejoint l’enclos !'); }));
+    } else if (b.kind === 'clapier') {
+      const cap = smallSpeciesCap('clapier'), n = S.farm.rabbits || 0;
+      desc.textContent = `🐰 Clapier à lapins : des huttes, de la paille, et tes lapins qui sautillent partout — ils donnent de la 🍖 Viande et parfois du 🧥 Cuir (ils mangent des carottes). Et ils se reproduisent tout seuls quand il y a de la place ! ${n} lapin(s), ${cap} place(s).`;
+      acts.appendChild(mkBtn('+ Lapin (20🪙) 🍖', () => { if (S.gold < 20 || (S.farm.rabbits || 0) >= smallSpeciesCap('clapier')) return; S.gold -= 20; S.farm.rabbits = (S.farm.rabbits || 0) + 1; save(); rebuildAnimalsVisual(); openInspector(d); addLog('Élevage', '🐰 Un lapin rejoint le clapier !'); }));
+    } else if (b.kind === 'pigeonnier') {
+      const cap = smallSpeciesCap('pigeonnier'), n = S.farm.pigeons || 0;
+      desc.textContent = `🕊️ Pigeonnier : la tour aux trous — une partie de tes pigeons se perche dessus, les autres roucoulent au sol. Ils donnent de la 🍖 Viande fine (ils mangent du maïs au Grenier). ${n} pigeon(s), ${cap} place(s).`;
+      acts.appendChild(mkBtn('+ Pigeon (15🪙) 🍖', () => { if (S.gold < 15 || (S.farm.pigeons || 0) >= smallSpeciesCap('pigeonnier')) return; S.gold -= 15; S.farm.pigeons = (S.farm.pigeons || 0) + 1; save(); rebuildAnimalsVisual(); openInspector(d); addLog('Élevage', '🕊️ Un pigeon rejoint le pigeonnier !'); }));
+    } else if (b.kind === 'chevrerie') {
+      const cap = smallSpeciesCap('chevrerie'), n = S.farm.goats || 0;
+      desc.textContent = `🐐 Chèvrerie : abri ouvert, râtelier de foin, et tes chèvres qui broutent et gambadent — elles donnent du 🥛 Lait (elles mangent de l'orge au Grenier). ${n} chèvre(s), ${cap} place(s).`;
+      acts.appendChild(mkBtn('+ Chèvre (60🪙) 🥛', () => { if (S.gold < 60 || (S.farm.goats || 0) >= smallSpeciesCap('chevrerie')) return; S.gold -= 60; S.farm.goats = (S.farm.goats || 0) + 1; save(); rebuildAnimalsVisual(); openInspector(d); addLog('Élevage', '🐐 Une chèvre rejoint la chèvrerie !'); }));
     } else if (b.kind === 'market') {
       desc.textContent = 'Ton étal de marché : les ventes du Grenier se font au plein prix, et le Marchand (métier) ajoutera +25 %. Le Marchand vend aussi TOUT SEUL les surplus du Grenier (petites quantités, toutes les ~15 s) en gardant toujours les réserves : nourriture du village, nourriture des animaux et ingrédients. Il ne vendra jamais de quoi affamer le camp.';
       acts.appendChild(mkBtn('🧺 Ouvrir le Grenier (vendre)', () => { openGrenierInspector(); }, 'btn-g'));
@@ -6628,6 +6943,11 @@ function loop(now) {
   prodTick('cochon', f.pigs, 90, [[['carottes', 1]], [['pdt', 1]]], 'des carottes ou des pommes de terre', () => { S.stock.viande = (S.stock.viande || 0) + 1; });
   prodTick('vache', f.cows, 90, [[['orge', 2]]], "de l'orge", () => { S.stock.lait = (S.stock.lait || 0) + 2; });
   prodTick('cheval', f.horses, 120, [[['orge', 1]]], "de l'orge", () => { S.stock.fumier = (S.stock.fumier || 0) + 1; });
+  prodTick('canard', f.ducks || 0, 50, [[['ble', 1]]], 'du blé', () => { S.stock.oeufs = (S.stock.oeufs || 0) + 1; });
+  prodTick('oie', f.geese || 0, 70, [[['orge', 1]]], "de l'orge", () => { S.stock.oeufs = (S.stock.oeufs || 0) + 1; if (Math.random() < 0.3) S.stock.viande = (S.stock.viande || 0) + 1; });
+  prodTick('lapin', f.rabbits || 0, 40, [[['carottes', 1]]], 'des carottes', () => { S.stock.viande = (S.stock.viande || 0) + 1; if (Math.random() < 0.25) S.stock.cuir = (S.stock.cuir || 0) + 1; });
+  prodTick('pigeon', f.pigeons || 0, 60, [[['mais', 1]]], 'du maïs', () => { S.stock.viande = (S.stock.viande || 0) + 1; });
+  prodTick('chevre', f.goats || 0, 80, [[['orge', 1]]], "de l'orge", () => { S.stock.lait = (S.stock.lait || 0) + 1; });
 
   customRuntime.forEach((rt) => {
     const { data, group, plant } = rt;
@@ -6870,6 +7190,7 @@ function loop(now) {
 
   tickWildAnimals(dt);
   updateAnimalPoses(dt, now);
+  updateSmallAnimals(dt, now);
 
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
