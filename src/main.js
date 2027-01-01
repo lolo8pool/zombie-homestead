@@ -830,13 +830,14 @@ function addWallSegment(x, z, len, rotY) {
   scene.add(g);
 }
 
-addWallSegment(0, -10, 24, 0);
-addWallSegment(-12, 0, 20, Math.PI / 2);
-addWallSegment(12, 0, 20, Math.PI / 2);
-addWallSegment(-6.5, 10, 11, 0);
-addWallSegment(7.5, 10, 9, 0);
+// ANCIEN MUR MÉTALLIQUE RETIRÉ (01/01/2027) : le jeu d'origine avait une clôture en
+// panneaux grillagés autour du camp, ajoutée directement à la scène. Quand la palissade
+// en bois a été construite par-dessus, ce vieux mur est resté — invisible au milieu des
+// planches côté camp, mais il barrait toujours le passage vers les lots défrichés
+// (c'est lui que Laurent voyait « entre les 2 »). La palissade en bois est désormais
+// la seule barrière du camp. On garde seulement les deux piliers de la porte.
 
-[-1, 3].forEach((gx) => {
+[-2.1, 2.1].forEach((gx) => {
   const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), postMat);
   pillar.position.set(gx, 1.5, 10);
   pillar.castShadow = true;
