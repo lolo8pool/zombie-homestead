@@ -742,7 +742,7 @@ for (let i = 0; i < 12; i++) {
 
 // Nuages qui dérivent lentement dans le ciel.
 const clouds = [];
-const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x8fa5bd, emissiveIntensity: 0.45, roughness: 1, transparent: true, opacity: 0.95 });
 for (let i = 0; i < 7; i++) {
   const cl = new THREE.Group();
   const n = 3 + Math.floor(rand() * 3);
