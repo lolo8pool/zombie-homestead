@@ -2032,6 +2032,10 @@ function buildPalissade() {
     segs.push([12.5, -6, 20.5, -6], [20.5, 6, 12.5, 6]);
     if (!lotCleared('berge')) segs.push([20.5, -6, 20.5, 6]);
   }
+  if (lotCleared('bois')) {
+    segs.push([-20.5, -6, -12.5, -6], [-20.5, 6, -12.5, 6]);
+    if (!lotCleared('usine')) segs.push([-20.5, -6, -20.5, 6]);
+  }
   if (lotCleared('berge')) segs.push([21, -6, 29, -6], [29, -6, 29, 6], [29, 6, 21, 6]);
   if (lotCleared('bois')) {
     segs.push([-20.5, -6, -12.5, -6], [-20.5, 6, -12.5, 6]);
@@ -2437,17 +2441,8 @@ function buildLotVisuals() {
     const label = makeLotLabel(def.name, cleared ? '✅ Défriché — constructible' : owned ? `⛏️ Défrichage ${Math.floor(owned.progress || 0)}%` : lotReqMet(def) ? `💰 ${def.price}🪙 — onglet Village` : `🔒 ${def.reqLabel}`);
     label.position.set(cx, 0.07, cz);
     lotGroup.add(label);
-    if (cleared) {
-      // La palissade s'étend autour du lot défriché.
-      const fenceMatLot = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
-      const segL = (len, x, z, rot) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 0.2), fenceMatLot);
-        m.position.set(x, 0.4, z); m.rotation.y = rot; m.castShadow = true;
-        lotGroup.add(m);
-      };
-      segL(w, cx, r.z0, 0); segL(w, cx, r.z1, 0);
-      segL(d, r.x0, cz, Math.PI / 2); segL(d, r.x1, cz, Math.PI / 2);
-    }
+    // Pas de clôture ici : c'est buildPalissade() qui dessine l'anneau autour des lots défrichés.
+    // (L'ancienne clôture simplifiée en plus créait un doublon qui se chevauchait avec la palissade.)
   });
   scene.add(lotGroup);
 }
