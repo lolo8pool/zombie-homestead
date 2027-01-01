@@ -414,11 +414,21 @@ const TREE_SPOTS = [
 // La rivière derrière le camp (au nord) : source d'eau brute à purifier (Étape 6).
 const river = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 5.5),
-  new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.88 })
+  new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.15, metalness: 0.15, transparent: true, opacity: 0.93 })
 );
 river.rotation.x = -Math.PI / 2;
 river.position.set(0, 0.02, -15.5);
 scene.add(river);
+// Reflets qui défilent sur l'eau pour donner le courant
+const riverFlow = [];
+const flowMat = new THREE.MeshBasicMaterial({ color: 0xbfe3f2, transparent: true, opacity: 0.32 });
+for (let i = 0; i < 7; i++) {
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(3 + (i % 3) * 1.6, 0.16), flowMat);
+  f.rotation.x = -Math.PI / 2;
+  f.position.set(-60 + i * 18, 0.035, -13.6 - (i % 4));
+  scene.add(f);
+  riverFlow.push(f);
+}
 const riverBank = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 1.2),
   new THREE.MeshStandardMaterial({ color: 0x8a7a56, roughness: 1 })
@@ -534,6 +544,27 @@ for (let i = 0; i < 22; i++) {
   bush.scale.y = 0.7;
   bush.castShadow = true;
   scene.add(bush);
+}
+// Touffes d'herbe et nuances de sol : un sol vivant plutôt qu'un aplat vert
+const tuftMats = [0x55763c, 0x648a46, 0x48652f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+for (let i = 0; i < 170; i++) {
+  const inCamp = i < 110;
+  const x = inCamp ? (rand() * 2 - 1) * 11.4 : (rand() * 2 - 1) * 30;
+  const z = inCamp ? (rand() * 2 - 1) * 9.4 : (rand() * 2 - 1) * 24;
+  if (!inCamp && Math.abs(x) < 13 && Math.abs(z) < 11) continue;
+  if (z < -11.8 && z > -19.2) continue;
+  const t = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34 + rand() * 0.2, 5), tuftMats[i % 3]);
+  t.position.set(x, 0.2, z);
+  t.rotation.z = (rand() - 0.5) * 0.35;
+  scene.add(t);
+}
+const patchMats = [0x546e3e, 0x677c49, 0x5d7245].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+for (let i = 0; i < 12; i++) {
+  const p = new THREE.Mesh(new THREE.CircleGeometry(1 + rand() * 1.8, 10), patchMats[i % 3]);
+  p.rotation.x = -Math.PI / 2;
+  p.position.set((rand() * 2 - 1) * 10, 0.045, (rand() * 2 - 1) * 8.6);
+  p.receiveShadow = true;
+  scene.add(p);
 }
 
 const buildGround = new THREE.Mesh(
@@ -1197,6 +1228,101 @@ function makeAnimal(kind) {
   return g;
 }
 
+// ================= PLANTATIONS RÉALISTES (une forme par culture) =================
+function makeCropVisual(cropKey) {
+  const g = new THREE.Group();
+  g.userData.cropKey = cropKey;
+  const M = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const leaf = M(0x4e7d32), leafLight = M(0x63913f), stem = M(0x5d8a3c);
+  const spots = [[-0.45, -0.4], [0.45, -0.4], [-0.45, 0.4], [0.45, 0.4], [0, 0]];
+  const ballAt = (mat, s, x, y, z, sy = 0.75) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 7), mat);
+    m.position.set(x, y, z); m.scale.y = sy; m.castShadow = true;
+    g.add(m); return m;
+  };
+  if (cropKey === 'ble' || cropKey === 'orge') {
+    const stalkM = M(cropKey === 'ble' ? 0xd9a83c : 0xb9ac4e, 0.85);
+    const earM = M(cropKey === 'ble' ? 0xe3b84e : 0xcabd60, 0.85);
+    for (let i = 0; i < 9; i++) {
+      const x = -0.6 + (i % 3) * 0.6, z = -0.5 + Math.floor(i / 3) * 0.5;
+      for (let k = 0; k < 3; k++) {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 1.05, 5), stalkM);
+        st.position.set(x + (k - 1) * 0.07, 0.52, z + (k % 2) * 0.06);
+        st.rotation.z = (k - 1) * 0.06;
+        g.add(st);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 8), earM);
+        ear.scale.y = 2.4;
+        ear.position.set(x + (k - 1) * 0.1, 1.12, z + (k % 2) * 0.06);
+        g.add(ear);
+      }
+    }
+  } else if (cropKey === 'mais') {
+    spots.forEach(([x, z]) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.7, 6), stem);
+      st.position.set(x, 0.85, z); st.castShadow = true;
+      g.add(st);
+      for (let k = 0; k < 4; k++) {
+        const lf = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.02), leaf);
+        lf.position.set(x + Math.sin(k * 1.7) * 0.16, 0.6 + k * 0.3, z + Math.cos(k * 1.7) * 0.16);
+        lf.rotation.set(0.7, k * 1.7, 0);
+        g.add(lf);
+      }
+      const cob = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.3, 7), M(0xf2c93c, 0.8));
+      cob.position.set(x + 0.13, 1.05, z); cob.rotation.z = 0.5;
+      g.add(cob);
+    });
+  } else if (cropKey === 'tomates') {
+    const fruitM = M(0xd63c2a, 0.5);
+    spots.slice(0, 4).forEach(([x, z]) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.8, 6), stem);
+      st.position.set(x, 0.4, z);
+      g.add(st);
+      ballAt(leaf, 0.34, x, 0.72, z);
+      ballAt(leafLight, 0.26, x + 0.14, 0.9, z + 0.08);
+      [[0.2, 0.62, 0.14], [-0.18, 0.55, 0.1], [0.05, 0.8, -0.18]].forEach(([fx, fy, fz]) => ballAt(fruitM, 0.085, x + fx, fy, z + fz, 1));
+    });
+  } else if (cropKey === 'carottes') {
+    const carrotM = M(0xe07b2a, 0.7);
+    spots.forEach(([x, z]) => {
+      ballAt(M(0x6b4a2c, 1), 0.3, x, 0.06, z, 0.45);
+      for (let k = 0; k < 4; k++) {
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.42, 5), leafLight);
+        top.position.set(x + (k - 1.5) * 0.06, 0.3, z + ((k % 2) - 0.5) * 0.08);
+        top.rotation.z = (k - 1.5) * 0.18;
+        g.add(top);
+      }
+      ballAt(carrotM, 0.07, x, 0.14, z, 0.8);
+    });
+  } else if (cropKey === 'pdt') {
+    spots.forEach(([x, z]) => {
+      ballAt(M(0x6b4a2c, 1), 0.34, x, 0.05, z, 0.4);
+      ballAt(leaf, 0.3, x, 0.34, z);
+      ballAt(leafLight, 0.22, x + 0.15, 0.46, z + 0.1);
+    });
+  } else if (cropKey === 'courges') {
+    spots.slice(0, 3).forEach(([x, z], i) => {
+      ballAt(leaf, 0.42, x, 0.2, z, 0.4);
+      ballAt(leafLight, 0.34, x + 0.2, 0.24, z + 0.15, 0.4);
+      if (i < 2) ballAt(M(0xe07b2a, 0.65), 0.21, x + 0.25, 0.14, z - 0.15, 0.85);
+    });
+  } else {
+    spots.forEach(([x, z]) => {
+      ballAt(leafLight, 0.24, x, 0.14, z, 0.6);
+      ballAt(M(0x8fbf5a, 0.85), 0.17, x + 0.05, 0.2, z + 0.04, 0.65);
+    });
+  }
+  return g;
+}
+
+function swapCropVisual(parentGroup, oldPlant, cropKey) {
+  if (oldPlant) parentGroup.remove(oldPlant);
+  const np = makeCropVisual(cropKey);
+  np.position.y = 0.24;
+  np.scale.set(0.01, 0.01, 0.01);
+  parentGroup.add(np);
+  return np;
+}
+
 function buildSurvivors() {
   survivorAgents.forEach(a => scene.remove(a.group));
   survivorAgents.length = 0;
@@ -1299,8 +1425,8 @@ S.plots.forEach((p, i) => {
   const soilMat = new THREE.MeshStandardMaterial({ color: p.unlocked ? 0x4b3523 : 0x2a3126 });
   const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), soilMat);
   soil.position.y = 0.12; soil.receiveShadow = true;
-  const plant = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
-  plant.position.y = 0.48; plant.scale.set(0.01, 0.01, 0.01);
+  const plant = makeCropVisual(p.crop || 'salades');
+  plant.position.y = 0.24; plant.scale.set(0.01, 0.01, 0.01);
   g.add(soil, plant);
   const label = makeLabel(2.7);
   label.position.y = 1.65;
@@ -1428,8 +1554,8 @@ function buildCustomVisual(data) {
   if (data.kind === 'plot') {
     const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
     soil.position.y = 0.12; soil.receiveShadow = true;
-    plant = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 6), new THREE.MeshStandardMaterial({ color: 0x6ab04c }));
-    plant.position.y = 0.48; plant.scale.set(0.01, 0.01, 0.01);
+    plant = makeCropVisual(data.crop || 'salades');
+    plant.position.y = 0.24; plant.scale.set(0.01, 0.01, 0.01);
     g.add(soil, plant);
   } else if (data.kind === 'farm') {
     const floor = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a422c, roughness: 0.95 }));
@@ -3170,13 +3296,17 @@ function syncHud() {
   }
 
   S.plots.forEach((p, i) => {
-    const pl = plotMeshes[i]?.plant;
+    const pm = plotMeshes[i];
+    if (!pm) return;
+    if (pm.plant && pm.plant.userData.cropKey !== (p.crop || 'salades')) {
+      pm.plant = swapCropVisual(pm.g, pm.plant, p.crop || 'salades');
+    }
+    const pl = pm.plant;
     if (!pl) return;
     if (!p.unlocked || p.state === 'empty') pl.scale.set(0.01, 0.01, 0.01);
     else {
       const s = (0.45 + p.progress * 0.9) * (1 + ((p.sizeLv || 1) - 1) * 0.18);
-      pl.scale.set(s, s * 0.8, s);
-      pl.material.color.setHex(p.state === 'ready' ? 0xe6952e : 0x5da83c);
+      pl.scale.set(s, s, s);
     }
   });
 }
@@ -3545,10 +3675,12 @@ function loop(now) {
         data.progress = Math.min(1, (data.progress || 0) + (dt * growthMul()) / (CROPS[data.crop]?.grow || 45));
         if (data.progress >= 1) data.state = 'ready';
       }
-      if (plant) {
+      if (plant && plant.userData.cropKey !== (data.crop || 'salades')) {
+        rt.plant = swapCropVisual(group, plant, data.crop || 'salades');
+      }
+      if (rt.plant) {
         const s = 0.45 + (data.progress || 0) * 0.9;
-        plant.scale.set(s, s * 0.8, s);
-        plant.material.color.setHex(data.state === 'ready' ? 0xe6952e : 0x5da83c);
+        rt.plant.scale.set(s, s, s);
       }
     } else if (data.kind === 'farm') {
       if (!movePaused) data.progress = (data.progress || 0) + dt * 0.04 * farmBonus * (1 + 0.25 * (bLevel(data) - 1));
@@ -3697,6 +3829,7 @@ function loop(now) {
     }
   }
 
+  riverFlow.forEach((f, i) => { f.position.x += dt * (0.7 + (i % 3) * 0.25); if (f.position.x > 70) f.position.x = -70; });
   controls.update();
   renderer.render(scene, camera);
 
