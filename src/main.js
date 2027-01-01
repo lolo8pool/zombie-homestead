@@ -347,7 +347,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-00h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-00h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -580,7 +580,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/02-00h15';
+const BUILD_TAG = 'v01/02-00h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2783,7 +2783,10 @@ function buildCustomVisual(data) {
   let plant = null, light = null, blades = null;
   const label = makeLabel(3.6);
   label.position.y = data.kind === 'sniper' ? 7.6 : data.kind === 'watchtower' ? 7.0 : data.kind === 'turret' ? 3.6 : data.kind === 'plot' || data.kind === 'farm' || data.kind === 'champ' ? 2.2 : 3.2;
-  g.add(label);
+  // Pas d'étiquette flottante sur les chemins décoratifs (demande de Laurent :
+  // « faut pas qu'il y ait écrit chemin etc… c'est moche ») — une allée se
+  // fond dans le décor, elle ne porte pas un panneau.
+  if (data.kind !== 'chemin' && data.kind !== 'dalle') g.add(label);
 
   if (data.kind === 'plot') {
     const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
@@ -3152,7 +3155,7 @@ function buildCustomVisual(data) {
     } else if (data.kind === 'chemin') {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.07, 2.6), new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xa8845c, roughness: 1 }));
       tile.position.y = 0.035; tile.receiveShadow = true; g.add(tile);
-      [[-0.8, 0.6], [0.7, -0.5], [0.2, 0.9]].forEach(([px, pz]) => { const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), M(0x8d8578)); st.scale.y = 0.5; st.position.set(px, 0.08, pz); g.add(st); });
+      [[-0.8, 0.6], [0.7, -0.5], [0.2, 0.9]].forEach(([px, pz]) => { const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), M(0x77694f)); st.scale.y = 0.5; st.position.set(px, 0.08, pz); g.add(st); });
     } else if (data.kind === 'dalle') {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, 2.6), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8d2c2, roughness: 0.85 }));
       tile.position.y = 0.045; tile.receiveShadow = true; g.add(tile);
@@ -4922,6 +4925,17 @@ function inClearedLot(x, z) {
   });
 }
 function clearedLotCount() { return S.lots.filter(l => l.state === 'cleared').length; }
+// Version « un seul terrain » : dans un lot défriché, on construit presque
+// jusqu'au bord (marge 0,15 m au lieu de 0,8 m) — camp + lots achetés forment
+// une seule surface, sans effet « cases » aux frontières.
+function inOwnedLotSoft(x, z) {
+  return LOT_DEFS.some(def => {
+    const l = lotState(def.id);
+    if (!l || l.state !== 'cleared') return false;
+    const r = def.rect;
+    return x >= r.x0 + 0.15 && x <= r.x1 - 0.15 && z >= r.z0 + 0.15 && z <= r.z1 - 0.15;
+  });
+}
 
 let lotGroup = null;
 let lotGroundMeshes = []; // sols des lots cliquables (achat direct au clic) — nettoyés à chaque reconstruction
@@ -4988,7 +5002,10 @@ function buildLotVisuals() {
       const tex = grassTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(d / 6)));
       groundMat = new THREE.MeshStandardMaterial({ map: tex, color: 0x9aa87c, roughness: 1 });
     }
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, d), groundMat);
+    // Lot défriché : la pelouse déborde de 0,25 m de chaque côté pour
+    // recouvrir la bande entre lots voisins achetés — une seule pelouse
+    // continue, zéro couture visible.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(cleared ? w + 0.5 : w, cleared ? d + 0.5 : d), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(cx, 0.03, cz);
     ground.receiveShadow = true;
@@ -5251,7 +5268,17 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const maxX = 9.8 + (S.campLv - 1) * 2.5;
   const maxZ = 8.2 + (S.campLv - 1) * 2.0;
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
-  if (!inCamp && !inClearedLot(x, z)) return false;
+  // UN SEUL TERRAIN (demande de Laurent : « quand on a acheté les lots, il n'y
+  // a plus de cases mais un seul terrain pour construire ») : le camp et les
+  // lots défrichés forment une seule surface. Les chemins peuvent en plus
+  // enjamber la petite bande entre deux terrains achetés voisins — sinon la
+  // route se retrouvait coupée à chaque frontière de lot.
+  const inGround = (px, pz) => (Math.abs(px) <= maxX && Math.abs(pz) <= maxZ) || inOwnedLotSoft(px, pz);
+  if (!inGround(x, z)) {
+    const isPathKind = kind === 'chemin' || kind === 'dalle' || kind === 'road';
+    const bridge = isPathKind && ((inGround(x - 0.8, z) && inGround(x + 0.8, z)) || (inGround(x, z - 0.8) && inGround(x, z + 0.8)));
+    if (!bridge) return false;
+  }
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
   const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture' || kind === 'sniper' || kind === 'grenade' || kind === 'barbeles' || kind === 'fosse' || kind === 'poulailler' || kind === 'canard' || kind === 'oies' || kind === 'clapier' || kind === 'pigeonnier' || kind === 'chevrerie') ? 3.4 : 2.0;
   // Les chemins décoratifs sont à part : ils ne bloquent AUCUN bâtiment (on
