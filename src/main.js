@@ -30,6 +30,7 @@ const BUILD_COSTS = {
   solaire:      { gold: 100, scrap: 15, wood: 0,  label: 'Panneau solaire', refundGold: 50, refundScrap: 6 },
   eolienne:     { gold: 140, scrap: 20, wood: 10, label: 'Éolienne',        refundGold: 70, refundScrap: 8, refundWood: 4 },
   batterie:     { gold: 80,  scrap: 20, wood: 0,  label: 'Batterie',        refundGold: 40, refundScrap: 8 },
+  road:         { gold: 10,  scrap: 0,  wood: 2,  label: 'Route',           refundGold: 4,  refundScrap: 0, refundWood: 1 },
 };
 
 const ROLE_LABELS = {
@@ -140,6 +141,7 @@ app.innerHTML = `
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
+      <button id="moveToggleBtn" class="btn">✥ Déplacer</button>
       <button id="waveBtn" class="btn btn-r">🧟 Attaque test</button>
       <button id="eatBtn" class="btn btn-g">Manger (Grenier → +25❤️)</button>
       <button id="repairBtn" class="btn">Réparer (-25🪙 → +50🛡️)</button>
@@ -179,6 +181,7 @@ app.innerHTML = `
     <button class="build-item" data-build="solaire">☀️ Panneau solaire (100🪙, 15⚙️)</button>
     <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
     <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
+    <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -287,7 +290,8 @@ const defaultState = () => ({
   pendingArrival: null, lastArrivalDay: 0,
   dogs: [], palissade: { level: 1 }, dogsHungry: false,
   wood: 20, village: {}, quests: null,
-  water: { brute: 15, potable: 20 }, energy: { stock: 20 }, energyNet: 0, weather: 'Soleil', weatherDay: 0, thirst: false
+  water: { brute: 15, potable: 20 }, energy: { stock: 20 }, energyNet: 0, weather: 'Soleil', weatherDay: 0, thirst: false,
+  lots: [], bridge: false
 });
 
 let S;
@@ -324,6 +328,8 @@ try {
   if (!S.weather) S.weather = 'Soleil';
   if (!S.weatherDay) S.weatherDay = 0;
   if (S.thirst === undefined) S.thirst = false;
+  if (!Array.isArray(S.lots)) S.lots = [];
+  if (S.bridge === undefined) S.bridge = false;
 } catch {
   S = defaultState();
 }
@@ -424,7 +430,7 @@ TREE_SPOTS.forEach((sp, i) => {
 });
 
 const buildGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(34, 28),
+  new THREE.PlaneGeometry(76, 64),
   new THREE.MeshBasicMaterial({ visible: false })
 );
 buildGround.rotation.x = -Math.PI / 2;
@@ -1111,6 +1117,12 @@ function buildCustomVisual(data) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.22, 0.92), new THREE.MeshStandardMaterial({ color: 0x53d769, emissive: 0x1d7a2e, emissiveIntensity: 0.7 }));
     strip.position.y = 0.95;
     g.add(boxBat, strip);
+  } else if (data.kind === 'road') {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 2.3), new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 1 }));
+    slab.position.y = 0.035; slab.receiveShadow = true;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.075, 2.3), new THREE.MeshStandardMaterial({ color: 0x9a917e, roughness: 1 }));
+    line.position.y = 0.038;
+    g.add(slab, line);
   }
 
   scene.add(g);
@@ -1378,7 +1390,7 @@ function tickNeeds() {
 }
 
 // ================= DÉFENSES : PALISSADE, CHIENS (Étape 4) =================
-function maxDef() { return ([0, 150, 250, 350][S.palissade?.level || 1] || 150) + (S.village?.cloture ? 50 : 0); }
+function maxDef() { return ([0, 150, 250, 350][S.palissade?.level || 1] || 150) + (S.village?.cloture ? 50 : 0) + clearedLotCount() * 25; }
 const PALISSADE_UPGRADES = { 1: { gold: 150, scrap: 30, label: 'Bois renforcé' }, 2: { gold: 300, scrap: 60, label: 'Pierre et métal' } };
 
 let palissadeGroup = null;
@@ -1555,6 +1567,8 @@ function openVillageInspector() {
     }
     acts.appendChild(row);
   });
+
+  renderLotsSection(acts);
 }
 
 // ================= EAU & ÉNERGIE (Étape 6) =================
@@ -1660,6 +1674,160 @@ function openWaterInspector() {
   });
 }
 
+// ================= LOTS DE TERRAIN, PONT, ROUTES (Étape 7) =================
+const LOT_DEFS = [
+  { id: 'pre',   name: 'Pré du Levant',   price: 150, req: null,     reqLabel: 'Collé à la palissade du camp',        rect: { x0: 12.5,  z0: -6, x1: 20.5,  z1: 6 } },
+  { id: 'bois',  name: 'Bois du Couchant', price: 250, req: null,    reqLabel: 'Collé à la palissade du camp',        rect: { x0: -20.5, z0: -6, x1: -12.5, z1: 6 } },
+  { id: 'berge', name: 'Berge aux Saules', price: 400, req: 'pre',   reqLabel: 'Achetez d\'abord le Pré du Levant',   rect: { x0: 21,    z0: -6, x1: 29,    z1: 6 } },
+  { id: 'usine', name: 'Vieille Usine',    price: 600, req: 'bois',  reqLabel: 'Achetez d\'abord le Bois du Couchant', rect: { x0: -29,   z0: -6, x1: -21,   z1: 6 } },
+  { id: 'rive',  name: 'Rive Nord',        price: 900, req: 'bridge', reqLabel: 'Construisez d\'abord le Pont',       rect: { x0: -8,    z0: -24, x1: 8,    z1: -19 } },
+];
+function lotState(id) { return S.lots.find(l => l.id === id) || null; }
+function lotReqMet(def) {
+  if (!def.req) return true;
+  if (def.req === 'bridge') return !!S.bridge;
+  const r = lotState(def.req);
+  return !!r && r.state === 'cleared';
+}
+function inClearedLot(x, z) {
+  return LOT_DEFS.some(def => {
+    const l = lotState(def.id);
+    if (!l || l.state !== 'cleared') return false;
+    const r = def.rect;
+    return x >= r.x0 + 0.8 && x <= r.x1 - 0.8 && z >= r.z0 + 0.8 && z <= r.z1 - 0.8;
+  });
+}
+function clearedLotCount() { return S.lots.filter(l => l.state === 'cleared').length; }
+
+let lotGroup = null;
+function makeLotLabel(text, sub) {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 144;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = 'rgba(12,16,12,0.55)';
+  ctx.fillRect(0, 0, 512, 144);
+  ctx.fillStyle = '#f2eee4';
+  ctx.font = 'bold 44px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, 256, 58);
+  ctx.fillStyle = '#ffd28a';
+  ctx.font = 'bold 34px system-ui, sans-serif';
+  ctx.fillText(sub, 256, 112);
+  const tex = new THREE.CanvasTexture(cv);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.14), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}
+function buildLotVisuals() {
+  if (lotGroup) scene.remove(lotGroup);
+  lotGroup = new THREE.Group();
+  LOT_DEFS.forEach(def => {
+    const r = def.rect;
+    const w = r.x1 - r.x0, d = r.z1 - r.z0;
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    const owned = lotState(def.id);
+    const cleared = owned && owned.state === 'cleared';
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ color: cleared ? 0x46603c : owned ? 0x6b5836 : 0x4a3a30, roughness: 1, transparent: true, opacity: 0.85 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(cx, 0.03, cz);
+    ground.receiveShadow = true;
+    lotGroup.add(ground);
+    const label = makeLotLabel(def.name, cleared ? '✅ Défriché — constructible' : owned ? `⛏️ Défrichage ${Math.floor(owned.progress || 0)}%` : lotReqMet(def) ? `💰 ${def.price}🪙 — onglet Village` : `🔒 ${def.reqLabel}`);
+    label.position.set(cx, 0.07, cz);
+    lotGroup.add(label);
+    if (cleared) {
+      // La palissade s'étend autour du lot défriché.
+      const fenceMatLot = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
+      const segL = (len, x, z, rot) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 0.2), fenceMatLot);
+        m.position.set(x, 0.4, z); m.rotation.y = rot; m.castShadow = true;
+        lotGroup.add(m);
+      };
+      segL(w, cx, r.z0, 0); segL(w, cx, r.z1, 0);
+      segL(d, r.x0, cz, Math.PI / 2); segL(d, r.x1, cz, Math.PI / 2);
+    }
+  });
+  scene.add(lotGroup);
+}
+
+let bridgeGroup = null;
+function buildBridge() {
+  if (bridgeGroup) { scene.remove(bridgeGroup); bridgeGroup = null; }
+  if (!S.bridge) return;
+  bridgeGroup = new THREE.Group();
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.9 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 8.6), deckMat);
+  deck.position.set(0, 0.22, -15.5); deck.castShadow = true; deck.receiveShadow = true;
+  bridgeGroup.add(deck);
+  [-1.45, 1.45].forEach(x => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 8.6), deckMat);
+    rail.position.set(x, 0.6, -15.5); rail.castShadow = true;
+    bridgeGroup.add(rail);
+  });
+  scene.add(bridgeGroup);
+}
+
+function renderLotsSection(acts) {
+  const head = document.createElement('div');
+  head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#ffd28a;padding:4px 2px;';
+  head.textContent = '🗺️ Agrandir le village — lots de terrain (collés au camp, dans l\'ordre)';
+  acts.appendChild(head);
+
+  // Pont
+  const brow = document.createElement('div');
+  brow.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+  const btxt = document.createElement('span');
+  btxt.style.fontSize = '11px';
+  btxt.textContent = S.bridge ? '🌉 Pont sur la rivière — construit ! La Rive Nord est accessible.' : '🌉 Pont sur la rivière — débloque le lot Rive Nord, de l\'autre côté de l\'eau.';
+  brow.appendChild(btxt);
+  if (!S.bridge) {
+    const bb = document.createElement('button');
+    bb.className = 'btn btn-g'; bb.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
+    bb.textContent = '200🪙 40🪵';
+    bb.onclick = () => {
+      if (S.gold < 200 || (S.wood || 0) < 40) return;
+      S.gold -= 200; S.wood -= 40; S.bridge = true;
+      buildBridge(); buildLotVisuals(); save();
+      addLog('Village', '🌉 Le pont sur la rivière est construit ! Le lot Rive Nord peut maintenant être acheté.');
+      openVillageInspector();
+    };
+    brow.appendChild(bb);
+  } else {
+    const ok = document.createElement('span'); ok.textContent = '✅'; brow.appendChild(ok);
+  }
+  acts.appendChild(brow);
+
+  LOT_DEFS.forEach(def => {
+    const owned = lotState(def.id);
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    const txt = document.createElement('span');
+    txt.style.fontSize = '11px';
+    if (!owned) txt.textContent = `🗺️ ${def.name} — ${lotReqMet(def) ? `${def.price}🪙 • ${def.reqLabel}` : `🔒 ${def.reqLabel}`}`;
+    else if (owned.state === 'clearing') txt.textContent = `⛏️ ${def.name} — défrichage en cours : ${Math.floor(owned.progress || 0)}% (Bûcherons, Ferrailleurs et Constructeurs accélèrent) puis la palissade s'étendra autour (+25 PV max)`;
+    else txt.textContent = `✅ ${def.name} — défriché et constructible ! La palissade l'entoure (+25 PV max).`;
+    row.appendChild(txt);
+    if (!owned && lotReqMet(def)) {
+      const b = document.createElement('button');
+      b.className = 'btn btn-g'; b.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
+      b.textContent = `Acheter ${def.price}🪙`;
+      b.onclick = () => {
+        if (S.gold < def.price) return;
+        S.gold -= def.price;
+        S.lots.push({ id: def.id, state: 'clearing', progress: 0 });
+        buildLotVisuals(); save();
+        addLog('Village', `🗺️ Lot « ${def.name} » acheté ! Le défrichage commence (les Bûcherons, Ferrailleurs et Constructeurs s'y mettent).`);
+        openVillageInspector();
+      };
+      row.appendChild(b);
+    }
+    acts.appendChild(row);
+  });
+}
+
 // ================= MODE CRÉATION =================
 let buildMode = false;
 let buildKind = 'plot';
@@ -1674,10 +1842,11 @@ scene.add(ghostMesh);
 
 function snapVal(v) { return Math.round(v / 1.5) * 1.5; }
 
-function canPlaceAt(x, z, kind) {
+function canPlaceAt(x, z, kind, excludeId = null) {
   const maxX = 9.8 + (S.campLv - 1) * 2.5;
   const maxZ = 8.2 + (S.campLv - 1) * 2.0;
-  if (Math.abs(x) > maxX || Math.abs(z) > maxZ) return false;
+  const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
+  if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
   const minDist = kind === 'farm' ? 3.8 : 2.0;
   const fixed = [
@@ -1685,7 +1854,7 @@ function canPlaceAt(x, z, kind) {
     armoryGroup.position,
     farmGroup.position,
     ...turrets.map(t => t.g.position),
-    ...S.customBuildings.map(b => new THREE.Vector3(b.x, 0, b.z)),
+    ...S.customBuildings.filter(b => b.id !== excludeId).map(b => new THREE.Vector3(b.x, 0, b.z)),
   ];
   return fixed.every(p => Math.hypot(p.x - x, p.z - z) >= minDist);
 }
@@ -1699,6 +1868,19 @@ function setBuildMode(active) {
 }
 
 document.getElementById('buildToggleBtn').onclick = () => setBuildMode(!buildMode);
+
+// ================= MODE DÉPLACER =================
+let moveMode = false;
+let movingId = null;
+function setMoveMode(active) {
+  moveMode = active;
+  movingId = null;
+  document.getElementById('moveToggleBtn').classList.toggle('active', active);
+  ghostMesh.visible = false;
+  buildGhostPos = null;
+  if (active) addLog('Camp', '✥ Mode Déplacer : clique sur un bâtiment posé pour le prendre, puis clique où le reposer (gratuit, production en pause 20 s). Échap pour quitter.');
+}
+document.getElementById('moveToggleBtn').onclick = () => setMoveMode(!moveMode);
 document.getElementById('rotateBuildBtn').onclick = () => {
   buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
   ghostMesh.rotation.y = buildRotY;
@@ -1714,8 +1896,8 @@ document.querySelectorAll('.build-item').forEach(btn => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!buildMode) return;
-  if (e.key === 'Escape') setBuildMode(false);
+  if (!buildMode && !moveMode) return;
+  if (e.key === 'Escape') { setBuildMode(false); setMoveMode(false); }
   if (e.key.toLowerCase() === 'r') {
     buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
     ghostMesh.rotation.y = buildRotY;
@@ -1728,7 +1910,7 @@ const pointer = new THREE.Vector2();
 let down = { x: 0, y: 0 };
 
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!buildMode) return;
+  if (!buildMode && !(moveMode && movingId)) return;
   const r = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
   pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
@@ -1738,7 +1920,8 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const x = snapVal(hit.point.x);
   const z = snapVal(hit.point.z);
   buildGhostPos = { x, z };
-  buildValid = canPlaceAt(x, z, buildKind);
+  const movingKind = (moveMode && movingId) ? (S.customBuildings.find(b => b.id === movingId)?.kind || buildKind) : buildKind;
+  buildValid = canPlaceAt(x, z, movingKind, movingId);
   ghostMesh.position.set(x, 0.7, z);
   ghostMesh.rotation.y = buildRotY;
   ghostMat.color.setHex(buildValid ? 0x4dff88 : 0xff4d4d);
@@ -1752,6 +1935,33 @@ renderer.domElement.addEventListener('pointerup', e => {
   pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
   pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
+
+  if (moveMode) {
+    if (movingId) {
+      if (!buildGhostPos || !buildValid) { addLog('Camp', 'Emplacement invalide pour ce bâtiment.'); return; }
+      const b = S.customBuildings.find(x => x.id === movingId);
+      if (b) {
+        b.x = buildGhostPos.x; b.z = buildGhostPos.z; b.movedAt = Date.now();
+        rebuildCustomBuildings();
+        save();
+        addLog('Camp', `${BUILD_COSTS[b.kind].label} déplacé (production en pause 20 s).`);
+      }
+      movingId = null;
+      ghostMesh.visible = false;
+      buildGhostPos = null;
+      return;
+    }
+    const hitsM = raycaster.intersectObjects(pickables, true);
+    if (hitsM.length && hitsM[0].object.userData.kind === 'custom') {
+      movingId = hitsM[0].object.userData.id;
+      const b = S.customBuildings.find(x => x.id === movingId);
+      const s = b?.kind === 'farm' ? 3.6 : 2.1;
+      ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
+      ghostMesh.visible = true;
+      addLog('Camp', `${BUILD_COSTS[b?.kind]?.label || 'Bâtiment'} pris : clique où le reposer.`);
+    }
+    return;
+  }
 
   if (buildMode) {
     if (!buildGhostPos || !buildValid) {
@@ -2013,6 +2223,8 @@ function openInspector(d) {
       desc.textContent = `Produit jour et nuit selon la météo : Vent ≫ Pluie > Nuageux > Soleil. Météo du jour : ${weatherIcon()} ${S.weather}. Stock actuel : ⚡ ${Math.floor(S.energy?.stock || 0)}/${energyCap()}.`;
     } else if (b.kind === 'batterie') {
       desc.textContent = `Stocke l'électricité : +40 de capacité. Indispensable pour passer la nuit (projecteurs, Serre) quand les panneaux dorment. Stock actuel : ⚡ ${Math.floor(S.energy?.stock || 0)}/${energyCap()}.`;
+    } else if (b.kind === 'road') {
+      desc.textContent = 'Les habitants marchent 30 % plus vite quand ils sont sur une route. Aligne-les entre la maison, le potager, l\'élevage et tes bâtiments ! Déplaçable gratuitement avec le bouton ✥ Déplacer.';
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
@@ -2235,9 +2447,10 @@ const OBSTACLES = [
   { x: farmGroup.position.x, z: farmGroup.position.z, r: 2.8 },
 ];
 
-function applyAgentCollisions(pos) {
-  pos.x = Math.max(-10.2, Math.min(10.2, pos.x));
-  pos.z = Math.max(-8.2, Math.min(8.2, pos.z));
+function applyAgentCollisions(pos, wide = false) {
+  const mx = wide ? 30 : 10.2, mz = wide ? 26 : 8.2;
+  pos.x = Math.max(-mx, Math.min(mx, pos.x));
+  pos.z = Math.max(-mz, Math.min(mz, pos.z));
   for (const ob of OBSTACLES) {
     const dx = pos.x - ob.x;
     const dz = pos.z - ob.z;
@@ -2252,20 +2465,24 @@ function applyAgentCollisions(pos) {
 }
 
 function moveAgentToward(agent, tx, tz, speed, dt) {
-  const dx = tx - agent.group.position.x;
-  const dz = tz - agent.group.position.z;
+  // Bûcherons et Ferrailleurs sortent du camp ; les routes accélèrent tout le monde de 30 %.
+  const wide = agent.data && (agent.data.role === 'lumberjack' || agent.data.role === 'scavenger');
+  const p = agent.group.position;
+  if (S.customBuildings.some(b => b.kind === 'road' && Math.abs(b.x - p.x) < 1.5 && Math.abs(b.z - p.z) < 1.5)) speed *= 1.3;
+  const dx = tx - p.x;
+  const dz = tz - p.z;
   const d = Math.hypot(dx, dz);
   if (d > 0.25) {
-    agent.group.position.x += (dx / d) * Math.min(d, speed * dt);
-    agent.group.position.z += (dz / d) * Math.min(d, speed * dt);
-    applyAgentCollisions(agent.group.position);
+    p.x += (dx / d) * Math.min(d, speed * dt);
+    p.z += (dz / d) * Math.min(d, speed * dt);
+    applyAgentCollisions(p, wide);
     agent.group.lookAt(tx, 0, tz);
     agent.phase += dt * 8;
-    agent.group.position.y = Math.abs(Math.sin(agent.phase)) * 0.08;
+    p.y = Math.abs(Math.sin(agent.phase)) * 0.08;
     return false;
   }
-  applyAgentCollisions(agent.group.position);
-  agent.group.position.y = 0;
+  applyAgentCollisions(p, wide);
+  p.y = 0;
   return true;
 }
 
@@ -2483,6 +2700,20 @@ function loop(now) {
   needsAcc += dt;
   if (needsAcc >= 1) { needsAcc = 0; tickNeeds(); }
 
+  // Défrichage des lots : progresse tout seul, plus vite avec Bûcherons, Ferrailleurs et Constructeurs au travail.
+  S.lots.filter(l => l.state === 'clearing').forEach(l => {
+    const workers = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25 && ['lumberjack', 'scavenger', 'builder'].includes(sv.role)).length;
+    l.progress = (l.progress || 0) + dt * (0.25 + 0.2 * workers);
+    if (l.progress >= 100) {
+      l.state = 'cleared';
+      l.progress = 100;
+      const def = LOT_DEFS.find(d => d.id === l.id);
+      buildLotVisuals();
+      save();
+      addLog('Village', `✅ Lot « ${def?.name || l.id} » défriché ! La palissade s'étend autour (+25 PV max) et tu peux construire dessus.`);
+    }
+  });
+
   // Élevage réel : chaque animal produit SA ressource au Grenier et mange une vraie ressource.
   const f = S.farm;
   if (!f.prod) f.prod = { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 };
@@ -2524,8 +2755,9 @@ function loop(now) {
 
   customRuntime.forEach((rt) => {
     const { data, group, plant } = rt;
+    const movePaused = data.movedAt && (Date.now() - data.movedAt < 20000);
     if (data.kind === 'plot') {
-      if (data.state === 'growing') {
+      if (data.state === 'growing' && !movePaused) {
         data.progress = Math.min(1, (data.progress || 0) + (dt * growthMul()) / (CROPS[data.crop]?.grow || 45));
         if (data.progress >= 1) data.state = 'ready';
       }
@@ -2535,7 +2767,7 @@ function loop(now) {
         plant.material.color.setHex(data.state === 'ready' ? 0xe6952e : 0x5da83c);
       }
     } else if (data.kind === 'farm') {
-      data.progress = (data.progress || 0) + dt * 0.04 * farmBonus * (1 + 0.25 * (bLevel(data) - 1));
+      if (!movePaused) data.progress = (data.progress || 0) + dt * 0.04 * farmBonus * (1 + 0.25 * (bLevel(data) - 1));
       if (data.progress >= 1) {
         data.progress = 0;
         S.stock.oeufs = (S.stock.oeufs || 0) + 1;
@@ -2543,7 +2775,7 @@ function loop(now) {
       }
     } else if (data.kind === 'bakery') {
       const bakers = S.survivors.filter(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
-      if ((S.stock.ble || 0) >= 3) {
+      if ((S.stock.ble || 0) >= 3 && !movePaused) {
         data.progress = (data.progress || 0) + dt / ((bakers.length ? 7 : 20) / ((S.village?.four ? 2 : 1) * (1 + 0.25 * (bLevel(data) - 1))));
         if (data.progress >= 1) {
           data.progress = 0;
@@ -2679,6 +2911,8 @@ addEventListener('resize', () => {
 
 applyVisualUpgrades(S);
 buildPalissade();
+buildLotVisuals();
+buildBridge();
 rebuildDogs();
 syncHud();
 initDailySystem();
