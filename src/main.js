@@ -570,8 +570,44 @@ function makePineTree(scale = 1, tint = 0) {
   tree.scale.setScalar(scale);
   return tree;
 }
+// Déforme une géométrie de façon organique : chaque position unique reçoit le même décalage (soudures préservées).
+function jitterGeo(geo, amt) {
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const h = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453;
+    const r = h - Math.floor(h);
+    const h2 = Math.sin(v.x * 26.651 + v.y * 14.237 + v.z * 51.13) * 28001.8384;
+    const r2 = h2 - Math.floor(h2);
+    v.x += (r - 0.5) * amt;
+    v.y += (r2 - 0.5) * amt * 0.7;
+    v.z += ((r + r2) % 1 - 0.5) * amt;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeLeafyTree(scale = 1, tint = 0) {
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.24, 1.5, 7), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa8895e, roughness: 1 }));
+  trunk.position.y = 0.75; trunk.rotation.z = 0.04; trunk.castShadow = true;
+  tree.add(trunk);
+  const greens = [0x4a7038, 0x557c3e, 0x3f6531, 0x5d8442];
+  const blobs = [[0, 2.6, 0, 1.25], [-0.75, 2.2, 0.25, 0.9], [0.8, 2.3, -0.2, 0.95], [0.15, 3.15, 0.3, 0.8], [-0.3, 2.45, -0.6, 0.75]];
+  blobs.forEach(([x, y, z, r], bi) => {
+    const mat = new THREE.MeshStandardMaterial({ color: greens[(tint + bi) % greens.length], roughness: 1, flatShading: true });
+    const b = new THREE.Mesh(jitterGeo(new THREE.IcosahedronGeometry(r, 1), 0.22), mat);
+    b.position.set(x, y, z);
+    b.castShadow = true;
+    tree.add(b);
+  });
+  tree.scale.setScalar(scale);
+  return tree;
+}
 TREE_SPOTS.forEach((sp, i) => {
-  const tree = makePineTree(1 + (i % 3) * 0.18, i);
+  const tree = i % 2 === 0 ? makePineTree(1 + (i % 3) * 0.18, i) : makeLeafyTree(0.95 + (i % 3) * 0.16, i);
   tree.position.set(sp.x, 0, sp.z);
   tree.rotation.y = i * 1.3;
   scene.add(tree);
@@ -638,30 +674,48 @@ function scatterPos(minR, maxR) {
 for (let i = 0; i < 46; i++) {
   const p = scatterPos(17, 34);
   if (!p) continue;
-  const t = makePineTree(0.9 + rand() * 0.9, i);
+  const t = rand() < 0.45 ? makeLeafyTree(0.85 + rand() * 0.8, i) : makePineTree(0.9 + rand() * 0.9, i);
   t.position.set(p.x, 0, p.z);
   t.rotation.y = rand() * Math.PI;
   scene.add(t);
 }
-const scatterRockMat = new THREE.MeshStandardMaterial({ color: 0x8d8d84, roughness: 1 });
+const scatterRockMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8d8d0, roughness: 1, flatShading: true });
 for (let i = 0; i < 16; i++) {
   const p = scatterPos(13.5, 30);
   if (!p) continue;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.5, 0), scatterRockMat);
+  const rock = new THREE.Mesh(jitterGeo(new THREE.DodecahedronGeometry(0.35 + rand() * 0.5, 1), 0.10), scatterRockMat);
   rock.position.set(p.x, 0.25, p.z);
   rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
   rock.castShadow = true;
   scene.add(rock);
 }
-const bushMat = new THREE.MeshStandardMaterial({ color: 0x40663a, roughness: 1 });
+const bushMats = [0x40663a, 0x4a7038, 0x3a5c30].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
 for (let i = 0; i < 22; i++) {
   const p = scatterPos(13, 30);
   if (!p) continue;
-  const bush = new THREE.Mesh(new THREE.SphereGeometry(0.5 + rand() * 0.45, 7, 6), bushMat);
+  const bush = new THREE.Mesh(jitterGeo(new THREE.IcosahedronGeometry(0.5 + rand() * 0.45, 1), 0.14), bushMats[i % 3]);
   bush.position.set(p.x, 0.35, p.z);
-  bush.scale.y = 0.7;
+  bush.scale.y = 0.72;
   bush.castShadow = true;
   scene.add(bush);
+}
+// Petites fleurs sauvages dans l'herbe du camp et aux abords.
+const flowerMats = [0xffffff, 0xffd94d, 0xff9db0, 0xc39bd3].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+const stemMat = new THREE.MeshStandardMaterial({ color: 0x4c7038, roughness: 1 });
+for (let i = 0; i < 42; i++) {
+  const inCampF = i < 26;
+  const x = inCampF ? (rand() * 2 - 1) * 11.2 : (rand() * 2 - 1) * 20;
+  const z = inCampF ? (rand() * 2 - 1) * 9.2 : (rand() * 2 - 1) * 16;
+  if (!inCampF && Math.abs(x) < 13 && Math.abs(z) < 11) continue;
+  if (z < -11.8 && z > -19.2) continue;
+  const fl = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.24, 5), stemMat);
+  stem.position.y = 0.12;
+  const headF = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 6), flowerMats[i % 4]);
+  headF.position.y = 0.26; headF.scale.y = 0.75;
+  fl.add(stem, headF);
+  fl.position.set(x, 0, z);
+  scene.add(fl);
 }
 // Touffes d'herbe et nuances de sol : un sol vivant plutôt qu'un aplat vert
 const tuftMats = [0x55763c, 0x648a46, 0x48652f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
