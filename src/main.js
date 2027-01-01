@@ -325,6 +325,7 @@ app.innerHTML = `
       <div style="flex:1;"></div>
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
       <button id="moveToggleBtn" class="btn">✥ Déplacer</button>
+      <button id="demoToggleBtn" class="btn">🧨 Démolir</button>
       <button id="waveBtn" class="btn btn-r">🧟 Attaque test</button>
       <button id="eatBtn" class="btn btn-g">🍴 Manger (+25❤️)</button>
       <button id="repairBtn" class="btn">🔧 Réparer (-25🪙 → +50🧱)</button>
@@ -347,7 +348,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -580,7 +581,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/02-01h30';
+const BUILD_TAG = 'v01/02-01h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -4379,7 +4380,7 @@ function buildPalissade() {
     const panelMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.55 });
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0x6f7268, roughness: 1 });
     const topMat = new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.6, roughness: 0.5 });
-    const pillarPts = new Set();
+    const pillarPts = new Map();
     segs.forEach(([x0, z0, x1, z1]) => {
       const len = Math.hypot(x1 - x0, z1 - z0);
       const ang = Math.atan2(z1 - z0, x1 - x0);
@@ -4389,9 +4390,14 @@ function buildPalissade() {
       const t = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.3), topMat);
       t.position.set((x0 + x1) / 2, 1.98, (z0 + z1) / 2); t.rotation.y = -ang;
       palissadeGroup.add(t);
-      pillarPts.add(`${x0},${z0}`); pillarPts.add(`${x1},${z1}`);
+      const k0 = `${x0},${z0}`, k1 = `${x1},${z1}`;
+      pillarPts.set(k0, (pillarPts.get(k0) || 0) + 1); pillarPts.set(k1, (pillarPts.get(k1) || 0) + 1);
     });
-    pillarPts.forEach(k => {
+    pillarPts.forEach((n, k) => {
+      // Un point touché par UN seul segment = le bord d'une PORTE : pas de
+      // pilier, sinon un gros poteau gris se dresse au milieu du passage et
+      // des routes de Laurent (il les a cerclés de rouge sur sa capture).
+      if (n < 2) return;
       const [px, pz] = k.split(',').map(Number);
       const pil = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.3, 0.55), pillarMat);
       pil.position.set(px, 1.15, pz); pil.castShadow = true;
@@ -5266,6 +5272,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
 function setBuildMode(active) {
   const was = buildMode;
   if (active && moveMode) setMoveMode(false);
+  if (active && demoMode) setDemoMode(false);
   buildMode = active;
   document.getElementById('buildBar').style.display = active ? 'flex' : 'none';
   document.getElementById('buildToggleBtn').classList.toggle('active', active);
@@ -5302,6 +5309,7 @@ function movingKindForPlace() {
 function setMoveMode(active) {
   const was = moveMode;
   if (active && buildMode) setBuildMode(false);
+  if (active && demoMode) setDemoMode(false);
   moveMode = active;
   movingRef = null;
   document.getElementById('moveToggleBtn').classList.toggle('active', active);
@@ -5311,6 +5319,43 @@ function setMoveMode(active) {
   else if (was) addLog('Camp', 'Mode Déplacer fermé.');
 }
 document.getElementById('moveToggleBtn').onclick = () => setMoveMode(!moveMode);
+
+// ================= MODE DÉMOLITION =================
+// Laurent ne pouvait retirer AUCUN bâtiment posé (la bande de « Routes » de
+// l'ancien jeu au milieu de son village était impossible à enlever une par
+// une). Le mode Démolition retire n'importe quel bâtiment posé en un clic,
+// avec remboursement. Le remboursement utilise les champs refund* du coût
+// quand ils existent, sinon la moitié du prix (les bâtiments récents n'ont
+// pas tous des champs refund* — l'ancien bouton « Retirer » affichait alors
+// « undefined » et mettait l'or à NaN !).
+let demoMode = false;
+function refundOf(cost) {
+  return {
+    g: cost.refundGold ?? Math.floor((cost.gold || 0) / 2),
+    s: cost.refundScrap ?? Math.floor((cost.scrap || 0) / 2),
+    w: cost.refundWood ?? Math.floor((cost.wood || 0) / 2),
+    st: cost.refundStone ?? Math.floor((cost.stone || 0) / 2),
+  };
+}
+function demolishCustom(b) {
+  const cost = BUILD_COSTS[b.kind] || {};
+  const rf = refundOf(cost);
+  S.gold += rf.g; S.scrap += rf.s; S.wood += rf.w; S.stone = (S.stone || 0) + rf.st;
+  S.customBuildings = S.customBuildings.filter(x => x.id !== b.id);
+  rebuildCustomBuildings();
+  save();
+  addLog('Camp', `🧨 ${cost.label || b.kind} retiré (+${rf.g}🪙${rf.s ? ` +${rf.s}⚙️` : ''}${rf.w ? ` +${rf.w}🪵` : ''}${rf.st ? ` +${rf.st}🪨` : ''}).`);
+}
+function setDemoMode(active) {
+  const was = demoMode;
+  if (active && buildMode) setBuildMode(false);
+  if (active && moveMode) setMoveMode(false);
+  demoMode = active;
+  document.getElementById('demoToggleBtn').classList.toggle('active', active);
+  if (active) addLog('Camp', '🧨 Mode Démolition : clique sur un bâtiment posé (route, chemin, cabane…) pour le retirer avec remboursement. Échap pour quitter.');
+  else if (was) addLog('Camp', 'Mode Démolition fermé.');
+}
+document.getElementById('demoToggleBtn').onclick = () => setDemoMode(!demoMode);
 document.getElementById('rotateBuildBtn').onclick = () => {
   buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
   ghostMesh.rotation.y = buildRotY;
@@ -5337,6 +5382,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     setBuildMode(false);
     setMoveMode(false);
+    setDemoMode(false);
     const insp = document.getElementById('inspector');
     if (insp) insp.style.display = 'none';
     return;
@@ -5474,6 +5520,10 @@ renderer.domElement.addEventListener('pointerup', e => {
     }
   }
   const hits = raycaster.intersectObjects(pickables, true);
+  if (demoMode && hits.length && hits[0].object.userData.kind === 'custom') {
+    const b = S.customBuildings.find(x => x.id === hits[0].object.userData.id);
+    if (b) { demolishCustom(b); return; }
+  }
   if (hits.length) openInspector(hits[0].object.userData);
 });
 
@@ -5925,14 +5975,9 @@ function openInspector(d) {
         addLog('Camp', `🏗️ Chantier lancé : ${cost.label} vers le niveau ${lv + 1} — regarde l'échafaudage monter !`);
       }, 'btn-b'));
     }
-    acts.appendChild(mkBtn(`Retirer (+${cost.refundGold}🪙${cost.refundScrap ? ` +${cost.refundScrap}⚙️` : ''}${cost.refundWood ? ` +${cost.refundWood}🪵` : ''}${cost.refundStone ? ` +${cost.refundStone}🪨` : ''})`, () => {
-      S.gold += cost.refundGold;
-      S.scrap += cost.refundScrap;
-      S.wood += (cost.refundWood || 0);
-      S.stone = (S.stone || 0) + (cost.refundStone || 0);
-      S.customBuildings = S.customBuildings.filter(x => x.id !== b.id);
-      rebuildCustomBuildings();
-      save();
+    const rfB = refundOf(cost);
+    acts.appendChild(mkBtn(`Retirer (+${rfB.g}🪙${rfB.s ? ` +${rfB.s}⚙️` : ''}${rfB.w ? ` +${rfB.w}🪵` : ''}${rfB.st ? ` +${rfB.st}🪨` : ''})`, () => {
+      demolishCustom(b);
       title.textContent = 'Homestead';
       desc.textContent = 'Structure retirée.';
       acts.innerHTML = '';
