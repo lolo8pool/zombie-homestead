@@ -205,7 +205,7 @@ app.innerHTML = `
   </div>
 
   <!-- Inspecteur -->
-  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(250,245,228,.96);border:2px solid #c9b98f;border-radius:14px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;color:#3d3428;box-shadow:0 3px 10px rgba(60,45,20,.2);">
+  <div id="inspector" style="position:fixed;left:208px;bottom:12px;z-index:22;background:rgba(250,245,228,.96);border:2px solid #c9b98f;border-radius:14px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;color:#3d3428;box-shadow:0 3px 10px rgba(60,45,20,.2);">
     <div id="inspTitle" style="font-weight:800;color:#a86e14;margin-bottom:3px;">Homestead</div>
     <div id="inspDesc" style="color:#4c4436;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
     <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px;"></div>
@@ -238,7 +238,7 @@ app.innerHTML = `
     .build-item{background:#fffdf4;color:#4a3f2a;border:1px solid #cfc09a;border-radius:10px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;}
     .build-item.active{background:#5da24a;color:#fff;border-color:#4c8a3e;}
     .log-item{background:#fffdf4;border:1px solid #e2d7ba;border-radius:8px;padding:6px;box-shadow:0 1px 2px rgba(60,45,20,.08);}
-    @media (max-width: 900px){ #rightPanel{ display:none; } }
+    @media (max-width: 900px){ #rightPanel{ display:none; } #minimapWrap{ display:none; } #inspector{ left:12px !important; } }
   </style>
 `;
 
