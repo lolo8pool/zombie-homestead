@@ -312,7 +312,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-21h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-21h45</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -330,38 +330,54 @@ app.innerHTML = `
 
   <!-- Palette Mode Création -->
   <div id="buildBar" style="position:fixed;top:186px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(250,245,228,.96);border:2px solid #7d9bbd;border-radius:14px;padding:7px 10px;box-shadow:0 3px 10px rgba(60,45,20,.2);max-width:min(860px,92vw);">
-    <div class="build-cat">🌾 Cultures & Élevage</div>
-    <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
-    <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
-    <button class="build-item" data-build="champ">🐴 Grand Champ (180🪙, 15⚙️, 20🪵)</button>
-    <div class="build-cat">🏠 Habitations</div>
-    <button class="build-item" data-build="cabane">🏠 Cabane (100🪙, 5⚙️, 25🪵) • +2🛏️ lits</button>
-    <div class="build-cat">🍞 Bâtiments utiles</div>
-    <button class="build-item" data-build="market">🏪 Marché (120🪙, 20⚙️)</button>
-    <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
-    <button class="build-item" data-build="cuisine">🍲 Cuisine (160🪙)</button>
-    <button class="build-item" data-build="infirmary">⛑️ Infirmerie (170🪙)</button>
-    <button class="build-item" data-build="chenil">🐕 Chenil (150🪙, 20⚙️, 15🪵)</button>
-    <button class="build-item" data-build="ecole">📚 École (140🪙, 15⚙️, 25🪵)</button>
-    <div class="build-cat">🏭 Industrie</div>
-    <button class="build-item" data-build="scierie">🪚 Scierie (150🪙, 20⚙️, 30🪵)</button>
-    <button class="build-item" data-build="atelier">🧱 Atelier de pierre (130🪙, 15⚙️, 15🪵)</button>
-    <button class="build-item" data-build="entrepot">📦 Entrepôt (160🪙, 20⚙️, 40🪵)</button>
-    <div class="build-cat">💧⚡ Eau & Énergie</div>
-    <button class="build-item" data-build="reservoir">🛢️ Réservoir d'eau (90🪙, 10⚙️)</button>
-    <button class="build-item" data-build="purificateur">💧 Purificateur (120🪙, 15⚙️)</button>
-    <button class="build-item" data-build="recuperateur">🌧️ Récupérateur de pluie (60🪙, 5⚙️, 5🪵)</button>
-    <button class="build-item" data-build="solaire">☀️ Panneau solaire (100🪙, 15⚙️)</button>
-    <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
-    <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
-    <div class="build-cat">🛡️ Défense</div>
-    <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
-    <button class="build-item" data-build="watchtower">🗼 Tour de guet (130🪙, 25⚙️, 30🪵)</button>
-    <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️, 6🪵)</button>
-    <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️, 5🪵)</button>
-    <button class="build-item" data-build="campmil">🎖️ Camp militaire (200🪙, 30⚙️, 30🪵, 20🪨)</button>
-    <div class="build-cat">🛣️ Aménagement</div>
-    <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
+    <div id="buildCats">
+      <button class="build-catbtn active" data-catbtn="cultures">🌾 Cultures & Élevage</button>
+      <button class="build-catbtn" data-catbtn="habitations">🏠 Habitations</button>
+      <button class="build-catbtn" data-catbtn="utiles">🍞 Bâtiments utiles</button>
+      <button class="build-catbtn" data-catbtn="industrie">🏭 Industrie</button>
+      <button class="build-catbtn" data-catbtn="energie">💧⚡ Eau & Énergie</button>
+      <button class="build-catbtn" data-catbtn="armee">🪖 Armée</button>
+      <button class="build-catbtn" data-catbtn="amenagement">🛣️ Aménagement</button>
+    </div>
+    <div class="build-group on" data-cat="cultures">
+      <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
+      <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
+      <button class="build-item" data-build="champ">🐴 Grand Champ (180🪙, 15⚙️, 20🪵)</button>
+    </div>
+    <div class="build-group" data-cat="habitations">
+      <button class="build-item" data-build="cabane">🏠 Cabane (100🪙, 5⚙️, 25🪵) • +2🛏️ lits</button>
+    </div>
+    <div class="build-group" data-cat="utiles">
+      <button class="build-item" data-build="market">🏪 Marché (120🪙, 20⚙️)</button>
+      <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
+      <button class="build-item" data-build="cuisine">🍲 Cuisine (160🪙)</button>
+      <button class="build-item" data-build="infirmary">⛑️ Infirmerie (170🪙)</button>
+      <button class="build-item" data-build="chenil">🐕 Chenil (150🪙, 20⚙️, 15🪵)</button>
+      <button class="build-item" data-build="ecole">📚 École (140🪙, 15⚙️, 25🪵)</button>
+    </div>
+    <div class="build-group" data-cat="industrie">
+      <button class="build-item" data-build="scierie">🪚 Scierie (150🪙, 20⚙️, 30🪵)</button>
+      <button class="build-item" data-build="atelier">🧱 Atelier de pierre (130🪙, 15⚙️, 15🪵)</button>
+      <button class="build-item" data-build="entrepot">📦 Entrepôt (160🪙, 20⚙️, 40🪵)</button>
+    </div>
+    <div class="build-group" data-cat="energie">
+      <button class="build-item" data-build="reservoir">🛢️ Réservoir d'eau (90🪙, 10⚙️)</button>
+      <button class="build-item" data-build="purificateur">💧 Purificateur (120🪙, 15⚙️)</button>
+      <button class="build-item" data-build="recuperateur">🌧️ Récupérateur de pluie (60🪙, 5⚙️, 5🪵)</button>
+      <button class="build-item" data-build="solaire">☀️ Panneau solaire (100🪙, 15⚙️)</button>
+      <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
+      <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
+    </div>
+    <div class="build-group" data-cat="armee">
+      <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
+      <button class="build-item" data-build="watchtower">🗼 Tour de guet (130🪙, 25⚙️, 30🪵)</button>
+      <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️, 6🪵)</button>
+      <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️, 5🪵)</button>
+      <button class="build-item" data-build="campmil">🎖️ Camp militaire (200🪙, 30⚙️, 30🪵, 20🪨)</button>
+    </div>
+    <div class="build-group" data-cat="amenagement">
+      <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
+    </div>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#5a5344;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -396,8 +412,11 @@ app.innerHTML = `
     .tab{background:rgba(250,245,228,.92);color:#5a4c33;border:1px solid #d8cba6;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(60,45,20,.15);}
     .tab:hover{filter:brightness(1.03);}
     .tab.active{background:#e08a3c;color:#fff;border-color:#c9742a;}
-    .build-cat{flex-basis:100%;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#8a6d1f;border-bottom:1px solid #ddd2b8;padding:3px 2px 2px;margin-top:2px;}
-    .build-cat:first-child{margin-top:0;}
+    #buildCats{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #ddd2b8;padding-bottom:6px;}
+    .build-catbtn{background:#efe7cf;color:#5a4a22;border:1px solid #cfc09a;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:800;cursor:pointer;}
+    .build-catbtn.active{background:#a86e14;color:#fff;border-color:#8a5c10;}
+    .build-group{display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;align-items:center;}
+    .build-group.on{display:flex;}
     .build-item{background:#fffdf4;color:#4a3f2a;border:1px solid #cfc09a;border-radius:10px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;}
     .build-item.active{background:#5da24a;color:#fff;border-color:#4c8a3e;}
     .log-item{background:#fffdf4;border:1px solid #e2d7ba;border-radius:8px;padding:6px;box-shadow:0 1px 2px rgba(60,45,20,.08);}
@@ -501,7 +520,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-21h30';
+const BUILD_TAG = 'v01/01-21h45';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -4352,6 +4371,14 @@ document.getElementById('rotateBuildBtn').onclick = () => {
   buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
   ghostMesh.rotation.y = buildRotY;
 };
+// Sous-menus du Mode Création (demande de Laurent) : on clique une catégorie
+// (Industrie, Armée…) et seuls ses bâtiments s'affichent en dessous.
+document.querySelectorAll('[data-catbtn]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('[data-catbtn]').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.build-group').forEach(g => g.classList.toggle('on', g.dataset.cat === btn.dataset.catbtn));
+  };
+});
 document.querySelectorAll('.build-item').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
