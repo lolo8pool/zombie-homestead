@@ -347,7 +347,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -580,7 +580,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/02-01h15';
+const BUILD_TAG = 'v01/02-01h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -966,11 +966,10 @@ function addLamp(x, z, withLight) {
   scene.add(g);
   lampHeads.push(headMat);
 }
-addLamp(1.6, 6.5, true);
-addLamp(-1.6, -0.5, false);
-addLamp(1.6, -6.5, true);
-addLamp(-3.2, -4.8, false);
-addLamp(4.6, -2.2, false);
+// LAMPADAIRES DÉCORATIFS SUPPRIMÉS (Laurent, 01/01/2027, capture cerclée de
+// rouge : « enlève-moi ça ») — ils bordaient l'ancienne allée automatique ;
+// sans elle, ils flottaient au milieu du village, sur le chemin de ses
+// routes. La fonction addLamp reste en place mais n'est plus appelée.
 
 // Forêt dense autour du camp (positions fixes pour un décor stable), rochers et buissons.
 let seedRand = 42;
@@ -1243,20 +1242,11 @@ function addWallSegment(x, z, len, rotY) {
 // en bois a été construite par-dessus, ce vieux mur est resté — invisible au milieu des
 // planches côté camp, mais il barrait toujours le passage vers les lots défrichés
 // (c'est lui que Laurent voyait « entre les 2 »). La palissade en bois est désormais
-// la seule barrière du camp. On garde seulement les deux piliers de la porte.
-
-[-2.1, 2.1].forEach((gx) => {
-  const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), postMat);
-  pillar.position.set(gx, 1.5, 10);
-  pillar.castShadow = true;
-  scene.add(pillar);
-  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.2, 0.35), new THREE.MeshBasicMaterial({ color: 0xffe49c }));
-  lamp.position.set(gx, 3.1, 10);
-  scene.add(lamp);
-});
-const gateLight = new THREE.PointLight(0xffd28a, 1.8, 16);
-gateLight.position.set(1, 3.2, 10.5);
-scene.add(gateLight);
+// la seule barrière du camp.
+// PILIERS DE PORTE SUPPRIMÉS EUX AUSSI (Laurent, 01/01/2027, capture cerclée
+// de rouge : « enlève-moi ça ») — les deux gros piliers sombres à chapeau
+// lumineux de l'entrée sud gênaient son tracé de routes. L'entrée reste
+// marquée par la palissade elle-même et ses 4 portes.
 
 function addWatchtower(x, z) {
   const g = new THREE.Group();
