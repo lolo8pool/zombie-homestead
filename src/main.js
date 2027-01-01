@@ -347,7 +347,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h15</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -580,7 +580,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/02-01h';
+const BUILD_TAG = 'v01/02-01h15';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -3151,12 +3151,12 @@ function buildCustomVisual(data) {
       const sign = emojiSign('🚨', 0.8); sign.position.set(0, 5.2, 0); g.add(sign);
     } else if (data.kind === 'chemin') {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.07, 2.6), new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xa8845c, roughness: 1 }));
-      tile.position.y = 0.035; tile.receiveShadow = true; g.add(tile);
+      tile.position.y = 0.035 + ((Math.abs(Math.round(data.x * 10) + Math.round(data.z * 10)) % 5) * 0.0025); tile.receiveShadow = true; g.add(tile);
       // (Cailloux clairs en pointillés retirés : ils faisaient des rangées de
       // points blancs sur les routes — incohérent visuellement.)
     } else if (data.kind === 'dalle') {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, 2.6), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8d2c2, roughness: 0.85 }));
-      tile.position.y = 0.045; tile.receiveShadow = true; g.add(tile);
+      tile.position.y = 0.045 + ((Math.abs(Math.round(data.x * 10) + Math.round(data.z * 10)) % 5) * 0.0025); tile.receiveShadow = true; g.add(tile);
       [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]].forEach(([px, pz]) => { const st = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), M(0xb8b2a2)); st.scale.y = 0.55; st.position.set(px, 0.08, pz); g.add(st); });
     } else if (data.kind === 'poulailler') {
       const house = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.15, 1.4), M(0xa4713d)); house.position.set(-0.9, 0.58, -0.9); g.add(house);
@@ -5231,6 +5231,20 @@ scene.add(ghostMesh);
 function snapVal(v) { return Math.round(v / 1.5) * 1.5; }
 
 function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
+  // CHEMINS, DALLES ET ROUTES : liberté totale de tracé (Laurent : « je ne
+  // peux pas relier les routes à cet endroit »). Le fantôme restait rouge à
+  // certains carrefours à cause de trois blocages cumulés : la bande
+  // interdite du centre (réservée aux bâtiments), la distance minimale de
+  // 1,5 m entre dalles, et le rectangle constructible plus petit que
+  // l'intérieur réel de la palissade. Les chemins se posent donc partout
+  // dans le territoire habité — tout l'intérieur de la palissade, les lots
+  // défrichés, et à cheval entre deux terrains achetés voisins — sans
+  // distance minimale : on peut les coller pour boucher le moindre trou.
+  if (kind === 'chemin' || kind === 'dalle' || kind === 'road') {
+    const inPathGround = (px, pz) => (Math.abs(px) <= 12.0 && Math.abs(pz) <= 10.0) || inOwnedLotSoft(px, pz);
+    if (inPathGround(x, z)) return true;
+    return (inPathGround(x - 0.8, z) && inPathGround(x + 0.8, z)) || (inPathGround(x, z - 0.8) && inPathGround(x, z + 0.8));
+  }
   const maxX = 9.8 + (S.campLv - 1) * 2.5;
   const maxZ = 8.2 + (S.campLv - 1) * 2.0;
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
@@ -5247,21 +5261,16 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   }
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
   const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture' || kind === 'sniper' || kind === 'grenade' || kind === 'barbeles' || kind === 'fosse' || kind === 'poulailler' || kind === 'canard' || kind === 'oies' || kind === 'clapier' || kind === 'pigeonnier' || kind === 'chevrerie') ? 3.4 : 2.0;
-  // Les chemins décoratifs sont à part : ils ne bloquent AUCUN bâtiment (on
-  // construit par-dessus ou à côté sans souci) et on peut les enchaîner
-  // librement pour dessiner de belles allées dans le village.
-  const isPath = kind === 'chemin' || kind === 'dalle';
-  const fixed = isPath
-    ? S.customBuildings.filter(b => b.id !== excludeId && (b.kind === 'chemin' || b.kind === 'dalle' || b.kind === 'road')).map(b => new THREE.Vector3(b.x, 0, b.z))
-    : [
-      houseGroup.position,
-      armoryGroup.position,
-      farmGroup.position,
-      ...turrets.map(t => t.g.position),
-      ...S.customBuildings.filter(b => b.id !== excludeId && b.kind !== 'chemin' && b.kind !== 'dalle').map(b => new THREE.Vector3(b.x, 0, b.z)),
-    ];
-  const effDist = isPath ? 1.5 : minDist;
-  return fixed.every(p => p === excludePos || Math.hypot(p.x - x, p.z - z) >= effDist);
+  // Les chemins décoratifs ne bloquent AUCUN bâtiment : ils sont exclus de
+  // cette liste, on construit par-dessus ou à côté sans souci.
+  const fixed = [
+    houseGroup.position,
+    armoryGroup.position,
+    farmGroup.position,
+    ...turrets.map(t => t.g.position),
+    ...S.customBuildings.filter(b => b.id !== excludeId && b.kind !== 'chemin' && b.kind !== 'dalle').map(b => new THREE.Vector3(b.x, 0, b.z)),
+  ];
+  return fixed.every(p => p === excludePos || Math.hypot(p.x - x, p.z - z) >= minDist);
 }
 
 function setBuildMode(active) {
