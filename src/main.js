@@ -225,7 +225,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-15h30</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-16h</span>
     </div>
   </div>
 
@@ -424,7 +424,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-15h30';
+const BUILD_TAG = 'v01/01-16h';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
@@ -670,12 +670,8 @@ function makeLeafyTree(scale = 1, tint = 0) {
   tree.scale.setScalar(scale);
   return tree;
 }
-TREE_SPOTS.forEach((sp, i) => {
-  const tree = i % 2 === 0 ? makePineTree(1 + (i % 3) * 0.18, i) : makeLeafyTree(0.95 + (i % 3) * 0.16, i);
-  tree.position.set(sp.x, 0, sp.z);
-  tree.rotation.y = i * 1.3;
-  scene.add(tree);
-});
+// Les arbres des TREE_SPOTS ne sont plus dessinés ici : ils font partie de la FORÊT
+// VIVANTE (voir plus bas) — chaque arbre est un objet suivi que le Bûcheron peut couper.
 
 // ================= REFONTE VISUELLE « FAÇON LOVABLE » =================
 // Chemins de terre qui relient les bâtiments, lampadaires chauds, forêt dense et rochers.
@@ -738,24 +734,59 @@ function scatterPos(minR, maxR) {
   }
   return null;
 }
-for (let i = 0; i < 46; i++) {
-  const p = scatterPos(17, 34);
-  if (!p) continue;
-  const t = rand() < 0.45 ? makeLeafyTree(0.85 + rand() * 0.8, i) : makePineTree(0.9 + rand() * 0.9, i);
-  t.position.set(p.x, 0, p.z);
-  t.rotation.y = rand() * Math.PI;
-  scene.add(t);
+// ============ FORÊT VIVANTE (demande de Laurent, 01/01/2027) ============
+// Chaque arbre et chaque rocher est un objet SUIVI : le Bûcheron nettoie d'abord les
+// abords du camp (cible la plus proche du camp), on voit l'arbre trembler sous la hache,
+// tomber et disparaître — puis il va planter un jeune arbre LOIN du camp, qui pousse
+// en ~2 min 30. La forêt recule mais ne disparaît jamais. Pareil pour les rochers :
+// brisés près du camp (+2⚙️ dans les décombres), ils réapparaissent au loin.
+const forestTrees = [];
+const forestRocks = [];
+function spawnTree(x, z, growth = 1) {
+  const base = 0.9 + rand() * 0.7;
+  const g = rand() < 0.45 ? makeLeafyTree(base, Math.floor(rand() * 9)) : makePineTree(base, Math.floor(rand() * 9));
+  g.position.set(x, 0, z);
+  g.rotation.y = rand() * Math.PI;
+  g.scale.setScalar(base * (0.25 + 0.75 * growth));
+  scene.add(g);
+  const t = { x, z, group: g, growth, baseScale: base, state: growth >= 1 ? 'ready' : 'grow', fallT: 0 };
+  forestTrees.push(t);
+  return t;
 }
 const scatterRockMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8d8d0, roughness: 1, flatShading: true });
-for (let i = 0; i < 16; i++) {
-  const p = scatterPos(13.5, 30);
-  if (!p) continue;
+function spawnRock(x, z) {
   const rock = new THREE.Mesh(jitterGeo(new THREE.DodecahedronGeometry(0.35 + rand() * 0.5, 1), 0.10), scatterRockMat);
-  rock.position.set(p.x, 0.25, p.z);
+  rock.position.set(x, 0.25, z);
   rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
   rock.castShadow = true;
   scene.add(rock);
+  const r = { x, z, group: rock, state: 'idle', fallT: 0 };
+  forestRocks.push(r);
+  return r;
 }
+// La cible la plus proche du camp : le Bûcheron nettoie les abords en premier.
+function nearestClearTarget() {
+  let best = null, bd = Infinity;
+  forestTrees.forEach(t => { if (t.state !== 'ready') return; const d = t.x * t.x + t.z * t.z; if (d < bd) { bd = d; best = { type: 'tree', ref: t }; } });
+  forestRocks.forEach(r => { if (r.state !== 'idle') return; const d = r.x * r.x + r.z * r.z; if (d < bd) { bd = d; best = { type: 'rock', ref: r }; } });
+  return best;
+}
+// Un emplacement LOIN du camp pour replanter (la forêt se régénère au loin).
+function pickPlantSpot() {
+  for (let i = 0; i < 16; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = 26 + rand() * 13;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85;
+    if (z < -11.8 && z > -19.2) continue; // pas dans la rivière
+    if (inLot(x, z, 1.5)) continue;
+    if (forestTrees.some(t => Math.hypot(t.x - x, t.z - z) < 2.4)) continue;
+    return { x, z };
+  }
+  return null;
+}
+TREE_SPOTS.forEach(sp => spawnTree(sp.x, sp.z, 1));
+for (let i = 0; i < 40; i++) { const p = scatterPos(17, 34); if (p) spawnTree(p.x, p.z, 1); }
+for (let i = 0; i < 16; i++) { const p = scatterPos(13.5, 30); if (p) spawnRock(p.x, p.z); }
 const bushMats = [0x40663a, 0x4a7038, 0x3a5c30].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
 for (let i = 0; i < 22; i++) {
   const p = scatterPos(13, 30);
@@ -2295,9 +2326,10 @@ function buildCustomVisual(data) {
 
 function rebuildCustomBuildings() {
   clearPenAnimals('custom');
-  customRuntime.forEach(({ group }) => {
-    scene.remove(group);
-    removePickableTree(group);
+  customRuntime.forEach((rt) => {
+    scene.remove(rt.group);
+    if (rt.scaffold) { scene.remove(rt.scaffold); rt.scaffold = null; }
+    removePickableTree(rt.group);
   });
   customRuntime.clear();
   S.customBuildings.forEach(buildCustomVisual);
@@ -4455,24 +4487,67 @@ function updateSurvivorsAI(dt) {
         }
       } else {
         agent.lotWork = null;
-      // Bûcheron : va couper un arbre dans la forêt, revient déposer le bois au camp.
-      if (!agent.wood) agent.wood = { phase: 'go', wait: 0, tree: Math.floor(Math.random() * TREE_SPOTS.length) };
-      const spot = TREE_SPOTS[agent.wood.tree % TREE_SPOTS.length];
-      if (agent.wood.phase === 'go') {
-        if (moveAgentToward(agent, spot.x, spot.z, 3.0 * lvlMul, dt)) agent.wood.phase = 'chop';
-      } else if (agent.wood.phase === 'chop') {
+      // Bûcheron : il nettoie d'abord les abords du camp — il vise l'arbre ou le rocher LE
+      // PLUS PROCHE du camp, on voit l'arbre trembler sous la hache, tomber et disparaître ;
+      // il dépose son butin au camp, puis il va PLANTER un jeune arbre loin du camp :
+      // la forêt recule, mais elle ne disparaîtra jamais.
+      if (!agent.wood) agent.wood = { phase: 'go', wait: 0, target: null, carry: null, plantSpot: null };
+      const w = agent.wood;
+      if (w.phase === 'go') {
+        if (!w.target || w.target.ref.state === 'falling' || (w.target.type === 'tree' && w.target.ref.state !== 'ready') || (w.target.type === 'rock' && w.target.ref.state !== 'idle')) w.target = nearestClearTarget();
+        if (!w.target) {
+          moveAgentToward(agent, -3.5, 5.5, 2.0 * lvlMul, dt); // plus rien à nettoyer pour l'instant
+        } else if (moveAgentToward(agent, w.target.ref.x, w.target.ref.z, 3.0 * lvlMul, dt)) {
+          w.phase = 'chop'; w.wait = 0;
+        }
+      } else if (w.phase === 'chop') {
         agent.working = 'chop';
-        agent.wood.wait += dt;
-        if (agent.wood.wait >= 3) { agent.wood.wait = 0; agent.wood.phase = 'back'; }
-      } else if (moveAgentToward(agent, -2, 3.5, 3.0 * lvlMul, dt)) {
-        const gain = Math.max(1, Math.round(2 * (S.village?.haches ? 1.5 : 1)));
-        S.wood = (S.wood || 0) + gain;
-        gainXP(sv, 4);
-        questProgress('wood', gain);
-        save();
-        addLog(sv.name, `Retour de la forêt : +${gain}🪵 de bois`);
-        agent.wood.phase = 'go';
-        agent.wood.tree = Math.floor(Math.random() * TREE_SPOTS.length);
+        w.wait += dt;
+        if (w.target?.ref.group && w.target.type === 'tree') w.target.ref.group.rotation.z = Math.sin(performance.now() * 0.045) * 0.035; // l'arbre tremble sous les coups de hache
+        if (w.wait >= 3) {
+          w.wait = 0;
+          if (w.target) {
+            w.target.ref.state = 'falling';
+            w.target.ref.fallT = 0;
+            w.target.ref.group.rotation.z = 0;
+            w.carry = w.target.type;
+          }
+          w.target = null;
+          w.phase = 'back';
+        }
+      } else if (w.phase === 'back') {
+        if (moveAgentToward(agent, -2, 3.5, 3.0 * lvlMul, dt)) {
+          const wasRock = w.carry === 'rock';
+          if (wasRock) {
+            S.scrap = (S.scrap || 0) + 2;
+            const rs = pickPlantSpot();
+            if (rs) spawnRock(rs.x, rs.z); // un nouveau rocher loin du camp : la nature reprend ses droits
+            addLog(sv.name, `Rocher brisé près du camp : +2⚙️ de ferraille récupérée dans les décombres`);
+          } else {
+            const gain = Math.max(1, Math.round(2 * (S.village?.haches ? 1.5 : 1)));
+            S.wood = (S.wood || 0) + gain;
+            questProgress('wood', gain);
+            addLog(sv.name, `Retour de la forêt : +${gain}🪵 de bois`);
+          }
+          gainXP(sv, 4);
+          save();
+          w.carry = null;
+          w.plantSpot = wasRock ? null : pickPlantSpot();
+          w.phase = w.plantSpot ? 'plant' : 'go';
+        }
+      } else if (w.phase === 'plant') {
+        if (!w.plantSpot) w.phase = 'go';
+        else if (moveAgentToward(agent, w.plantSpot.x, w.plantSpot.z, 3.2 * lvlMul, dt)) { w.phase = 'dig'; w.wait = 0; }
+      } else if (w.phase === 'dig') {
+        agent.working = 'garden';
+        w.wait += dt;
+        if (w.wait >= 2) {
+          w.wait = 0;
+          spawnTree(w.plantSpot.x, w.plantSpot.z, 0);
+          addLog(sv.name, `🌱 ${sv.name} a planté un jeune arbre loin du camp : la forêt se régénère, elle ne manquera jamais.`);
+          w.plantSpot = null;
+          w.phase = 'go';
+        }
       }
       }
     } else if (role === 'merchant') {
@@ -4565,9 +4640,11 @@ function loop(now) {
       if (!rt.scaffold) {
         const [sw, sd, sh] = SCAFFOLD_SIZE[b.kind] || [3.6, 3.6, 3.2];
         rt.scaffold = makeScaffold(sw, sd, sh);
-        rt.group.add(rt.scaffold);
+        scene.add(rt.scaffold); // dans la scène, PAS dans le groupe : l'échelle de croissance l'écrasait
       }
-      if (building) rt.group.scale.set(0.7 + 0.3 * b.buildP, 0.25 + 0.75 * b.buildP, 0.7 + 0.3 * b.buildP);
+      rt.scaffold.position.set(b.x, 0, b.z);
+      rt.scaffold.rotation.y = b.rotY || 0;
+      if (building && b.kind !== 'road' && b.kind !== 'plot') rt.group.scale.set(0.7 + 0.3 * b.buildP, 0.25 + 0.75 * b.buildP, 0.7 + 0.3 * b.buildP);
     }
     if (b.buildP >= 1) {
       const label = BUILD_COSTS[b.kind]?.label || b.kind;
@@ -4584,12 +4661,38 @@ function loop(now) {
       questProgress('build', 1);
       if (rt) {
         rt.group.scale.set(1, 1, 1);
-        if (rt.scaffold) { rt.group.remove(rt.scaffold); rt.scaffold = null; }
+        if (rt.scaffold) { scene.remove(rt.scaffold); rt.scaffold = null; }
       }
       rebuildCustomBuildings();
       save();
     }
   });
+  // Forêt vivante : les jeunes arbres plantés poussent (~2 min 30), les arbres coupés
+  // basculent et tombent, les rochers brisés s'effondrent — puis ils disparaissent.
+  for (let i = forestTrees.length - 1; i >= 0; i--) {
+    const t = forestTrees[i];
+    if (t.state === 'grow') {
+      t.growth = Math.min(1, t.growth + dt / 150);
+      t.group.scale.setScalar(t.baseScale * (0.25 + 0.75 * t.growth));
+      if (t.growth >= 1) t.state = 'ready';
+    } else if (t.state === 'falling') {
+      t.fallT += dt / 0.9;
+      const k = Math.min(1, t.fallT);
+      t.group.rotation.x = k * k * 1.45;
+      t.group.position.y = -0.3 * k * k;
+      if (k >= 1) { scene.remove(t.group); forestTrees.splice(i, 1); }
+    }
+  }
+  for (let i = forestRocks.length - 1; i >= 0; i--) {
+    const r = forestRocks[i];
+    if (r.state !== 'falling') continue;
+    r.fallT += dt / 0.6;
+    const k = Math.min(1, r.fallT);
+    r.group.scale.setScalar(Math.max(0.05, 1 - k * 0.95));
+    r.group.position.y = 0.25 - 0.3 * k;
+    if (k >= 1) { scene.remove(r.group); forestRocks.splice(i, 1); }
+  }
+
   // Maison en travaux : même principe pour l'amélioration de la Maison principale.
   if (S.houseUp) {
     const hu = S.houseUp;
@@ -4767,8 +4870,26 @@ function loop(now) {
       const zp = zombies[0].mesh.position;
       tx = zp.x; tz = zp.z;
     } else {
-      const t = performance.now() * 0.0009 + da.phase;
-      tx = bx + Math.cos(t) * 2.0; tz = bz + Math.sin(t) * 1.7;
+      // Vie de chien réaliste : il se REPOSE près du chenil, se lève de temps en temps pour
+      // aller renifler un coin vers l'intérieur du camp, puis revient se coucher.
+      // (Avant, la cible tournait en cercle autour du chenil et le chien la poursuivait
+      // sans fin — « le chiot tourne en rond, ça n'a aucun sens », Laurent 01/01/2027.)
+      if (!da.roam) da.roam = { state: 'rest', wait: 2 + Math.random() * 5, tx: bx, tz: bz };
+      const r = da.roam;
+      if (r.state === 'rest') {
+        r.wait -= dt;
+        tx = da.group.position.x; tz = da.group.position.z;
+        if (r.wait <= 0) {
+          const toCx = -bx, toCz = -bz, len = Math.hypot(toCx, toCz) || 1;
+          const fwd = 0.8 + Math.random() * 1.8, side = (Math.random() * 2 - 1) * 1.6;
+          r.tx = bx + (toCx / len) * fwd + (-toCz / len) * side;
+          r.tz = bz + (toCz / len) * fwd + (toCx / len) * side;
+          r.state = 'walk';
+        }
+      } else {
+        tx = r.tx; tz = r.tz;
+        if (Math.hypot(tx - da.group.position.x, tz - da.group.position.z) < 0.25) { r.state = 'rest'; r.wait = 3 + Math.random() * 7; }
+      }
     }
     const st = navTarget(da, da.group.position.x, da.group.position.z, tx, tz);
     const dx = st.x - da.group.position.x, dz = st.z - da.group.position.z;
