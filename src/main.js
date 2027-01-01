@@ -16,6 +16,8 @@ const BUILD_COSTS = {
   plot:   { gold: 45,  scrap: 0,  label: 'Parcelle',     refundGold: 20, refundScrap: 0 },
   farm:   { gold: 110, scrap: 10, label: 'Enclos',       refundGold: 50, refundScrap: 4 },
   turret: { gold: 90,  scrap: 15, label: 'Mitrailleuse', refundGold: 40, refundScrap: 6 },
+  market: { gold: 120, scrap: 20, label: 'Marché',       refundGold: 60, refundScrap: 8 },
+  bakery: { gold: 140, scrap: 25, label: 'Boulangerie',  refundGold: 70, refundScrap: 10 },
 };
 
 const ROLE_LABELS = {
@@ -112,6 +114,8 @@ app.innerHTML = `
     <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
     <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
     <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
+    <button class="build-item" data-build="market">🏪 Marché (120🪙, 20⚙️)</button>
+    <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -857,6 +861,22 @@ function buildCustomVisual(data) {
     fb.position.y = 0.7; fb.castShadow = true;
     g.add(fb);
     loadCachedGlb(`${BASE}assets/turret.glb`, (m) => { g.remove(fb); fitModel(m, 2.0, 0.28, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
+  } else if (data.kind === 'market') {
+    const stall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 1.6), new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.9 }));
+    stall.position.y = 0.55; stall.castShadow = true;
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 2.1), new THREE.MeshStandardMaterial({ color: 0xb8452e, roughness: 0.8 }));
+    awning.position.y = 1.75; awning.rotation.z = 0.08; awning.castShadow = true;
+    const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.8, 0.12), postMat); post1.position.set(-1.25, 0.9, 0.9);
+    const post2 = post1.clone(); post2.position.x = 1.25;
+    g.add(stall, awning, post1, post2);
+  } else if (data.kind === 'bakery') {
+    const bodyB = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.7, 2.0), new THREE.MeshStandardMaterial({ color: 0x9c7a54, roughness: 0.9 }));
+    bodyB.position.y = 0.85; bodyB.castShadow = true;
+    const roofB = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.9, 4), new THREE.MeshStandardMaterial({ color: 0x6e4630 }));
+    roofB.position.y = 2.15; roofB.rotation.y = Math.PI / 4; roofB.castShadow = true;
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 0.4), new THREE.MeshStandardMaterial({ color: 0x5c5650 }));
+    chimney.position.set(0.7, 2.4, 0.4); chimney.castShadow = true;
+    g.add(bodyB, roofB, chimney);
   }
 
   scene.add(g);
@@ -1275,7 +1295,12 @@ function openInspector(d) {
         }, 'btn-g'));
       }
     } else if (b.kind === 'farm') {
-      desc.textContent = `Production annexe • Cycle ${Math.round((b.progress || 0) * 100)}%`;
+      desc.textContent = `Production annexe • Cycle ${Math.round((b.progress || 0) * 100)}% (donne des 🥚 Œufs)`;
+    } else if (b.kind === 'market') {
+      desc.textContent = 'Ton étal de marché : les ventes du Grenier se font au plein prix, et le Marchand (métier) ajoutera +25 %.';
+      acts.appendChild(mkBtn('🧺 Ouvrir le Grenier (vendre)', () => { openGrenierInspector(); }, 'btn-g'));
+    } else if (b.kind === 'bakery') {
+      desc.textContent = `Four en marche : 3 🌾 Blé → 2 🍞 Pain. Stock de blé : ${S.stock.ble || 0} • Pains au Grenier : ${S.stock.pain || 0}`;
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
@@ -1330,8 +1355,9 @@ function openInspector(d) {
   } else if (d.kind === 'farm') {
     const f = S.farm;
     const penLv = f.penLv || 1;
-    title.textContent = `Élevage (Enclos Niv.${penLv}) • ${Math.round(f.progress * 100)}%`;
-    desc.textContent = `🐑 ${f.sheep} • 🐷 ${f.pigs} • 🐄 ${f.cows} • 🐎 ${f.horses}`;
+    title.textContent = `Élevage (Enclos Niv.${penLv})`;
+    desc.textContent = `🐔 ${f.chickens || 0} (🥚 Œufs, mange blé/maïs) • 🐑 ${f.sheep} (🧶 Laine + 🥛 Lait, mange orge) • 🐷 ${f.pigs} (🍖 Viande, mange carottes/pdt) • 🐄 ${f.cows} (🥛 Lait, mange orge) • 🐎 ${f.horses} (💩 Fumier, mange orge)${f.alert ? ` • ⚠️ Il manque ${f.alert}` : ''}`;
+    acts.appendChild(mkBtn('+ Poule (25🪙)', () => { if (S.gold < 25) return; S.gold -= 25; f.chickens = (f.chickens || 0) + 1; save(); openInspector(d); addLog('Élevage', 'Une poule rejoint l\'enclos : des œufs en vue !'); }));
     acts.appendChild(mkBtn('+ Mouton (30🪙)', () => { if (S.gold < 30) return; S.gold -= 30; f.sheep++; save(); rebuildAnimalsVisual(); openInspector(d); }));
     acts.appendChild(mkBtn('+ Cochon (55🪙)', () => { if (S.gold < 55) return; S.gold -= 55; f.pigs++; save(); rebuildAnimalsVisual(); openInspector(d); }));
     if (penLv >= 2) {
@@ -1639,19 +1665,42 @@ function loop(now) {
   const activeFarmers = updateSurvivorsAI(dt);
   const farmBonus = 1 + activeFarmers * 0.35;
 
+  // Élevage réel : chaque animal produit SA ressource au Grenier et mange une vraie ressource.
   const f = S.farm;
-  const farmRate = (0.03 + f.sheep * 0.015 + f.pigs * 0.02 + f.cows * 0.03 + f.horses * 0.025) * farmBonus;
-  f.progress += dt * farmRate;
-  if (f.progress >= 1) {
-    f.progress = 0;
-    const foodGain = 1 + Math.floor(f.sheep * 0.5) + f.cows;
-    const goldGain = f.pigs * 12 + f.cows * 18 + f.horses * 24;
-    const scrapGain = (f.cows + f.horses) >= 2 ? 2 : 0;
-    S.food += foodGain;
-    S.gold += goldGain;
-    S.scrap += scrapGain;
-    addLog('Élevage', `Récolte : +${foodGain}🥕, +${goldGain}🪙${scrapGain ? `, +${scrapGain}⚙️` : ''}.`);
-  }
+  if (!f.prod) f.prod = { poule: 0, mouton: 0, cochon: 0, vache: 0, cheval: 0 };
+  const tryFeed = (options) => {
+    for (const opt of options) {
+      if (opt.every(([k, q]) => (S.stock[k] || 0) >= q)) {
+        opt.forEach(([k, q]) => { S.stock[k] -= q; });
+        return true;
+      }
+    }
+    return false;
+  };
+  const prodTick = (key, count, periodSec, feedOptions, feedLabel, produce) => {
+    if (count <= 0) return;
+    f.prod[key] = (f.prod[key] || 0) + (dt * count * farmBonus) / periodSec;
+    if (f.prod[key] >= 1) {
+      f.prod[key] = 0;
+      if (tryFeed(feedOptions)) {
+        if (f.alert) { f.alert = ''; }
+        produce();
+        save();
+      } else if (f.alert !== feedLabel) {
+        f.alert = feedLabel;
+        addLog('Élevage', `⚠️ Production en pause : il manque ${feedLabel} pour nourrir les animaux`);
+      }
+    }
+  };
+  prodTick('poule', f.chickens, 45, [[['ble', 1]], [['mais', 1]]], 'du blé ou du maïs', () => { S.stock.oeufs = (S.stock.oeufs || 0) + 1; });
+  prodTick('mouton', f.sheep, 60, [[['orge', 1]]], "de l'orge", () => {
+    S.stock.laine = (S.stock.laine || 0) + 1;
+    f.prod.moutonEvents = (f.prod.moutonEvents || 0) + 1;
+    if (f.prod.moutonEvents % 2 === 0) S.stock.lait = (S.stock.lait || 0) + 1;
+  });
+  prodTick('cochon', f.pigs, 90, [[['carottes', 1]], [['pdt', 1]]], 'des carottes ou des pommes de terre', () => { S.stock.viande = (S.stock.viande || 0) + 1; });
+  prodTick('vache', f.cows, 90, [[['orge', 2]]], "de l'orge", () => { S.stock.lait = (S.stock.lait || 0) + 2; });
+  prodTick('cheval', f.horses, 120, [[['orge', 1]]], "de l'orge", () => { S.stock.fumier = (S.stock.fumier || 0) + 1; });
 
   customRuntime.forEach((rt) => {
     const { data, group, plant } = rt;
@@ -1669,8 +1718,21 @@ function loop(now) {
       data.progress = (data.progress || 0) + dt * 0.04 * farmBonus;
       if (data.progress >= 1) {
         data.progress = 0;
-        S.food += 1;
-        S.gold += 10;
+        S.stock.oeufs = (S.stock.oeufs || 0) + 1;
+        save();
+      }
+    } else if (data.kind === 'bakery') {
+      if ((S.stock.ble || 0) >= 3) {
+        data.progress = (data.progress || 0) + dt / 20;
+        if (data.progress >= 1) {
+          data.progress = 0;
+          S.stock.ble -= 3;
+          S.stock.pain = (S.stock.pain || 0) + 2;
+          save();
+          addLog('Boulangerie', 'Fournée terminée : 3 🌾 Blé → 2 🍞 Pain au Grenier');
+        }
+      } else {
+        data.progress = 0;
       }
     } else if (data.kind === 'turret') {
       rt.cooldown -= dt;
