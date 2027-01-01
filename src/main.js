@@ -952,12 +952,18 @@ function makeWatchtower(lv) {
     post.position.set(px, 4.4, pz);
     g.add(post);
   });
-  const gunMat = new THREE.MeshStandardMaterial({ color: 0x2e2e2e, metalness: 0.6, roughness: 0.4 });
-  const gun = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 1.15), gunMat);
-  gun.position.set(0, 4.15, 0.45);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), gunMat);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 4.2, 1.25);
-  g.add(gun, barrel);
+  const gunMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.65, roughness: 0.35 });
+  const gun = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 1.1), gunMat);
+  gun.position.set(0, 4.15, 0.4);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 1.05, 8), gunMat);
+  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 4.2, 1.35);
+  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.22, 8), gunMat);
+  muzzle.rotation.x = Math.PI / 2; muzzle.position.set(0, 4.2, 1.9);
+  const ammoBox = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 0.5), new THREE.MeshStandardMaterial({ color: 0x55613f, metalness: 0.3, roughness: 0.6 }));
+  ammoBox.position.set(0.42, 4.05, 0.2);
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.06), new THREE.MeshStandardMaterial({ color: 0x4a4f45, metalness: 0.55, roughness: 0.45 }));
+  shield.position.set(0, 4.05, 0.95); shield.rotation.x = -0.12;
+  g.add(gun, barrel, muzzle, ammoBox, shield);
   if (lv >= 3) {
     const sandMat = new THREE.MeshStandardMaterial({ color: 0xa5936e, roughness: 1 });
     [[-0.7, 0.9], [0.7, 0.9], [0, 1.0]].forEach(([sx, sz]) => {
@@ -1080,14 +1086,8 @@ const vehicleSpots = [
   { x: -16.5, z: 3.0, rot: -Math.PI / 2 },
   { x: -16.5, z: -4.0, rot: -Math.PI / 2 + 0.1 },
 ];
-VEHICLE_MODELS.forEach((url, i) => {
-  const sp = vehicleSpots[i] || { x: -10 + i * 3, z: 15, rot: 0 };
-  const vGroup = new THREE.Group();
-  vGroup.position.set(sp.x, 0, sp.z);
-  vGroup.rotation.y = sp.rot;
-  scene.add(vGroup);
-  loadCachedGlb(url, (model) => { fitModel(model, 3.6, 0, 0); vGroup.add(model); });
-});
+// Véhicules décoratifs retirés à la demande de Laurent (01/01/2027) : un des modèles
+// était déformé et apparaissait comme un énorme « tank » au milieu du camp.
 
 function applyVisualUpgrades(state) {
   if (!state) return;
@@ -1291,10 +1291,41 @@ function buildCustomVisual(data) {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
     pad.position.y = 0.14; pad.receiveShadow = true;
     g.add(pad);
-    const fb = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x525b49, metalness: 0.4 }));
-    fb.position.y = 0.7; fb.castShadow = true;
-    g.add(fb);
-    loadCachedGlb(`${BASE}assets/turret.glb`, (m) => { g.remove(fb); fitModel(m, 2.0, 0.28, 0); g.add(m); tag(g, 'custom', { id: data.id }); });
+    // Mitrailleuse réaliste : couronne de sacs de sable, trépied, canon long, viseur, caisse de munitions, plaque de protection
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xa5936e, roughness: 1 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 1.5 - Math.PI * 0.75;
+      [0.3, 0.62].forEach(by => {
+        const bag = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 6), sandMat);
+        bag.position.set(Math.sin(a) * 0.95, by, Math.cos(a) * 0.95);
+        bag.scale.set(1.15, 0.55, 0.8);
+        bag.rotation.y = a;
+        bag.castShadow = true;
+        g.add(bag);
+      });
+    }
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.65, roughness: 0.35 });
+    const tripodMat = new THREE.MeshStandardMaterial({ color: 0x3a3d40, metalness: 0.5, roughness: 0.5 });
+    [[-0.4, -0.3], [0.4, -0.3], [0, 0.45]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.0, 6), tripodMat);
+      leg.position.set(lx * 0.8, 0.55, lz * 0.8);
+      leg.rotation.z = lx * 0.5;
+      leg.rotation.x = -lz * 0.5;
+      g.add(leg);
+    });
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 1.05), gunMat);
+    receiver.position.y = 1.12; receiver.castShadow = true;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.95, 8), gunMat);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.16, 0.95);
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.22, 8), gunMat);
+    muzzle.rotation.x = Math.PI / 2; muzzle.position.set(0, 1.16, 1.45);
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), gunMat);
+    sight.position.set(0, 1.36, 0.15);
+    const ammoBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.55), new THREE.MeshStandardMaterial({ color: 0x55613f, metalness: 0.3, roughness: 0.6 }));
+    ammoBox.position.set(0.45, 0.95, -0.1); ammoBox.castShadow = true;
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.6, 0.06), new THREE.MeshStandardMaterial({ color: 0x4a4f45, metalness: 0.55, roughness: 0.45 }));
+    shield.position.set(0, 1.05, 0.62); shield.rotation.x = -0.12;
+    g.add(receiver, barrel, muzzle, sight, ammoBox, shield);
   } else if (data.kind === 'market') {
     const stall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 1.6), new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.9 }));
     stall.position.y = 0.55; stall.castShadow = true;
@@ -3517,23 +3548,3 @@ if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
 if (S.weatherDay !== S.day) rollWeather();
 if (!S.shop || S.shop.day !== S.day) rollShop();
 requestAnimationFrame(loop);
-// DEBUG temporaire : liste les plus gros objets de la scène (diagnostic « tank »)
-setTimeout(() => {
-  const rows = [];
-  scene.traverse(o => {
-    if (o.isMesh) {
-      const box = new THREE.Box3().setFromObject(o);
-      const size = box.getSize(new THREE.Vector3());
-      const vol = size.x * size.y * size.z;
-      if (vol > 6) {
-        const wp = o.getWorldPosition(new THREE.Vector3());
-        rows.push(`${o.geometry?.type || '?'} pos(${wp.x.toFixed(1)},${wp.z.toFixed(1)}) taille(${size.x.toFixed(1)}x${size.y.toFixed(1)}x${size.z.toFixed(1)}) couleur=${o.material?.color?.getHexString?.() || '?'}`);
-      }
-    }
-  });
-  const d = document.createElement('div');
-  d.id = 'debugbox';
-  d.style.cssText = 'position:fixed;bottom:0;left:0;z-index:99999;background:rgba(0,0,0,0.85);color:#0f0;font:12px monospace;padding:8px;max-width:70vw;white-space:pre-wrap;';
-  d.textContent = 'GROS OBJETS:\n' + rows.join('\n');
-  document.body.appendChild(d);
-}, 6000);
