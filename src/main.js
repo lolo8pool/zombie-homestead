@@ -206,6 +206,7 @@ app.innerHTML = `
 
   <!-- Inspecteur -->
   <div id="inspector" style="position:fixed;left:208px;bottom:12px;z-index:22;background:rgba(250,245,228,.96);border:2px solid #c9b98f;border-radius:14px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;color:#3d3428;box-shadow:0 3px 10px rgba(60,45,20,.2);">
+    <button id="inspClose" title="Fermer le panneau (Échap)" style="position:absolute;top:6px;right:8px;background:#e8dfc8;border:1px solid #c9b98f;border-radius:8px;width:24px;height:24px;font-weight:900;color:#8a5a12;cursor:pointer;line-height:1;">✕</button>
     <div id="inspTitle" style="font-weight:800;color:#a86e14;margin-bottom:3px;">Homestead</div>
     <div id="inspDesc" style="color:#4c4436;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
     <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px;"></div>
@@ -229,6 +230,7 @@ app.innerHTML = `
     .pill{background:#fffdf4;border:1px solid #d8cba6;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:#4a3f2a;box-shadow:0 1px 3px rgba(60,45,20,.15);}
     .btn{background:#e08a3c;color:#fff;border:none;border-radius:10px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 4px rgba(60,45,20,.25);}
     .btn:hover{filter:brightness(1.07);}
+    .btn.active{box-shadow:0 0 0 2px #fff8e6,0 0 0 4px #b3541e;filter:brightness(1.12);}
     .btn-g{background:#5da24a;color:#fff;}
     .btn-r{background:#c94f42;color:#fff;}
     .btn-b{background:#5b84ad;color:#fff;}
@@ -333,6 +335,7 @@ try {
   if (!Array.isArray(S.dogs)) S.dogs = [];
   S.dogs.forEach(dg => { if (!dg.stage) dg.stage = 'chiot'; if (dg.ageDays === undefined) dg.ageDays = 0; });
   if (!S.palissade || !S.palissade.level) S.palissade = { level: 1 };
+  if (!S.basePos) S.basePos = {};
   if (S.dogsHungry === undefined) S.dogsHungry = false;
   if (S.wood === undefined) S.wood = 20;
   if (!S.village || typeof S.village !== 'object') S.village = {};
@@ -1042,6 +1045,7 @@ function makeWatchtower(lv) {
 
 const houseGroup = new THREE.Group();
 houseGroup.position.set(-5.0, 0, -3.5);
+if (S.basePos?.house) houseGroup.position.set(S.basePos.house.x, 0, S.basePos.house.z);
 houseGroup.userData = { kind: 'house' };
 houseGroup.add(makeCabin(1));
 houseGroup.userData._appliedLv = 1;
@@ -1053,6 +1057,7 @@ tag(houseGroup, 'house');
 
 const armoryGroup = new THREE.Group();
 armoryGroup.position.set(5.4, 0, -5.2);
+if (S.basePos?.armory) armoryGroup.position.set(S.basePos.armory.x, 0, S.basePos.armory.z);
 armoryGroup.userData = { kind: 'armory' };
 armoryGroup.add(makeArmory(1));
 armoryGroup.userData._appliedLv = 1;
@@ -1066,6 +1071,8 @@ const turrets = [];
 [[-8.4, 5.2]].forEach(([x, z], idx) => {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
+  const bpT = S.basePos?.['turret' + idx];
+  if (bpT) g.position.set(bpT.x, 0, bpT.z);
   g.userData = { kind: 'turret', extra: { idx } };
   g.add(makeWatchtower(1));
   g.userData._appliedLv = 1;
@@ -1425,7 +1432,7 @@ const plotMeshes = [];
 S.plots.forEach((p, i) => {
   const col = i % 2, row = Math.floor(i / 2);
   const g = new THREE.Group();
-  g.position.set(-5.8 + col * 2.8, 0, 2.2 + row * 2.8);
+  g.position.set(p.x ?? (-5.8 + col * 2.8), 0, p.z ?? (2.2 + row * 2.8));
   const soilMat = new THREE.MeshStandardMaterial({ color: p.unlocked ? 0x4b3523 : 0x2a3126 });
   const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), soilMat);
   soil.position.y = 0.12; soil.receiveShadow = true;
@@ -1468,6 +1475,7 @@ const ANIMAL_FILES = {
 
 const farmGroup = new THREE.Group();
 farmGroup.position.set(6.2, 0, 2.5);
+if (S.basePos?.farm) farmGroup.position.set(S.basePos.farm.x, 0, S.basePos.farm.z);
 farmGroup.userData = { kind: 'farm' };
 
 const penFloor = new THREE.Mesh(
@@ -2230,6 +2238,7 @@ function questProgress(type, n) {
 }
 
 function openVillageInspector() {
+  showInspector();
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
@@ -2356,6 +2365,7 @@ function tickWaterEnergy() {
 }
 
 function openWaterInspector() {
+  showInspector();
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
@@ -2482,7 +2492,7 @@ function renderLotsSection(acts) {
     bb.className = 'btn btn-g'; bb.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
     bb.textContent = '200🪙 40🪵';
     bb.onclick = () => {
-      if (S.gold < 200 || (S.wood || 0) < 40) return;
+      if (S.gold < 200 || (S.wood || 0) < 40) { addLog('Village', `Pas assez de ressources pour le pont : il faut 200🪙 et 40🪵 (tu as ${Math.floor(S.gold)}🪙 et ${Math.floor(S.wood || 0)}🪵).`); return; }
       S.gold -= 200; S.wood -= 40; S.bridge = true;
       buildBridge(); buildLotVisuals(); save();
       addLog('Village', '🌉 Le pont sur la rivière est construit ! Le lot Rive Nord peut maintenant être acheté.');
@@ -2509,7 +2519,7 @@ function renderLotsSection(acts) {
       b.className = 'btn btn-g'; b.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
       b.textContent = `Acheter ${def.price}🪙`;
       b.onclick = () => {
-        if (S.gold < def.price) return;
+        if (S.gold < def.price) { addLog('Village', `Pas assez d'or pour le lot « ${def.name} » : il faut ${def.price}🪙, tu en as ${Math.floor(S.gold)}.`); return; }
         S.gold -= def.price;
         S.lots.push({ id: def.id, state: 'clearing', progress: 0 });
         buildLotVisuals(); save();
@@ -2524,6 +2534,7 @@ function renderLotsSection(acts) {
 
 // ================= CONSEILLER & NAVIGATION (Étape 8) =================
 function openAdvisorInspector() {
+  showInspector();
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
@@ -2667,13 +2678,13 @@ scene.add(ghostMesh);
 
 function snapVal(v) { return Math.round(v / 1.5) * 1.5; }
 
-function canPlaceAt(x, z, kind, excludeId = null) {
+function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const maxX = 9.8 + (S.campLv - 1) * 2.5;
   const maxZ = 8.2 + (S.campLv - 1) * 2.0;
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'farm' ? 3.8 : 2.0;
+  const minDist = (kind === 'farm' || kind === 'house') ? 3.8 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -2681,29 +2692,54 @@ function canPlaceAt(x, z, kind, excludeId = null) {
     ...turrets.map(t => t.g.position),
     ...S.customBuildings.filter(b => b.id !== excludeId).map(b => new THREE.Vector3(b.x, 0, b.z)),
   ];
-  return fixed.every(p => Math.hypot(p.x - x, p.z - z) >= minDist);
+  return fixed.every(p => p === excludePos || Math.hypot(p.x - x, p.z - z) >= minDist);
 }
 
 function setBuildMode(active) {
+  const was = buildMode;
+  if (active && moveMode) setMoveMode(false);
   buildMode = active;
   document.getElementById('buildBar').style.display = active ? 'flex' : 'none';
   document.getElementById('buildToggleBtn').classList.toggle('active', active);
   ghostMesh.visible = active;
   if (!active) buildGhostPos = null;
+  if (!active && was) addLog('Camp', 'Mode Création fermé.');
 }
 
 document.getElementById('buildToggleBtn').onclick = () => setBuildMode(!buildMode);
+document.getElementById('inspClose').onclick = () => { document.getElementById('inspector').style.display = 'none'; };
 
 // ================= MODE DÉPLACER =================
+// Tout peut se déplacer : bâtiments posés ET éléments d'origine (Maison, Armurerie, enclos, parcelles, tour).
 let moveMode = false;
-let movingId = null;
+let movingRef = null;
+const MOVABLE_LABELS = { house: '🏠 Maison', armory: '🔫 Armurerie', farm: '🐄 Enclos', plot: '🌱 Parcelle', turret: '🗼 Tour de guet' };
+function movingPos() {
+  if (!movingRef) return null;
+  if (movingRef.kind === 'house') return houseGroup.position;
+  if (movingRef.kind === 'armory') return armoryGroup.position;
+  if (movingRef.kind === 'farm') return farmGroup.position;
+  if (movingRef.kind === 'plot') return plotMeshes[movingRef.idx]?.g.position || null;
+  if (movingRef.kind === 'turret') return turrets[movingRef.idx]?.g.position || null;
+  return null;
+}
+function movingKindForPlace() {
+  if (!movingRef) return buildKind;
+  if (movingRef.kind === 'custom') return S.customBuildings.find(b => b.id === movingRef.id)?.kind || buildKind;
+  if (movingRef.kind === 'farm') return 'farm';
+  if (movingRef.kind === 'house') return 'house';
+  return 'plot';
+}
 function setMoveMode(active) {
+  const was = moveMode;
+  if (active && buildMode) setBuildMode(false);
   moveMode = active;
-  movingId = null;
+  movingRef = null;
   document.getElementById('moveToggleBtn').classList.toggle('active', active);
   ghostMesh.visible = false;
   buildGhostPos = null;
-  if (active) addLog('Camp', '✥ Mode Déplacer : clique sur un bâtiment posé pour le prendre, puis clique où le reposer (gratuit, production en pause 20 s). Échap pour quitter.');
+  if (active) addLog('Camp', '✥ Mode Déplacer : clique sur un élément pour le prendre — Maison, Armurerie, enclos, parcelles, tours et bâtiments posés — puis clique où le reposer (gratuit). Échap pour quitter.');
+  else if (was) addLog('Camp', 'Mode Déplacer fermé.');
 }
 document.getElementById('moveToggleBtn').onclick = () => setMoveMode(!moveMode);
 document.getElementById('rotateBuildBtn').onclick = () => {
@@ -2721,8 +2757,14 @@ document.querySelectorAll('.build-item').forEach(btn => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    setBuildMode(false);
+    setMoveMode(false);
+    const insp = document.getElementById('inspector');
+    if (insp) insp.style.display = 'none';
+    return;
+  }
   if (!buildMode && !moveMode) return;
-  if (e.key === 'Escape') { setBuildMode(false); setMoveMode(false); }
   if (e.key.toLowerCase() === 'r') {
     buildRotY = (buildRotY + Math.PI / 2) % (Math.PI * 2);
     ghostMesh.rotation.y = buildRotY;
@@ -2735,7 +2777,7 @@ const pointer = new THREE.Vector2();
 let down = { x: 0, y: 0 };
 
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!buildMode && !(moveMode && movingId)) return;
+  if (!buildMode && !(moveMode && movingRef)) return;
   const r = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
   pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
@@ -2745,8 +2787,8 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const x = snapVal(hit.point.x);
   const z = snapVal(hit.point.z);
   buildGhostPos = { x, z };
-  const movingKind = (moveMode && movingId) ? (S.customBuildings.find(b => b.id === movingId)?.kind || buildKind) : buildKind;
-  buildValid = canPlaceAt(x, z, movingKind, movingId);
+  const movingKind = (moveMode && movingRef) ? movingKindForPlace() : buildKind;
+  buildValid = canPlaceAt(x, z, movingKind, movingRef?.kind === 'custom' ? movingRef.id : null, movingPos());
   ghostMesh.position.set(x, 0.7, z);
   ghostMesh.rotation.y = buildRotY;
   ghostMat.color.setHex(buildValid ? 0x4dff88 : 0xff4d4d);
@@ -2762,28 +2804,38 @@ renderer.domElement.addEventListener('pointerup', e => {
   raycaster.setFromCamera(pointer, camera);
 
   if (moveMode) {
-    if (movingId) {
-      if (!buildGhostPos || !buildValid) { addLog('Camp', 'Emplacement invalide pour ce bâtiment.'); return; }
-      const b = S.customBuildings.find(x => x.id === movingId);
-      if (b) {
-        b.x = buildGhostPos.x; b.z = buildGhostPos.z; b.movedAt = Date.now();
-        rebuildCustomBuildings();
-        save();
-        addLog('Camp', `${BUILD_COSTS[b.kind].label} déplacé (production en pause 20 s).`);
-      }
-      movingId = null;
+    if (movingRef) {
+      if (!buildGhostPos || !buildValid) { addLog('Camp', 'Emplacement invalide pour cet élément.'); return; }
+      const { x, z } = buildGhostPos;
+      let label = 'Bâtiment';
+      if (movingRef.kind === 'custom') {
+        const b = S.customBuildings.find(v => v.id === movingRef.id);
+        if (b) { b.x = x; b.z = z; b.movedAt = Date.now(); rebuildCustomBuildings(); label = BUILD_COSTS[b.kind].label; }
+      } else if (movingRef.kind === 'house') { houseGroup.position.set(x, 0, z); S.basePos.house = { x, z }; label = MOVABLE_LABELS.house; }
+      else if (movingRef.kind === 'armory') { armoryGroup.position.set(x, 0, z); S.basePos.armory = { x, z }; label = MOVABLE_LABELS.armory; }
+      else if (movingRef.kind === 'farm') { farmGroup.position.set(x, 0, z); S.basePos.farm = { x, z }; label = MOVABLE_LABELS.farm; }
+      else if (movingRef.kind === 'plot') { const pm = plotMeshes[movingRef.idx]; if (pm) { pm.g.position.set(x, 0, z); S.plots[movingRef.idx].x = x; S.plots[movingRef.idx].z = z; } label = MOVABLE_LABELS.plot; }
+      else if (movingRef.kind === 'turret') { const t = turrets[movingRef.idx]; if (t) { t.g.position.set(x, 0, z); S.basePos['turret' + movingRef.idx] = { x, z }; } label = MOVABLE_LABELS.turret; }
+      save();
+      addLog('Camp', `${label} déplacé.`);
+      movingRef = null;
       ghostMesh.visible = false;
       buildGhostPos = null;
       return;
     }
     const hitsM = raycaster.intersectObjects(pickables, true);
-    if (hitsM.length && hitsM[0].object.userData.kind === 'custom') {
-      movingId = hitsM[0].object.userData.id;
-      const b = S.customBuildings.find(x => x.id === movingId);
-      const s = b?.kind === 'farm' ? 3.6 : 2.1;
+    const hitM = hitsM.find(h => ['custom', 'house', 'armory', 'farm', 'plot', 'turret'].includes(h.object.userData.kind));
+    if (hitM) {
+      const ud = hitM.object.userData;
+      if (ud.kind === 'custom') movingRef = { kind: 'custom', id: ud.id };
+      else if (ud.kind === 'plot' || ud.kind === 'turret') movingRef = { kind: ud.kind, idx: ud.idx ?? ud.extra?.idx ?? 0 };
+      else movingRef = { kind: ud.kind };
+      const customKind = movingRef.kind === 'custom' ? S.customBuildings.find(b => b.id === movingRef.id)?.kind : null;
+      const s = (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
       ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
       ghostMesh.visible = true;
-      addLog('Camp', `${BUILD_COSTS[b?.kind]?.label || 'Bâtiment'} pris : clique où le reposer.`);
+      const label = movingRef.kind === 'custom' ? (BUILD_COSTS[customKind]?.label || 'Bâtiment') : MOVABLE_LABELS[movingRef.kind];
+      addLog('Camp', `${label} pris : clique où le reposer.`);
     }
     return;
   }
@@ -2843,6 +2895,7 @@ function mkBtn(label, fn, cls = '') {
 }
 
 function openGrenierInspector() {
+  showInspector();
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
@@ -2959,6 +3012,7 @@ function renderShopSection(acts) {
 }
 
 function openTeamInspector() {
+  showInspector();
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
@@ -3034,7 +3088,28 @@ function openTeamInspector() {
   });
 }
 
+function showInspector() {
+  const el = document.getElementById('inspector');
+  if (el) el.style.display = 'block';
+}
+
+function openDashboardInspector() {
+  showInspector();
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  acts.innerHTML = '';
+  title.textContent = '📋 Tableau de bord';
+  const nextIn = Math.max(0, Math.round((nextAttackMoment() - new Date()) / 60000));
+  desc.textContent = `Jour ${S.day} • 🧟 Vague ${S.wave} • ⏳ Attaque 19h00 dans ${Math.floor(nextIn / 60)} h ${String(nextIn % 60).padStart(2, '0')} • 👥 ${S.survivors.length} habitants • 🛡️ ${Math.round(S.def)}/${maxDef()} PV • 🪙 ${Math.floor(S.gold)} • ⚙️ ${Math.floor(S.scrap)} • 🪵 ${Math.floor(S.wood || 0)}`;
+  acts.appendChild(mkBtn('🧺 Grenier', () => openGrenierInspector()));
+  acts.appendChild(mkBtn('👥 Habitants', () => openTeamInspector()));
+  acts.appendChild(mkBtn('🏡 Village & lots', () => openVillageInspector()));
+  acts.appendChild(mkBtn('💡 Conseiller', () => openAdvisorInspector()));
+}
+
 function openInspector(d) {
+  showInspector();
   const title = document.getElementById('inspTitle');
   const desc = document.getElementById('inspDesc');
   const acts = document.getElementById('inspActions');
@@ -3255,15 +3330,16 @@ document.querySelectorAll('.tab').forEach(tab => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     const f = tab.dataset.focus;
+    if (f === 'all') { openDashboardInspector(); controls.target.set(0, 1.2, 0); camera.position.set(22, 18, 24); return; }
     if (f === 'team') { openTeamInspector(); return; }
     if (f === 'grenier') { openGrenierInspector(); return; }
     if (f === 'village') { openVillageInspector(); return; }
     if (f === 'water') { openWaterInspector(); return; }
     if (f === 'advisor') { openAdvisorInspector(); return; }
-    if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
-    else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
-    else if (f === 'plots') { controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
-    else if (f === 'farm') { controls.target.set(6.2, 0.8, 2.5); camera.position.set(14, 8, 11); }
+    if (f === 'house') { openInspector({ kind: 'house' }); controls.target.set(houseGroup.position.x, 1.5, houseGroup.position.z); camera.position.set(houseGroup.position.x + 11, 9, houseGroup.position.z + 12); }
+    else if (f === 'armory') { openInspector({ kind: 'armory' }); controls.target.set(armoryGroup.position.x, 1.2, armoryGroup.position.z); camera.position.set(armoryGroup.position.x + 9, 8, armoryGroup.position.z + 10); }
+    else if (f === 'plots') { openInspector({ kind: 'plot', idx: 0 }); controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
+    else if (f === 'farm') { openInspector({ kind: 'farm' }); controls.target.set(farmGroup.position.x, 0.8, farmGroup.position.z); camera.position.set(farmGroup.position.x + 8, 8, farmGroup.position.z + 9); }
     else { controls.target.set(0, 1.2, 0); camera.position.set(22, 18, 24); }
   };
 });
@@ -3454,8 +3530,8 @@ function updateSurvivorsAI(dt) {
 
     // Enfants et blessés graves : pas de travail, ils restent près de la maison.
     if ((sv.stage && sv.stage !== 'adulte') || (sv.health ?? 100) <= 25) {
-      const hx = -3.5 + Math.cos(performance.now() * 0.0006 + idx * 2.1) * 1.8;
-      const hz = -1.5 + Math.sin(performance.now() * 0.0006 + idx * 2.1) * 1.5;
+      const hx = houseGroup.position.x + 1.5 + Math.cos(performance.now() * 0.0006 + idx * 2.1) * 1.8;
+      const hz = houseGroup.position.z + 2 + Math.sin(performance.now() * 0.0006 + idx * 2.1) * 1.5;
       moveAgentToward(agent, hx, hz, 1.4, dt);
       return;
     }
