@@ -1113,143 +1113,353 @@ const SKIN_TONES = [0xf2c79b, 0xe0ac82, 0xc68863, 0x8d5a3b];
 const HAIR_COLORS = [0x2e2018, 0x4a3220, 0x7a5230, 0xb8b0a4, 0x1c1c1c];
 const PANTS_COLORS = [0x3a4453, 0x54432a, 0x2e3a2e, 0x5a4632];
 
+// ================= PERSONNAGES ARTICULÉS (arrondis, genoux/coudes, outils par métier) =================
 function makeHuman(role, modelIdx = 0, zombie = false) {
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: zombie ? 0x86a860 : SKIN_TONES[modelIdx % SKIN_TONES.length], roughness: 0.7 });
-  const shirt = new THREE.MeshStandardMaterial({ color: zombie ? 0x4a4440 : createRoleColor(role), roughness: 0.85 });
-  const pants = new THREE.MeshStandardMaterial({ color: zombie ? 0x33302c : PANTS_COLORS[modelIdx % PANTS_COLORS.length], roughness: 0.9 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: zombie ? 0x2a2a22 : HAIR_COLORS[modelIdx % HAIR_COLORS.length], roughness: 0.95 });
-  const mkLimb = (mat, w, len) => {
-    const pivot = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, w), mat);
-    m.position.y = -len / 2;
-    m.castShadow = true;
-    pivot.add(m);
-    return pivot;
+  const skin = new THREE.MeshStandardMaterial({ color: zombie ? 0x8ba06b : SKIN_TONES[modelIdx % SKIN_TONES.length], roughness: 0.65 });
+  const shirt = new THREE.MeshStandardMaterial({ color: zombie ? 0x51473d : createRoleColor(role), roughness: 0.85 });
+  const pants = new THREE.MeshStandardMaterial({ color: zombie ? 0x37332c : PANTS_COLORS[modelIdx % PANTS_COLORS.length], roughness: 0.9 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: zombie ? 0x2e2e24 : HAIR_COLORS[modelIdx % HAIR_COLORS.length], roughness: 0.95 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x35302a, roughness: 0.8 });
+  const cap = (mat, r, len, x, y, z) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 10), mat); m.position.set(x, y, z); m.castShadow = true; return m; };
+
+  const mkLeg = (side) => {
+    const hip = new THREE.Group(); hip.position.set(0.11 * side, 1.02, 0);
+    hip.add(cap(pants, 0.078, 0.26, 0, -0.21, 0));
+    const knee = new THREE.Group(); knee.position.set(0, -0.46, 0); hip.add(knee);
+    knee.add(cap(zombie ? pants : skin, 0.058, 0.24, 0, -0.20, 0));
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.23), darkMat);
+    foot.position.set(0, -0.52, 0.05); foot.castShadow = true; knee.add(foot);
+    g.add(hip);
+    return { hip, knee };
   };
-  const legL = mkLimb(pants, 0.17, 0.82); legL.position.set(-0.13, 0.84, 0);
-  const legR = mkLimb(pants, 0.17, 0.82); legR.position.set(0.13, 0.84, 0);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.3), shirt);
-  torso.position.y = 1.16; torso.castShadow = true;
-  const armL = mkLimb(shirt, 0.14, 0.72); armL.position.set(-0.35, 1.44, 0);
-  const armR = mkLimb(shirt, 0.14, 0.72); armR.position.set(0.35, 1.44, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 9), skin);
-  head.position.y = 1.66; head.castShadow = true;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.172, 10, 8), hairMat);
-  hair.position.set(0, 1.71, -0.02); hair.scale.set(1, 0.82, 1);
-  g.add(legL, legR, torso, armL, armR, head, hair);
+  const legL = mkLeg(-1), legR = mkLeg(1);
+
+  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 9), pants);
+  pelvis.scale.set(0.42, 0.24, 0.30); pelvis.position.y = 1.04; pelvis.castShadow = true; g.add(pelvis);
+
+  const torso = new THREE.Group(); torso.position.y = 1.06; g.add(torso);
+  const chest = cap(shirt, 0.185, 0.30, 0, 0.30, 0); chest.scale.set(1.12, 1, 0.78); torso.add(chest);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.215, 0.09, 12), darkMat);
+  belt.position.y = 0.05; belt.scale.z = 0.8; torso.add(belt);
+
+  const headP = new THREE.Group(); headP.position.y = 0.58; torso.add(headP);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.10, 8), skin); headP.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), skin);
+  head.position.y = 0.12; head.scale.set(0.92, 1.05, 0.98); head.castShadow = true; headP.add(head);
+  [-1, 1].forEach(s => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), darkMat); eye.position.set(0.055 * s, 0.14, 0.138); headP.add(eye); });
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.163, 12, 10), hairMat);
+  hair.position.set(0, 0.165, -0.018); hair.scale.set(0.98, 0.82, 1.0); headP.add(hair);
   if (modelIdx >= 4 && !zombie) {
-    const longHair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.1), hairMat);
-    longHair.position.set(0, 1.5, -0.17);
-    g.add(longHair);
+    const lh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.40, 0.09), hairMat);
+    lh.position.set(0, -0.04, -0.135); lh.castShadow = true; headP.add(lh);
   }
-  if (zombie) {
-    armL.rotation.x = -1.35; armR.rotation.x = -1.2;
-    head.rotation.z = 0.16;
-    g.rotation.y = 0.2;
-  } else if (role === 'guard') {
-    const gunMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.6, roughness: 0.4 });
-    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.95), gunMat);
-    rifle.position.set(0.1, 1.25, -0.24); rifle.rotation.x = 0.5;
-    g.add(rifle);
+  if (!zombie) {
+    const hat = new THREE.Group(); hat.position.y = 0.19; headP.add(hat);
+    if (role === 'garden' || role === 'farm') {
+      const straw = new THREE.MeshStandardMaterial({ color: 0xdcbc72, roughness: 0.9 });
+      hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.27, 0.025, 14), straw));
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), straw); dome.position.y = 0.01; hat.add(dome);
+    } else if (role === 'builder' || role === 'smith') {
+      const helmMat = new THREE.MeshStandardMaterial({ color: role === 'builder' ? 0xe8b93b : 0x8a8f96, roughness: 0.4, metalness: 0.2 });
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), helmMat); helm.position.y = 0.02; hat.add(helm);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.02, 14), helmMat); brim.position.y = 0.02; hat.add(brim);
+    } else if (role === 'cook' || role === 'baker') {
+      const white = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.8 });
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.17, 0.12, 12), white); band.position.y = 0.05; hat.add(band);
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 9), white); top.position.y = 0.16; top.scale.y = 0.75; hat.add(top);
+    } else if (role === 'guard') {
+      const capM = new THREE.MeshStandardMaterial({ color: 0x44503c, roughness: 0.85 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), capM); dome.position.y = 0.015; hat.add(dome);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.02, 0.13), capM); visor.position.set(0, 0.01, 0.19); hat.add(visor);
+    } else if (role === 'healer') {
+      const white = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.8 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), white); dome.position.y = 0.015; hat.add(dome);
+      const red = new THREE.MeshBasicMaterial({ color: 0xc23b2e });
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.012), red); c1.position.set(0, 0.10, 0.152); hat.add(c1);
+      const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.07, 0.012), red); c2.position.set(0, 0.10, 0.153); hat.add(c2);
+    } else if (role === 'lumberjack') {
+      const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x9c3d34, roughness: 0.95 }));
+      beanie.position.y = 0.02; hat.add(beanie);
+    }
+  } else {
+    headP.rotation.z = 0.14; headP.rotation.x = 0.10;
   }
-  return { group: g, limbs: { legL, legR, armL, armR } };
+
+  const mkArm = (side) => {
+    const sh = new THREE.Group(); sh.position.set(0.27 * side, 0.50, 0); torso.add(sh);
+    sh.add(cap(shirt, 0.062, 0.20, 0, -0.15, 0));
+    const el = new THREE.Group(); el.position.set(0, -0.32, 0); sh.add(el);
+    el.add(cap(skin, 0.048, 0.18, 0, -0.13, 0));
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 7), skin);
+    hand.position.set(0, -0.29, 0); hand.castShadow = true; el.add(hand);
+    return { sh, el };
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+
+  const tool = new THREE.Group(); tool.position.set(0, -0.30, 0.02); armR.el.add(tool);
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 });
+  const steelM = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.35, metalness: 0.7 });
+  if (!zombie) {
+    if (role === 'garden') {
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 6), woodM); h.rotation.x = 0.5; tool.add(h);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.05), steelM); blade.position.set(0, -0.12, 0.13); blade.rotation.x = 0.5; tool.add(blade);
+    } else if (role === 'lumberjack') {
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.023, 0.55, 6), woodM); h.rotation.x = 0.25; tool.add(h);
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.13, 0.22), steelM); hd.position.set(0, 0.16, 0.06); tool.add(hd);
+    } else if (role === 'builder' || role === 'smith') {
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 6), woodM); h.rotation.x = 0.3; tool.add(h);
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.16), steelM); hd.position.set(0, 0.12, 0.04); tool.add(hd);
+    } else if (role === 'cook') {
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.30, 6), steelM); h.rotation.x = 0.4; tool.add(h);
+      const cup = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), steelM); cup.position.set(0, -0.10, 0.06); cup.scale.y = 0.6; tool.add(cup);
+    } else if (role === 'baker') {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), woodM); pin.rotation.z = Math.PI / 2; tool.add(pin);
+    } else if (role === 'guard') {
+      const gunM = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, metalness: 0.6, roughness: 0.4 });
+      const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.85), gunM); rifle.position.set(0, -0.05, 0.18); tool.add(rifle);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.30, 6), gunM); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.0, 0.72); tool.add(barrel);
+    } else if (role === 'scavenger') {
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.18), new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.95 }));
+      pack.position.set(0, 0.30, -0.26); pack.castShadow = true; torso.add(pack);
+    } else if (role === 'healer') {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.10), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.7 }));
+      bag.position.set(0, -0.05, 0.05); tool.add(bag);
+    }
+  }
+
+  const rig = { legL, legR, armL, armR, torso, headP, chest };
+  g.rig = rig;
+  return { group: g, rig };
+}
+
+// ================= ANIMATION DES PERSONNAGES =================
+// États : agent.moving (marche), agent.working ('garden' | 'chop' | 'loot' | 'attack'), agent.firing, repos sinon.
+function poseHuman(agent, dt, now) {
+  const rig = agent.rig;
+  if (!rig) return;
+  const t = now * 0.001;
+  const seed = agent.phase || 0;
+  const zombie = !!agent.zombie;
+  let hipL = 0, hipR = 0, kneeL = 0, kneeR = 0, shL = 0.05, shR = -0.05, elL = -0.16, elR = -0.16, torsoX = 0, torsoZ = 0, headY = 0, bob = 0;
+  if (agent.moving) {
+    const stride = zombie ? 0.75 : Math.min(1.15, Math.max(0.6, (agent.speedNow || 2) / 2.6));
+    const p = agent.phase;
+    const A = 0.55 * stride;
+    hipL = Math.sin(p) * A; hipR = -Math.sin(p) * A;
+    kneeL = Math.max(0, Math.sin(p - Math.PI / 2)) * 0.85 * stride;
+    kneeR = Math.max(0, Math.sin(p + Math.PI / 2)) * 0.85 * stride;
+    shL = -Math.sin(p) * A * 0.75; shR = Math.sin(p) * A * 0.5;
+    elL = -0.30 - Math.max(0, -Math.sin(p)) * 0.25; elR = -0.30 - Math.max(0, Math.sin(p)) * 0.20;
+    torsoX = zombie ? 0.30 : 0.07;
+    bob = Math.abs(Math.sin(p)) * 0.045;
+    if (zombie) {
+      hipR *= 0.5; kneeR *= 0.2;
+      shL = -1.25 + Math.sin(p * 0.5) * 0.06; shR = -1.15 + Math.cos(p * 0.5) * 0.06;
+      elL = -0.10; elR = -0.10; torsoZ = Math.sin(p * 0.5) * 0.05;
+    }
+  } else if (agent.working === 'chop') {
+    const c = Math.sin(t * 2.6 + seed);
+    shR = -1.15 + c * 0.95; shL = -0.90 + c * 0.70; elR = -0.25; elL = -0.35;
+    torsoX = 0.14 + Math.max(0, c) * 0.22;
+    hipL = 0.06; hipR = -0.06; kneeL = 0.10; kneeR = 0.10;
+  } else if (agent.working === 'loot') {
+    torsoX = 0.52 + Math.sin(t * 1.7 + seed) * 0.08;
+    hipL = -0.35; hipR = -0.35; kneeL = 0.55; kneeR = 0.55;
+    shL = -0.75 + Math.sin(t * 3.1 + seed) * 0.16; shR = -0.75 + Math.cos(t * 2.7 + seed) * 0.16;
+    elL = -0.15; elR = -0.15;
+  } else if (agent.working === 'attack') {
+    const c = Math.sin(t * 5.2 + seed);
+    shL = -1.45 + c * 0.35; shR = -1.45 - c * 0.35; elL = -0.15; elR = -0.15;
+    torsoX = 0.34 + Math.abs(c) * 0.08;
+  } else if (agent.working) {
+    const c = Math.sin(t * 3.4 + seed);
+    torsoX = 0.38 + c * 0.20;
+    shR = -0.55 + c * 0.50; shL = -0.35 + Math.sin(t * 3.4 + seed + 0.5) * 0.22;
+    elR = -0.30; elL = -0.25;
+    hipL = 0.05; hipR = -0.05; kneeL = 0.12; kneeR = 0.12;
+  } else if (agent.firing) {
+    shR = -1.30; shL = -1.05; elR = -0.12; elL = -0.45; torsoX = 0.05;
+  } else {
+    shL = 0.05 + Math.sin(t * 1.3 + seed) * 0.03; shR = -0.05 - Math.sin(t * 1.3 + seed) * 0.03;
+    headY = Math.sin(t * 0.23 + seed * 2.0) * 0.35;
+    torsoZ = Math.sin(t * 0.4 + seed) * 0.02;
+    if (zombie) {
+      shL = -1.25 + Math.sin(t * 1.1 + seed) * 0.07; shR = -1.15 + Math.cos(t * 0.9 + seed) * 0.07;
+      elL = -0.10; elR = -0.10; torsoX = 0.30;
+    }
+  }
+  const k = 1 - Math.exp(-dt * 11);
+  const L = (o, v) => { o.rotation.x += (v - o.rotation.x) * k; };
+  L(rig.legL.hip, hipL); L(rig.legR.hip, hipR);
+  L(rig.legL.knee, kneeL); L(rig.legR.knee, kneeR);
+  L(rig.armL.sh, shL); L(rig.armR.sh, shR);
+  L(rig.armL.el, elL); L(rig.armR.el, elR);
+  L(rig.torso, torsoX);
+  rig.torso.rotation.z += (torsoZ - rig.torso.rotation.z) * k;
+  rig.headP.rotation.y += (headY - rig.headP.rotation.y) * k;
+  if (agent.moving) agent.group.position.y = bob;
+  else agent.group.position.y *= 0.8;
+  if (rig.chest) rig.chest.scale.y = 1 + Math.sin(t * 1.6 + seed) * 0.018;
+}
+
+// ================= ANIMAUX ARTICULÉS =================
+const animalAgents = [];
+function registerAnimal(group, kind, pen = 'base') {
+  if (group && group.rig) animalAgents.push({ group, rig: group.rig, kind, pen, seed: Math.random() * 10 });
+}
+function clearPenAnimals(tag = 'base') {
+  for (let i = animalAgents.length - 1; i >= 0; i--) if (animalAgents[i].pen === tag) animalAgents.splice(i, 1);
 }
 
 function makeAnimal(kind) {
   const g = new THREE.Group();
   const M = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const ball = (mat, sx, sy, sz, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), mat);
+  const ball = (parent, mat, sx, sy, sz, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), mat);
     m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true;
-    g.add(m); return m;
+    parent.add(m); return m;
   };
-  const leg = (mat, x, z, h, r = 0.055) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, h, 6), mat);
-    m.position.set(x, h / 2, z); m.castShadow = true;
-    g.add(m);
+  const mkLeg = (mat, hoofMat, x, z, hipY, upLen, lowLen, r) => {
+    const hip = new THREE.Group(); hip.position.set(x, hipY, z); g.add(hip);
+    const up = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.02, upLen - r * 1.6), 3, 8), mat);
+    up.position.y = -upLen / 2; up.castShadow = true; hip.add(up);
+    const knee = new THREE.Group(); knee.position.y = -upLen; hip.add(knee);
+    const low = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.78, Math.max(0.02, lowLen - r), 3, 8), mat);
+    low.position.y = -lowLen / 2; knee.add(low);
+    const hoof = new THREE.Mesh(new THREE.BoxGeometry(r * 2.1, 0.05, r * 2.5), hoofMat);
+    hoof.position.set(0, -lowLen + 0.01, 0.015); knee.add(hoof);
+    return { hip, knee };
   };
+  let legs = [], neck = null, tail = null;
+
   if (kind === 'sheep') {
-    const wool = M(0xe9e5da, 1), dark = M(0x3a3632, 0.8);
-    ball(wool, 1.15, 0.78, 0.72, 0, 0.66, 0);
-    ball(wool, 0.6, 0.5, 0.55, -0.25, 0.88, 0); ball(wool, 0.55, 0.45, 0.5, 0.3, 0.9, 0.1); ball(wool, 0.5, 0.42, 0.5, 0.05, 0.92, -0.15);
-    ball(dark, 0.34, 0.3, 0.42, 0, 0.72, 0.52);
-    ball(dark, 0.16, 0.1, 0.1, -0.2, 0.78, 0.48); ball(dark, 0.16, 0.1, 0.1, 0.2, 0.78, 0.48);
-    [[-0.32, 0.22], [0.32, 0.22], [-0.32, -0.22], [0.32, -0.22]].forEach(([x, z]) => leg(dark, x, z, 0.42, 0.05));
-    ball(wool, 0.18, 0.18, 0.18, 0, 0.78, -0.5);
+    const wool = M(0xeae6db, 1), dark = M(0x3a3632, 0.8);
+    legs = [mkLeg(dark, dark, -0.30, 0.24, 0.44, 0.23, 0.21, 0.045), mkLeg(dark, dark, 0.30, 0.24, 0.44, 0.23, 0.21, 0.045), mkLeg(dark, dark, -0.30, -0.24, 0.44, 0.23, 0.21, 0.045), mkLeg(dark, dark, 0.30, -0.24, 0.44, 0.23, 0.21, 0.045)];
+    ball(g, wool, 1.18, 0.82, 0.76, 0, 0.68, 0);
+    ball(g, wool, 0.62, 0.52, 0.58, -0.26, 0.90, 0); ball(g, wool, 0.58, 0.48, 0.54, 0.28, 0.92, 0.10);
+    ball(g, wool, 0.52, 0.44, 0.52, 0.02, 0.94, -0.16); ball(g, wool, 0.5, 0.4, 0.5, -0.05, 0.86, 0.2);
+    neck = new THREE.Group(); neck.position.set(0, 0.74, 0.36); g.add(neck);
+    ball(neck, dark, 0.32, 0.30, 0.46, 0, 0.02, 0.16);
+    ball(neck, wool, 0.30, 0.22, 0.30, 0, 0.16, 0.05);
+    [-1, 1].forEach(s => { const ear = ball(neck, dark, 0.20, 0.07, 0.11, 0.17 * s, 0.10, 0.10); ear.rotation.z = 0.3 * s; });
+    tail = new THREE.Group(); tail.position.set(0, 0.78, -0.42); g.add(tail);
+    ball(tail, wool, 0.17, 0.17, 0.17, 0, -0.05, -0.04);
   } else if (kind === 'cow') {
-    const hide = M(0xe6e1d5, 0.85), patch = M(0x4a3826, 0.9), pink = M(0xd9a08e, 0.7);
-    ball(hide, 1.85, 1.05, 0.95, 0, 0.98, 0);
-    ball(patch, 0.7, 0.6, 0.98, -0.35, 1.05, 0); ball(patch, 0.55, 0.5, 0.97, 0.5, 0.92, 0);
-    ball(hide, 0.52, 0.48, 0.6, 0, 1.12, 0.78);
-    ball(pink, 0.4, 0.3, 0.22, 0, 0.98, 1.05);
+    const hide = M(0xe6e1d5, 0.85), patch = M(0x4a3826, 0.9), pink = M(0xd9a08e, 0.7), legM = M(0xd8d2c4, 0.9), hoofM = M(0x4c4438, 0.8);
+    legs = [mkLeg(legM, hoofM, -0.52, 0.28, 0.64, 0.33, 0.31, 0.07), mkLeg(legM, hoofM, 0.52, 0.28, 0.64, 0.33, 0.31, 0.07), mkLeg(legM, hoofM, -0.52, -0.28, 0.64, 0.33, 0.31, 0.07), mkLeg(legM, hoofM, 0.52, -0.28, 0.64, 0.33, 0.31, 0.07)];
+    ball(g, hide, 1.88, 1.08, 0.98, 0, 1.0, 0);
+    ball(g, patch, 0.72, 0.62, 1.0, -0.36, 1.08, 0); ball(g, patch, 0.56, 0.52, 0.99, 0.52, 0.95, 0);
+    ball(g, pink, 0.44, 0.32, 0.44, -0.08, 0.52, -0.22);
+    neck = new THREE.Group(); neck.position.set(0, 1.14, 0.82); g.add(neck);
+    ball(neck, hide, 0.54, 0.50, 0.62, 0, 0.0, 0.10);
+    ball(neck, pink, 0.42, 0.30, 0.24, 0, -0.12, 0.38);
     const hornMat = M(0xd8cfb8, 0.6);
-    [-0.3, 0.3].forEach(x => {
-      const h = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.24, 6), hornMat);
-      h.position.set(x, 1.42, 0.72); h.rotation.z = x > 0 ? -0.5 : 0.5;
-      g.add(h);
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.5, 7, 6), hide);
-      ear.scale.set(0.22, 0.08, 0.12); ear.position.set(x * 1.35, 1.28, 0.7);
-      g.add(ear);
+    [-1, 1].forEach(s => {
+      const h = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.26, 6), hornMat);
+      h.position.set(0.30 * s, 0.28, 0.02); h.rotation.z = -0.5 * s; neck.add(h);
+      const ear = ball(neck, hide, 0.24, 0.08, 0.13, 0.36 * s, 0.14, 0.0); ear.rotation.z = 0.25 * s;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), M(0x1d1a16, 0.4));
+      eye.position.set(0.20 * s, 0.08, 0.36); neck.add(eye);
     });
-    ball(pink, 0.42, 0.3, 0.42, -0.1, 0.48, -0.25);
-    [[-0.55, 0.28], [0.55, 0.28], [-0.55, -0.28], [0.55, -0.28]].forEach(([x, z]) => leg(M(0xd8d2c4), x, z, 0.62, 0.075));
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.7, 5), hide);
-    tail.position.set(0, 0.95, -0.55); tail.rotation.x = 0.25;
-    g.add(tail);
+    tail = new THREE.Group(); tail.position.set(0, 1.22, -0.52); g.add(tail);
+    const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.02, 0.72, 5), hide);
+    tm.position.y = -0.34; tail.add(tm);
+    ball(tail, M(0x4a3826, 0.95), 0.13, 0.2, 0.13, 0, -0.72, 0);
   } else if (kind === 'pig') {
-    const skinM = M(0xe3a58f, 0.75);
-    ball(skinM, 1.05, 0.72, 0.68, 0, 0.52, 0);
-    ball(skinM, 0.5, 0.44, 0.46, 0, 0.58, 0.48);
-    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 9), M(0xd18a76, 0.7));
-    snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.54, 0.72);
-    g.add(snout);
-    [-0.16, 0.16].forEach(x => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 5), skinM);
-      ear.position.set(x, 0.84, 0.42); ear.rotation.x = -0.3;
-      g.add(ear);
+    const skinM = M(0xe3a58f, 0.75), hoofM = M(0x8a6a58, 0.8);
+    legs = [mkLeg(skinM, hoofM, -0.28, 0.18, 0.36, 0.18, 0.18, 0.055), mkLeg(skinM, hoofM, 0.28, 0.18, 0.36, 0.18, 0.18, 0.055), mkLeg(skinM, hoofM, -0.28, -0.18, 0.36, 0.18, 0.18, 0.055), mkLeg(skinM, hoofM, 0.28, -0.18, 0.36, 0.18, 0.18, 0.055)];
+    ball(g, skinM, 1.08, 0.74, 0.70, 0, 0.54, 0);
+    neck = new THREE.Group(); neck.position.set(0, 0.58, 0.34); g.add(neck);
+    ball(neck, skinM, 0.52, 0.46, 0.48, 0, 0.0, 0.12);
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.10, 10), M(0xd18a76, 0.7));
+    snout.rotation.x = Math.PI / 2; snout.position.set(0, -0.03, 0.38); neck.add(snout);
+    [-1, 1].forEach(s => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.19, 5), skinM);
+      ear.position.set(0.16 * s, 0.26, 0.06); ear.rotation.x = -0.3; ear.rotation.z = -0.15 * s; neck.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), M(0x1d1a16, 0.4));
+      eye.position.set(0.17 * s, 0.08, 0.30); neck.add(eye);
     });
-    [[-0.3, 0.18], [0.3, 0.18], [-0.3, -0.18], [0.3, -0.18]].forEach(([x, z]) => leg(skinM, x, z, 0.34, 0.06));
-    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 5, 10, Math.PI * 1.4), skinM);
-    tail.position.set(0, 0.66, -0.42); tail.rotation.y = Math.PI / 2;
-    g.add(tail);
+    const ctail = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 5, 10, Math.PI * 1.5), skinM);
+    ctail.position.set(0, 0.68, -0.40); ctail.rotation.y = Math.PI / 2; g.add(ctail);
+    tail = new THREE.Group(); tail.position.set(0, 0.68, -0.40); g.add(tail); tail.add(ctail); ctail.position.set(0, 0, 0);
   } else if (kind === 'horse') {
-    const coat = M(0x8b6243, 0.8), dark = M(0x4a3220, 0.95);
-    ball(coat, 1.9, 1.0, 0.82, 0, 1.12, 0);
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.5), coat);
-    neck.position.set(0, 1.5, 0.82); neck.rotation.x = 0.6; neck.castShadow = true;
-    g.add(neck);
-    const headM = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.78), coat);
-    headM.position.set(0, 1.86, 1.18); headM.rotation.x = 0.35; headM.castShadow = true;
-    g.add(headM);
-    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.34), dark);
-    mane.position.set(0, 1.62, 0.68); mane.rotation.x = 0.6;
-    g.add(mane);
-    [-0.11, 0.11].forEach(x => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), coat);
-      ear.position.set(x, 2.06, 0.98);
-      g.add(ear);
+    const coat = M(0x8b6243, 0.8), dark = M(0x4a3220, 0.95), hoofM = M(0x3a332a, 0.8);
+    legs = [mkLeg(coat, hoofM, -0.60, 0.24, 0.94, 0.49, 0.45, 0.065), mkLeg(coat, hoofM, 0.60, 0.24, 0.94, 0.49, 0.45, 0.065), mkLeg(coat, hoofM, -0.60, -0.24, 0.94, 0.49, 0.45, 0.065), mkLeg(coat, hoofM, 0.60, -0.24, 0.94, 0.49, 0.45, 0.065)];
+    ball(g, coat, 1.92, 1.02, 0.84, 0, 1.14, 0);
+    neck = new THREE.Group(); neck.position.set(0, 1.32, 0.78); neck.rotation.x = 0.55; g.add(neck);
+    const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.85, 10), coat);
+    neckM.position.y = 0.36; neckM.castShadow = true; neck.add(neckM);
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.85, 0.20), dark);
+    mane.position.set(0, 0.38, -0.20); neck.add(mane);
+    const headG = new THREE.Group(); headG.position.y = 0.80; neck.add(headG);
+    const skull = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.62, 9), coat);
+    skull.rotation.x = Math.PI / 2 - 0.35; skull.position.set(0, -0.05, 0.22); skull.castShadow = true; headG.add(skull);
+    [-1, 1].forEach(s => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.20, 5), coat);
+      ear.position.set(0.11 * s, 0.14, -0.05); headG.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 6), M(0x1d1a16, 0.4));
+      eye.position.set(0.115 * s, 0.02, 0.16); headG.add(eye);
     });
-    [[-0.62, 0.24], [0.62, 0.24], [-0.62, -0.24], [0.62, -0.24]].forEach(([x, z]) => leg(coat, x, z, 0.92, 0.07));
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.14), dark);
-    tail.position.set(0, 1.15, -0.98); tail.rotation.x = -0.3;
-    g.add(tail);
+    tail = new THREE.Group(); tail.position.set(0, 1.30, -0.95); g.add(tail);
+    const tm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.85, 0.13), dark);
+    tm.position.y = -0.40; tm.rotation.x = -0.15; tail.add(tm);
   } else if (kind === 'dog') {
-    const coat = M(0xb08b57, 0.85), dark = M(0x6e5136, 0.9);
-    ball(coat, 0.85, 0.5, 0.45, 0, 0.42, 0);
-    ball(coat, 0.42, 0.38, 0.4, 0, 0.58, 0.42);
-    ball(dark, 0.2, 0.16, 0.18, 0, 0.52, 0.62);
-    [-0.2, 0.2].forEach(x => {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.05), dark);
-      ear.position.set(x, 0.62, 0.36); ear.rotation.z = x > 0 ? 0.25 : -0.25;
-      g.add(ear);
+    const coat = M(0xb08b57, 0.85), dark = M(0x6e5136, 0.9), hoofM = M(0x5d4630, 0.85);
+    legs = [mkLeg(coat, hoofM, -0.24, 0.15, 0.32, 0.16, 0.16, 0.042), mkLeg(coat, hoofM, 0.24, 0.15, 0.32, 0.16, 0.16, 0.042), mkLeg(coat, hoofM, -0.24, -0.15, 0.32, 0.16, 0.16, 0.042), mkLeg(coat, hoofM, 0.24, -0.15, 0.32, 0.16, 0.16, 0.042)];
+    ball(g, coat, 0.88, 0.52, 0.47, 0, 0.44, 0);
+    neck = new THREE.Group(); neck.position.set(0, 0.54, 0.36); g.add(neck);
+    ball(neck, coat, 0.44, 0.40, 0.42, 0, 0.04, 0.08);
+    ball(neck, dark, 0.22, 0.17, 0.20, 0, -0.02, 0.30);
+    [-1, 1].forEach(s => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.045), dark);
+      ear.position.set(0.19 * s, 0.10, 0.02); ear.rotation.z = 0.28 * s; neck.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), M(0x1d1a16, 0.4));
+      eye.position.set(0.13 * s, 0.10, 0.24); neck.add(eye);
     });
-    [[-0.26, 0.14], [0.26, 0.14], [-0.26, -0.14], [0.26, -0.14]].forEach(([x, z]) => leg(coat, x, z, 0.26, 0.045));
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.34, 5), coat);
-    tail.position.set(0, 0.58, -0.42); tail.rotation.x = -0.8;
-    g.add(tail);
+    tail = new THREE.Group(); tail.position.set(0, 0.56, -0.42); g.add(tail);
+    const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.36, 5), coat);
+    tm.position.y = 0.14; tm.rotation.x = 0.5; tail.add(tm);
+    tail.rotation.x = -0.7;
   }
+  const rig = { legs, neck, tail };
+  g.rig = rig;
   return g;
+}
+
+// Trot diagonal pour un quadrupède qui se déplace (0 = avant-gauche, 1 = avant-droit, 2 = arrière-gauche, 3 = arrière-droit).
+function poseQuadrupedWalk(rig, phase, amp = 0.5) {
+  if (!rig || !rig.legs) return;
+  const s = Math.sin(phase), c = Math.sin(phase + Math.PI);
+  rig.legs[0].hip.rotation.x = s * amp; rig.legs[3].hip.rotation.x = s * amp;
+  rig.legs[1].hip.rotation.x = c * amp; rig.legs[2].hip.rotation.x = c * amp;
+  rig.legs[0].knee.rotation.x = Math.max(0, Math.sin(phase - 1.1)) * amp * 0.7;
+  rig.legs[3].knee.rotation.x = Math.max(0, Math.sin(phase - 1.1)) * amp * 0.7;
+  rig.legs[1].knee.rotation.x = Math.max(0, Math.sin(phase + Math.PI - 1.1)) * amp * 0.7;
+  rig.legs[2].knee.rotation.x = Math.max(0, Math.sin(phase + Math.PI - 1.1)) * amp * 0.7;
+}
+function poseQuadrupedIdle(rig) {
+  if (!rig || !rig.legs) return;
+  rig.legs.forEach(l => { l.hip.rotation.x *= 0.85; l.knee.rotation.x *= 0.85; });
+}
+
+// Vie des animaux de l'enclos : ils broutent par moments, remuent la queue, regardent autour.
+function updateAnimalPoses(dt, now) {
+  const t = now * 0.001;
+  animalAgents.forEach(e => {
+    const rig = e.rig;
+    if (!rig) return;
+    poseQuadrupedIdle(rig);
+    if (rig.neck && e.kind !== 'dog') {
+      const graze = Math.sin(t * 0.21 + e.seed * 3.1) > 0.15;
+      const target = graze ? (e.kind === 'pig' ? 0.35 : 0.62) : 0.04;
+      rig.neck.rotation.x += (target - rig.neck.rotation.x) * Math.min(1, dt * 1.6);
+      rig.neck.rotation.y = Math.sin(t * 0.3 + e.seed * 5.0) * (graze ? 0.06 : 0.22);
+    }
+    if (rig.tail) {
+      rig.tail.rotation.y = Math.sin(t * (e.kind === 'dog' ? 7.0 : 2.2) + e.seed * 4.0) * (e.kind === 'dog' ? 0.45 : 0.30);
+    }
+  });
 }
 
 // ================= PLANTATIONS RÉALISTES (une forme par culture) =================
@@ -1368,6 +1578,8 @@ function buildSurvivors() {
     g.add(badge);
 
     const human = makeHuman(data.role, data.modelIdx || 0, false);
+    if (data.stage === 'bebe') human.group.scale.setScalar(0.55);
+    else if (data.stage === 'enfant') human.group.scale.setScalar(0.78);
     g.add(human.group);
 
     scene.add(g);
@@ -1375,7 +1587,7 @@ function buildSurvivors() {
     survivorAgents.push({
       data,
       group: g,
-      limbs: human.limbs,
+      rig: human.rig,
       badge,
       cd: Math.random() * 0.6,
       workTimer: 0,
@@ -1529,6 +1741,7 @@ function updatePenScale() {
 
 function rebuildAnimalsVisual() {
   updatePenScale();
+  clearPenAnimals();
   animalsMeshGroup.clear();
   const f = S.farm;
   const maxS = 2 + (f.penLv - 1) * 2;
@@ -1553,7 +1766,9 @@ function rebuildAnimalsVisual() {
     fallback.position.y = sp.size * 0.25; fallback.castShadow = true;
     holder.add(fallback);
     holder.remove(fallback);
-    holder.add(makeAnimal(sp.kind));
+    const am = makeAnimal(sp.kind);
+    holder.add(am);
+    registerAnimal(am, sp.kind);
     animalsMeshGroup.add(holder);
   });
 }
@@ -1599,7 +1814,7 @@ function buildCustomVisual(data) {
     const fb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8 }));
     fb.position.set(-0.6, 0.45, 0); fb.castShadow = true;
     g.add(fb);
-    g.remove(fb); g.add(makeAnimal('sheep')); tag(g, 'custom', { id: data.id });
+    g.remove(fb); const shm = makeAnimal('sheep'); g.add(shm); registerAnimal(shm, 'sheep', 'custom'); tag(g, 'custom', { id: data.id });
   } else if (data.kind === 'turret') {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
     pad.position.y = 0.14; pad.receiveShadow = true;
@@ -1777,6 +1992,7 @@ function buildCustomVisual(data) {
 }
 
 function rebuildCustomBuildings() {
+  clearPenAnimals('custom');
   customRuntime.forEach(({ group }) => {
     scene.remove(group);
     removePickableTree(group);
@@ -1806,7 +2022,7 @@ function spawnZombie() {
   m.remove(body);
   m.add(zombieFigure.group);
 
-  zombies.push({ mesh: m, hp: 30 + S.wave * 14, speed: 1.4 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
+  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, moving: false, working: null, speedNow: 0, hp: 30 + S.wave * 14, speed: 1.4 + Math.min(2.2, S.wave * 0.12), atkCd: 0, phase: Math.random() * 6 });
 }
 
 function queueWave() {
@@ -2168,7 +2384,7 @@ function rebuildDogs() {
     dm.scale.setScalar(size / 0.85);
     g.add(dm);
     scene.add(g);
-    dogAgents.push({ data: dg, group: g, phase: Math.random() * 6 });
+    dogAgents.push({ data: dg, group: g, rig: dm.rig, phase: Math.random() * 6 });
   });
 }
 function dailyDogCare() {
@@ -3515,25 +3731,13 @@ function moveAgentToward(agent, tx, tz, speed, dt) {
     p.z += (dz / d) * Math.min(d, speed * dt);
     applyAgentCollisions(p, wide);
     agent.group.lookAt(tx, 0, tz);
-    agent.phase += dt * 8;
-    p.y = Math.abs(Math.sin(agent.phase)) * 0.08;
-    if (agent.limbs) {
-      const sw = Math.sin(agent.phase) * 0.55;
-      agent.limbs.legL.rotation.x = sw;
-      agent.limbs.legR.rotation.x = -sw;
-      agent.limbs.armL.rotation.x = -sw * 0.7;
-      agent.limbs.armR.rotation.x = sw * 0.7;
-    }
+    agent.moving = true;
+    agent.speedNow = speed;
+    agent.phase += dt * (4.5 + speed * 1.7);
     return false;
   }
   applyAgentCollisions(p, wide);
-  p.y = 0;
-  if (agent.limbs) {
-    agent.limbs.legL.rotation.x *= 0.8;
-    agent.limbs.legR.rotation.x *= 0.8;
-    agent.limbs.armL.rotation.x *= 0.8;
-    agent.limbs.armR.rotation.x *= 0.8;
-  }
+  agent.moving = false;
   return true;
 }
 
@@ -3588,6 +3792,8 @@ function updateSurvivorsAI(dt) {
   survivorAgents.forEach((agent, idx) => {
     const role = agent.data.role;
     agent.cd -= dt;
+    agent.working = null;
+    agent.firing = false;
     const sv = agent.data;
     const lvlMul = 1 + 0.04 * ((sv.level || 1) - 1);
 
@@ -3596,6 +3802,7 @@ function updateSurvivorsAI(dt) {
       const hx = houseGroup.position.x + 1.5 + Math.cos(performance.now() * 0.0006 + idx * 2.1) * 1.8;
       const hz = houseGroup.position.z + 2 + Math.sin(performance.now() * 0.0006 + idx * 2.1) * 1.5;
       moveAgentToward(agent, hx, hz, 1.4, dt);
+      poseHuman(agent, dt, performance.now());
       return;
     }
 
@@ -3606,6 +3813,7 @@ function updateSurvivorsAI(dt) {
       if (agent.task) {
         const arrived = moveAgentToward(agent, agent.task.pos.x + 1.1, agent.task.pos.z + 1.1, 3.0 * lvlMul, dt);
         if (arrived) {
+          agent.working = 'garden';
           agent.workTimer += dt;
           if (agent.workTimer >= 0.7) {
             agent.workTimer = 0;
@@ -3649,6 +3857,7 @@ function updateSurvivorsAI(dt) {
       const gx = -1.5 + (idx % 3) * 2.5 + Math.sin(performance.now() * 0.0008 + idx) * 1.2;
       const gz = 6.2 + Math.cos(performance.now() * 0.0007 + idx) * 1.0;
       if (zombies.length) {
+        agent.firing = true;
         const z = zombies[0];
         agent.group.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
         if (agent.cd <= 0) {
@@ -3672,6 +3881,7 @@ function updateSurvivorsAI(dt) {
       } else if (agent.exped.phase === 'out') {
         if (moveAgentToward(agent, ex, ez, 3.4 * lvlMul, dt)) { agent.exped.phase = 'loot'; agent.exped.wait = 0; }
       } else if (agent.exped.phase === 'loot') {
+        agent.working = 'loot';
         agent.exped.wait += dt;
         if (agent.exped.wait >= 2.5) { agent.exped.wait = 0; agent.exped.phase = 'back'; }
       } else if (moveAgentToward(agent, 1.5, 4.6, 3.4 * lvlMul, dt)) {
@@ -3692,6 +3902,7 @@ function updateSurvivorsAI(dt) {
       if (agent.wood.phase === 'go') {
         if (moveAgentToward(agent, spot.x, spot.z, 3.0 * lvlMul, dt)) agent.wood.phase = 'chop';
       } else if (agent.wood.phase === 'chop') {
+        agent.working = 'chop';
         agent.wood.wait += dt;
         if (agent.wood.wait >= 3) { agent.wood.wait = 0; agent.wood.phase = 'back'; }
       } else if (moveAgentToward(agent, -2, 3.5, 3.0 * lvlMul, dt)) {
@@ -3709,6 +3920,7 @@ function updateSurvivorsAI(dt) {
       const t2 = performance.now() * 0.0008 + idx * 1.9;
       moveAgentToward(agent, Math.cos(t2) * 3.4, 1.5 + Math.sin(t2) * 3.0, 2.0 * lvlMul, dt);
     }
+    poseHuman(agent, dt, performance.now());
   });
 
   return activeFarmers;
@@ -3914,8 +4126,16 @@ function loop(now) {
       da.group.position.x += (dx / dist) * Math.min(sp, dist);
       da.group.position.z += (dz / dist) * Math.min(sp, dist);
       da.group.lookAt(tx, 0, tz);
+      da.phase += dt * 11;
+      poseQuadrupedWalk(da.rig, da.phase, da.data.stage === 'chiot' ? 0.35 : 0.5);
+    } else {
+      poseQuadrupedIdle(da.rig);
     }
+    if (da.rig && da.rig.tail) da.rig.tail.rotation.y = Math.sin(now * 0.007 + da.phase * 2) * 0.4;
+    if (da.rig && da.rig.neck) da.rig.neck.rotation.y = Math.sin(now * 0.0006 + da.phase) * 0.3;
   });
+
+  updateAnimalPoses(dt, now);
 
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
@@ -3930,8 +4150,9 @@ function loop(now) {
       continue;
     }
     const v = center.clone().sub(z.mesh.position), d = v.length();
-    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt * (spotlightNight ? 0.82 : 1)); z.mesh.lookAt(0, 0, 0); z.phase += dt * 7; z.mesh.position.y = Math.abs(Math.sin(z.phase)) * 0.12; }
-    else { z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
+    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt * (spotlightNight ? 0.82 : 1)); z.mesh.lookAt(0, 0, 0); z.phase += dt * (4.5 + z.speed * 1.7); z.moving = true; z.working = null; }
+    else { z.moving = false; z.working = 'attack'; z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
+    poseHuman(z, dt, now);
   }
 
   if (S.hp <= 0) {
