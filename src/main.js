@@ -2484,11 +2484,8 @@ function maxDef() { return ([0, 150, 250, 350][S.palissade?.level || 1] || 150) 
 const PALISSADE_UPGRADES = { 1: { gold: 150, scrap: 30, label: 'Bois renforcé' }, 2: { gold: 300, scrap: 60, label: 'Pierre et métal' } };
 
 let palissadeGroup = null;
-function buildPalissade() {
-  if (palissadeGroup) { scene.remove(palissadeGroup); }
-  palissadeGroup = new THREE.Group();
-  const lv = S.palissade?.level || 1;
-  // Tracé : le camp de base + un anneau autour de chaque lot défriché (côté commun ouvert).
+// Tracé des murs (segments [x0, z0, x1, z1]) : source unique pour l'affichage ET les collisions.
+function palissadeSegments() {
   const lotCleared = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && l.state === 'cleared'; };
   const segs = [];
   segs.push([-12.2, -10.2, 12.2, -10.2]);                 // camp nord
@@ -2514,6 +2511,14 @@ function buildPalissade() {
     else segs.push([-8, -19, 8, -19]);
     segs.push([8, -19, 8, -24], [8, -24, -8, -24], [-8, -24, -8, -19]);
   }
+  return segs;
+}
+
+function buildPalissade() {
+  if (palissadeGroup) { scene.remove(palissadeGroup); }
+  palissadeGroup = new THREE.Group();
+  const lv = S.palissade?.level || 1;
+  const segs = palissadeSegments();
   if (lv >= 3) {
     // Pierre et métal : panneaux gris + piliers de pierre aux extrémités
     const panelMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.55 });
@@ -3953,27 +3958,100 @@ function applyAgentCollisions(pos, wide = false) {
   }
 }
 
+// ================= COLLISIONS AVEC LA PALISSADE =================
+// Personne ne traverse les murs : ni les habitants, ni les chiens, ni les zombies.
+// Pour sortir ou entrer, tout le monde passe par la porte (ou le pont), en contournant les coins.
+let _wallSegsCache = null, _wallSegsKey = '';
+function wallSegments() {
+  const key = (S.lots || []).map(l => l.state).join(',') + '|' + (S.bridge ? 1 : 0);
+  if (_wallSegsCache && _wallSegsKey === key) return _wallSegsCache;
+  _wallSegsCache = palissadeSegments();
+  _wallSegsKey = key;
+  return _wallSegsCache;
+}
+function segCross(x1, z1, x2, z2, x3, z3, x4, z4) {
+  const d = (x2 - x1) * (z4 - z3) - (z2 - z1) * (x4 - x3);
+  if (Math.abs(d) < 1e-9) return false;
+  const t = ((x3 - x1) * (z4 - z3) - (z3 - z1) * (x4 - x3)) / d;
+  const u = ((x3 - x1) * (z2 - z1) - (z3 - z1) * (x2 - x1)) / d;
+  return t > 0.02 && t < 1 && u > 0.001 && u < 0.999;
+}
+function stepCrossesWall(x0, z0, x1, z1) {
+  const segs = wallSegments();
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (segCross(x0, z0, x1, z1, s[0], s[1], s[2], s[3])) return true;
+  }
+  return false;
+}
+// Tente un pas : entier si libre, sinon glissé le long du mur (un seul axe), sinon rien.
+function tryStepPos(p, nx, nz) {
+  if (!stepCrossesWall(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz; return true; }
+  if (!stepCrossesWall(p.x, p.z, nx, p.z)) { p.x = nx; return true; }
+  if (!stepCrossesWall(p.x, p.z, p.x, nz)) { p.z = nz; return true; }
+  return false;
+}
+// Points de passage : intérieur/extérieur de la porte, coins extérieurs du camp, pont de la Rive Nord.
+function gatePoints() {
+  const pts = [
+    { x: 0, z: 8.4 }, { x: 0, z: 12.2 },
+    { x: -13.8, z: 11.8 }, { x: 13.8, z: 11.8 }, { x: -13.8, z: -11.8 }, { x: 13.8, z: -11.8 },
+  ];
+  const rive = (S.lots || []).find(l => l.id === 'rive');
+  if (rive && rive.state === 'cleared' && S.bridge) { pts.push({ x: 0, z: -16.6 }, { x: 0, z: -21.4 }); }
+  return pts;
+}
+// Si un mur sépare le point de départ de la cible, vise le meilleur point de passage.
+function steerTarget(x, z, tx, tz) {
+  if (!stepCrossesWall(x, z, tx, tz)) return { x: tx, z: tz };
+  let best = null, bestScore = Infinity;
+  for (const gp of gatePoints()) {
+    if (stepCrossesWall(x, z, gp.x, gp.z)) continue;
+    const score = Math.hypot(gp.x - x, gp.z - z) + Math.hypot(tx - gp.x, tz - gp.z);
+    if (score < bestScore) { bestScore = score; best = gp; }
+  }
+  return best || { x: tx, z: tz };
+}
+// Point où un zombie se poste pour frapper le mur : juste devant le segment le plus proche.
+function zombieStandPoint(pos) {
+  let bx = 0, bz = 0, bestD = Infinity;
+  for (const s of wallSegments()) {
+    const vx = s[2] - s[0], vz = s[3] - s[1];
+    const len2 = (vx * vx + vz * vz) || 1;
+    let t = ((pos.x - s[0]) * vx + (pos.z - s[1]) * vz) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const cx = s[0] + vx * t, cz = s[1] + vz * t;
+    const d = Math.hypot(pos.x - cx, pos.z - cz);
+    if (d < bestD) { bestD = d; bx = cx; bz = cz; }
+  }
+  let ox = pos.x - bx, oz = pos.z - bz;
+  const od = Math.hypot(ox, oz);
+  if (od < 0.01) { ox = pos.x; oz = pos.z; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l; }
+  else { ox /= od; oz /= od; }
+  return { x: bx + ox * 0.55, z: bz + oz * 0.55 };
+}
+
 function moveAgentToward(agent, tx, tz, speed, dt) {
-  // Bûcherons et Ferrailleurs sortent du camp ; les routes accélèrent tout le monde de 30 %.
-  const wide = agent.data && (agent.data.role === 'lumberjack' || agent.data.role === 'scavenger');
+  // Les routes accélèrent tout le monde de 30 % ; la palissade ne se traverse plus (passage par la porte).
   const p = agent.group.position;
   if (S.customBuildings.some(b => b.kind === 'road' && Math.abs(b.x - p.x) < 1.5 && Math.abs(b.z - p.z) < 1.5)) speed *= 1.3;
-  const dx = tx - p.x;
-  const dz = tz - p.z;
+  const st = steerTarget(p.x, p.z, tx, tz);
+  const isWaypoint = st.x !== tx || st.z !== tz;
+  const dx = st.x - p.x;
+  const dz = st.z - p.z;
   const d = Math.hypot(dx, dz);
   if (d > 0.25) {
-    p.x += (dx / d) * Math.min(d, speed * dt);
-    p.z += (dz / d) * Math.min(d, speed * dt);
-    applyAgentCollisions(p, wide);
-    agent.group.lookAt(tx, 0, tz);
+    const stepLen = Math.min(d, speed * dt);
+    tryStepPos(p, p.x + (dx / d) * stepLen, p.z + (dz / d) * stepLen);
+    applyAgentCollisions(p, true);
+    agent.group.lookAt(st.x, 0, st.z);
     agent.moving = true;
     agent.speedNow = speed;
     agent.phase += dt * (4.5 + speed * 1.7);
     return false;
   }
-  applyAgentCollisions(p, wide);
   agent.moving = false;
-  return true;
+  return !isWaypoint;
 }
 
 function findGardenTask() {
@@ -4347,21 +4425,20 @@ function loop(now) {
     const bx = chenil ? chenil.x : -6, bz = chenil ? chenil.z : -6;
     let tx, tz;
     if (zombies.length && da.data.stage !== 'chiot') {
+      // Le chien fonce sur le zombie — en passant par la porte, comme tout le monde.
       const zp = zombies[0].mesh.position;
-      const d = Math.hypot(zp.x, zp.z) || 1;
-      const cl = Math.min(1, 10.5 / d);
-      tx = zp.x * cl; tz = zp.z * cl;
+      tx = zp.x; tz = zp.z;
     } else {
       const t = performance.now() * 0.0009 + da.phase;
       tx = bx + Math.cos(t) * 2.0; tz = bz + Math.sin(t) * 1.7;
     }
-    const dx = tx - da.group.position.x, dz = tz - da.group.position.z;
+    const st = steerTarget(da.group.position.x, da.group.position.z, tx, tz);
+    const dx = st.x - da.group.position.x, dz = st.z - da.group.position.z;
     const dist = Math.hypot(dx, dz);
     if (dist > 0.15) {
       const sp = (da.data.stage === 'combat' ? 3.4 : 2.4) * dt;
-      da.group.position.x += (dx / dist) * Math.min(sp, dist);
-      da.group.position.z += (dz / dist) * Math.min(sp, dist);
-      da.group.lookAt(tx, 0, tz);
+      tryStepPos(da.group.position, da.group.position.x + (dx / dist) * Math.min(sp, dist), da.group.position.z + (dz / dist) * Math.min(sp, dist));
+      da.group.lookAt(st.x, 0, st.z);
       da.phase += dt * 11;
       poseQuadrupedWalk(da.rig, da.phase, da.data.stage === 'chiot' ? 0.35 : 0.5);
     } else {
@@ -4385,8 +4462,16 @@ function loop(now) {
       }
       continue;
     }
-    const v = center.clone().sub(z.mesh.position), d = v.length();
-    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt * (spotlightNight ? 0.82 : 1)); z.mesh.lookAt(0, 0, 0); z.phase += dt * (4.5 + z.speed * 1.7); z.moving = true; z.working = null; }
+    // Le zombie avance jusqu'au mur le plus proche et le frappe sur place : il ne traverse plus la palissade.
+    const stand = zombieStandPoint(z.mesh.position);
+    const zdx = stand.x - z.mesh.position.x, zdz = stand.z - z.mesh.position.z;
+    const zd = Math.hypot(zdx, zdz);
+    if (zd > 0.3) {
+      const zStep = Math.min(zd, z.speed * dt * (spotlightNight ? 0.82 : 1));
+      tryStepPos(z.mesh.position, z.mesh.position.x + (zdx / zd) * zStep, z.mesh.position.z + (zdz / zd) * zStep);
+      z.mesh.lookAt(stand.x, 0, stand.z);
+      z.phase += dt * (4.5 + z.speed * 1.7); z.moving = true; z.working = null;
+    }
     else { z.moving = false; z.working = 'attack'; z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
     poseHuman(z, dt, now);
   }
