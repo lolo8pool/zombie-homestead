@@ -371,8 +371,8 @@ const save = () => {
 // ================= SCÈNE THREE.JS =================
 const wrap = document.getElementById('canvasWrap');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x7fa065);
-scene.fog = new THREE.FogExp2(0x7fa065, 0.0075);
+scene.background = new THREE.Color(0xa8c8e8);
+scene.fog = new THREE.FogExp2(0xb9c9b4, 0.0068);
 
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 240);
 camera.position.set(22, 18, 24);
@@ -398,20 +398,118 @@ const moon = new THREE.DirectionalLight(0xffe9c4, 1.75);
 moon.position.set(18, 30, 14);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
-moon.shadow.camera.left = -28;
-moon.shadow.camera.right = 28;
-moon.shadow.camera.top = 28;
-moon.shadow.camera.bottom = -28;
+moon.shadow.camera.left = -34;
+moon.shadow.camera.right = 34;
+moon.shadow.camera.top = 34;
+moon.shadow.camera.bottom = -34;
+moon.shadow.bias = -0.0004;
+moon.shadow.normalBias = 0.03;
 scene.add(moon);
 
 const warmGlow = new THREE.PointLight(0xffcb80, 2.2, 22);
 warmGlow.position.set(-4, 5, -3);
 scene.add(warmGlow);
 
+// ================= TEXTURES PROCÉDURALES (dessinées en canvas : herbe, terre, bois, pierre, eau) =================
+function canvasTexture(size, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const speckle = (ctx, size, n, colors, rMin, rMax, alpha = 1) => {
+  for (let i = 0; i < n; i++) {
+    ctx.globalAlpha = alpha * (0.5 + Math.random() * 0.5);
+    ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+    const r = rMin + Math.random() * (rMax - rMin);
+    ctx.beginPath();
+    ctx.arc(Math.random() * size, Math.random() * size, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+};
+const grassTex = canvasTexture(256, (ctx, s) => {
+  ctx.fillStyle = '#5d7245'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 2400, ['#52663c', '#68804c', '#4c6339', '#718c50', '#5d7245'], 1, 3.2);
+  ctx.strokeStyle = 'rgba(46,66,32,0.35)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 500; i++) {
+    const x = Math.random() * s, y = Math.random() * s;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random() - 0.5) * 2, y - 2 - Math.random() * 3); ctx.stroke();
+  }
+}, 30, 30);
+const grassTexCamp = grassTex.clone(); grassTexCamp.repeat.set(5, 4); grassTexCamp.needsUpdate = true;
+const dirtTex = canvasTexture(256, (ctx, s) => {
+  ctx.fillStyle = '#9a8a68'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 1500, ['#8a7a58', '#aa9a74', '#7d6c4c', '#b3a37e'], 1, 3.6);
+  speckle(ctx, s, 130, ['#8d8d84', '#76766c', '#9a9a90'], 1.2, 3.0);
+}, 2, 2);
+const dirtTexRoad = dirtTex.clone(); dirtTexRoad.repeat.set(8, 1); dirtTexRoad.needsUpdate = true;
+const woodTex = canvasTexture(256, (ctx, s) => {
+  ctx.fillStyle = '#8a6a44'; ctx.fillRect(0, 0, s, s);
+  for (let p = 0; p < 4; p++) {
+    const x = p * 64;
+    ctx.fillStyle = ['#93744c', '#84643e', '#8f6f45', '#7d5f3a'][p];
+    ctx.fillRect(x, 0, 64, s);
+    ctx.strokeStyle = 'rgba(70,50,26,0.5)';
+    for (let i = 0; i < 26; i++) {
+      ctx.lineWidth = 0.8 + Math.random();
+      ctx.beginPath();
+      const gx = x + 6 + Math.random() * 52;
+      ctx.moveTo(gx, 0);
+      ctx.bezierCurveTo(gx + 3, s * 0.33, gx - 3, s * 0.66, gx + 2, s);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(40,26,12,0.85)';
+    ctx.fillRect(x, 0, 2.5, s);
+    const kx = x + 14 + Math.random() * 36, ky = Math.random() * s;
+    ctx.fillStyle = 'rgba(60,40,20,0.55)';
+    ctx.beginPath(); ctx.ellipse(kx, ky, 4.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}, 1, 1);
+const stoneTex = canvasTexture(256, (ctx, s) => {
+  ctx.fillStyle = '#83837c'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 42; i++) {
+    const x = Math.random() * s, y = Math.random() * s, r = 12 + Math.random() * 26;
+    ctx.fillStyle = ['#8f8f88', '#78786f', '#999990', '#6f6f66'][i % 4];
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.78, Math.random(), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(50,50,44,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  speckle(ctx, s, 500, ['#6a6a62', '#96968e'], 0.8, 2);
+}, 1, 1);
+const waterTex = canvasTexture(256, (ctx, s) => {
+  ctx.fillStyle = '#2e6da4'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 60; i++) {
+    ctx.strokeStyle = `rgba(190,225,245,${0.05 + Math.random() * 0.10})`;
+    ctx.lineWidth = 1 + Math.random() * 2;
+    const y = Math.random() * s;
+    ctx.beginPath(); ctx.moveTo(0, y);
+    for (let x = 0; x <= s; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.05 + i) * 3);
+    ctx.stroke();
+  }
+  speckle(ctx, s, 260, ['#2a6294', '#3577ae', '#2e6da4'], 2, 6, 0.5);
+}, 12, 1);
+
+// Ciel en dégradé (dôme) : bleu en haut, horizon chaud et pâle.
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(170, 24, 12),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x5f97d6) }, mid: { value: new THREE.Color(0xa8c8e8) }, bot: { value: new THREE.Color(0xe9e2c8) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 c = h > 0.12 ? mix(mid, top, smoothstep(0.12, 0.65, h)) : mix(bot, mid, smoothstep(-0.08, 0.12, h)); gl_FragColor = vec4(c, 1.0); }',
+  })
+);
+scene.add(skyDome);
+
 // ================= DÉCOR =================
 const outerGround = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 140),
-  new THREE.MeshStandardMaterial({ color: 0x4c6339, roughness: 0.96 })
+  new THREE.MeshStandardMaterial({ map: grassTex, color: 0xb9c4a4, roughness: 0.96 })
 );
 outerGround.rotation.x = -Math.PI / 2;
 outerGround.position.y = -0.05;
@@ -420,7 +518,7 @@ scene.add(outerGround);
 
 const campGround = new THREE.Mesh(
   new THREE.BoxGeometry(24, 0.16, 20),
-  new THREE.MeshStandardMaterial({ color: 0x5d7245, roughness: 0.92 })
+  new THREE.MeshStandardMaterial({ map: grassTexCamp, color: 0xe8eed8, roughness: 0.92 })
 );
 campGround.position.y = -0.04;
 campGround.receiveShadow = true;
@@ -434,7 +532,7 @@ const TREE_SPOTS = [
 // La rivière derrière le camp (au nord) : source d'eau brute à purifier (Étape 6).
 const river = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 5.5),
-  new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.15, metalness: 0.15, transparent: true, opacity: 0.93 })
+  new THREE.MeshStandardMaterial({ map: waterTex, color: 0xd6ecff, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.94 })
 );
 river.rotation.x = -Math.PI / 2;
 river.position.set(0, 0.02, -15.5);
@@ -451,7 +549,7 @@ for (let i = 0; i < 7; i++) {
 }
 const riverBank = new THREE.Mesh(
   new THREE.PlaneGeometry(140, 1.2),
-  new THREE.MeshStandardMaterial({ color: 0x8a7a56, roughness: 1 })
+  new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xd8cbb0, roughness: 1 })
 );
 riverBank.rotation.x = -Math.PI / 2;
 riverBank.position.set(0, 0.015, -12.4);
@@ -481,7 +579,7 @@ TREE_SPOTS.forEach((sp, i) => {
 
 // ================= REFONTE VISUELLE « FAÇON LOVABLE » =================
 // Chemins de terre qui relient les bâtiments, lampadaires chauds, forêt dense et rochers.
-const pathMat = new THREE.MeshStandardMaterial({ color: 0x9a8a68, roughness: 1 });
+const pathMat = new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xe2d6ba, roughness: 1 });
 function addPath(x, z, w, d) {
   const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), pathMat);
   p.rotation.x = -Math.PI / 2;
@@ -595,7 +693,7 @@ buildGround.rotation.x = -Math.PI / 2;
 buildGround.position.y = 0.05;
 scene.add(buildGround);
 
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x62503b, roughness: 0.94 });
+const roadMat = new THREE.MeshStandardMaterial({ map: dirtTexRoad, color: 0xbfae90, roughness: 0.94 });
 const frontRoad = new THREE.Mesh(new THREE.BoxGeometry(50, 0.08, 6.5), roadMat);
 frontRoad.position.set(0, 0.01, 14.5);
 frontRoad.receiveShadow = true;
@@ -903,9 +1001,9 @@ function makeLabel(scaleW = 4.4) {
 // ================= BÂTIMENTS (modèles procéduraux façon Lovable) =================
 function makeCabin(lv) {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: 0.9 });
-  const woodDark = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x74553a, roughness: 0.95 });
+  const wood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xdcc19c, roughness: 0.9 });
+  const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa5855e, roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x96754e, roughness: 0.95 });
   const W = 4.4, D = 3.4, H = 2.3;
   const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), wood);
   body.position.y = H / 2; body.castShadow = true; body.receiveShadow = true;
@@ -2314,9 +2412,9 @@ function buildPalissade() {
   } else {
     // Bois façon Lovable : planches verticales jointives, 2 rangées de traverses, gros poteaux
     const H = lv === 2 ? 1.55 : 1.2;
-    const plankMats = [0x7d5f3a, 0x86643e, 0x75572f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x5f4630, roughness: 0.95 });
-    const postMatP = new THREE.MeshStandardMaterial({ color: 0x54432a, roughness: 0.95 });
+    const plankMats = [0xd8c096, 0xcbb086, 0xe0c8a2].map(c => new THREE.MeshStandardMaterial({ map: woodTex, color: c, roughness: 0.95 }));
+    const railMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa8895e, roughness: 0.95 });
+    const postMatP = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7c52, roughness: 0.95 });
     let n = 0;
     const run = (x0, z0, x1, z1) => {
       const len = Math.hypot(x1 - x0, z1 - z0);
@@ -4194,6 +4292,7 @@ function loop(now) {
   }
 
   riverFlow.forEach((f, i) => { f.position.x += dt * (0.7 + (i % 3) * 0.25); if (f.position.x > 70) f.position.x = -70; });
+  waterTex.offset.x -= dt * 0.015;
   controls.update();
   renderer.render(scene, camera);
 
