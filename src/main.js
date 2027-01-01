@@ -4032,16 +4032,62 @@ function gatePoints() {
   return pts;
 }
 // Si un mur sépare le point de départ de la cible, vise le meilleur point de passage.
+// IMPORTANT : un point de passage où l'on se trouve DÉJÀ (à moins de 0,6 m) est exclu des
+// candidats — sinon l'agent le re-choisit éternellement (c'est le point le plus proche)
+// et reste figé devant la porte ou à un coin, sans jamais faire le saut suivant.
 function steerTarget(x, z, tx, tz) {
   if (!stepCrossesWall(x, z, tx, tz)) return { x: tx, z: tz };
   let best = null, bestScore = Infinity;
   for (const gp of gatePoints()) {
+    if (Math.hypot(gp.x - x, gp.z - z) < 0.6) continue;
     if (stepCrossesWall(x, z, gp.x, gp.z)) continue;
     const score = Math.hypot(gp.x - x, gp.z - z) + Math.hypot(tx - gp.x, tz - gp.z);
     if (score < bestScore) { bestScore = score; best = gp; }
   }
   return best || { x: tx, z: tz };
 }
+// Vrai chemin (Dijkstra) entre les points de passage : porte, coins, pont.
+// Le choix glouton « meilleur point unique » créait des boucles (rentrer pour ressortir),
+// ici on calcule l'itinéraire COMPLET le plus court dont chaque étape est sans mur.
+function findPath(x, z, tx, tz) {
+  const nodes = [{ x, z }, ...gatePoints(), { x: tx, z: tz }];
+  const N = nodes.length;
+  const dist = new Array(N).fill(Infinity); dist[0] = 0;
+  const prev = new Array(N).fill(-1);
+  const done = new Array(N).fill(false);
+  for (let it = 0; it < N; it++) {
+    let u = -1, bestD = Infinity;
+    for (let i = 0; i < N; i++) if (!done[i] && dist[i] < bestD) { bestD = dist[i]; u = i; }
+    if (u === -1) break;
+    done[u] = true;
+    if (u === N - 1) break;
+    for (let v = 0; v < N; v++) {
+      if (v === u || done[v]) continue;
+      if (stepCrossesWall(nodes[u].x, nodes[u].z, nodes[v].x, nodes[v].z)) continue;
+      const w = Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z);
+      if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+    }
+  }
+  if (!isFinite(dist[N - 1])) return null;
+  const path = [];
+  let cur = N - 1;
+  while (cur > 0) { path.unshift(nodes[cur]); cur = prev[cur]; }
+  return path;
+}
+// Navigation d'un agent (habitant ou chien) : suit son chemin point par point.
+// Le chemin est recalculé si la cible a bougé de plus d'1 m (cas des chiens qui
+// poursuivent un zombie) ou s'il n'existe pas encore.
+function navTarget(holder, x, z, tx, tz) {
+  let path = holder._nav;
+  const lastPt = path && path.length ? path[path.length - 1] : null;
+  if (!path || !path.length || !lastPt || Math.hypot(lastPt.x - tx, lastPt.z - tz) > 1) {
+    path = stepCrossesWall(x, z, tx, tz) ? (findPath(x, z, tx, tz) || [{ x: tx, z: tz }]) : [{ x: tx, z: tz }];
+    holder._nav = path;
+  }
+  while (path.length > 1 && Math.hypot(path[0].x - x, path[0].z - z) < 0.35) path.shift();
+  return path[0];
+}
+
 // Point où un zombie se poste pour frapper le mur : juste devant le segment le plus proche.
 function zombieStandPoint(pos) {
   let bx = 0, bz = 0, bestD = Infinity;
@@ -4065,7 +4111,8 @@ function moveAgentToward(agent, tx, tz, speed, dt) {
   // Les routes accélèrent tout le monde de 30 % ; la palissade ne se traverse plus (passage par la porte).
   const p = agent.group.position;
   if (S.customBuildings.some(b => b.kind === 'road' && Math.abs(b.x - p.x) < 1.5 && Math.abs(b.z - p.z) < 1.5)) speed *= 1.3;
-  const st = steerTarget(p.x, p.z, tx, tz);
+  // Navigation par chemin complet (porte, coins, pont) : voir findPath/navTarget.
+  const st = navTarget(agent, p.x, p.z, tx, tz);
   const isWaypoint = st.x !== tx || st.z !== tz;
   const dx = st.x - p.x;
   const dz = st.z - p.z;
@@ -4518,7 +4565,7 @@ function loop(now) {
       const t = performance.now() * 0.0009 + da.phase;
       tx = bx + Math.cos(t) * 2.0; tz = bz + Math.sin(t) * 1.7;
     }
-    const st = steerTarget(da.group.position.x, da.group.position.z, tx, tz);
+    const st = navTarget(da, da.group.position.x, da.group.position.z, tx, tz);
     const dx = st.x - da.group.position.x, dz = st.z - da.group.position.z;
     const dist = Math.hypot(dx, dz);
     if (dist > 0.15) {
