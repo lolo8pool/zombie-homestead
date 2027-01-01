@@ -296,7 +296,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h15</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -467,7 +467,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-19h';
+const BUILD_TAG = 'v01/01-19h15';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -862,9 +862,12 @@ const inRect = (x, z, r, m = 1.5) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - 
 // Les terrains des lots : AUCUN décor ne doit y pousser (arbres, rochers, buissons,
 // fleurs, touffes d'herbe) — un lot acheté doit être propre, prêt à construire.
 const LOT_RECTS = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x1: -12.5, z1: 6 }, { x0: 21, z0: -6, x1: 29, z1: 6 }, { x0: -29, z0: -6, x1: -21, z1: 6 }, { x0: -8, z0: -24, x1: 8, z1: -19 },
-  { x0: 29.5, z0: -6, x1: 37.5, z1: 6 }, { x0: 38, z0: -6, x1: 46, z1: 6 }, { x0: -37.5, z0: -6, x1: -29.5, z1: 6 }, { x0: -46, z0: -6, x1: -38, z1: 6 },
-  { x0: -16.5, z0: -24, x1: -8.5, z1: -19 }, { x0: 8.5, z0: -24, x1: 16.5, z1: -19 }, { x0: -8, z0: -31.5, x1: 8, z1: -24.5 }, { x0: -8, z0: -39, x1: 8, z1: -32 },
-  { x0: -6, z0: 10.5, x1: 6, z1: 18.5 }, { x0: -6, z0: 19, x1: 6, z1: 27 }, { x0: -6, z0: 27.5, x1: 6, z1: 35.5 }];
+  { x0: 29.5, z0: -6, x1: 37.5, z1: 6 }, { x0: -37.5, z0: -6, x1: -29.5, z1: 6 },
+  { x0: -25, z0: -24, x1: -17, z1: -19 }, { x0: -16.5, z0: -24, x1: -8.5, z1: -19 }, { x0: 8.5, z0: -24, x1: 16.5, z1: -19 }, { x0: 17, z0: -24, x1: 25, z1: -19 },
+  { x0: -25, z0: -31.5, x1: -17, z1: -24.5 }, { x0: -16.5, z0: -31.5, x1: -8.5, z1: -24.5 }, { x0: -8, z0: -31.5, x1: 8, z1: -24.5 }, { x0: 8.5, z0: -31.5, x1: 16.5, z1: -24.5 }, { x0: 17, z0: -31.5, x1: 25, z1: -24.5 },
+  { x0: -23, z0: 10.5, x1: -15, z1: 18.5 }, { x0: -14.5, z0: 10.5, x1: -6.5, z1: 18.5 }, { x0: -6, z0: 10.5, x1: 6, z1: 18.5 }, { x0: 6.5, z0: 10.5, x1: 14.5, z1: 18.5 }, { x0: 15, z0: 10.5, x1: 23, z1: 18.5 },
+  { x0: -23, z0: 19, x1: -15, z1: 27 }, { x0: -14.5, z0: 19, x1: -6.5, z1: 27 }, { x0: -6, z0: 19, x1: 6, z1: 27 }, { x0: 6.5, z0: 19, x1: 14.5, z1: 27 }, { x0: 15, z0: 19, x1: 23, z1: 27 },
+  { x0: -14.5, z0: 27.5, x1: -6.5, z1: 35.5 }, { x0: -6, z0: 27.5, x1: 6, z1: 35.5 }, { x0: 6.5, z0: 27.5, x1: 14.5, z1: 35.5 }];
 const inLot = (x, z, m = 0.4) => LOT_RECTS.some(r => inRect(x, z, r, m));
 function scatterPos(minR, maxR) {
   for (let tries = 0; tries < 24; tries++) {
@@ -3571,25 +3574,67 @@ const LOT_DEFS = [
   { id: 'berge', name: 'Berge aux Saules', price: 400, req: 'pre',   reqLabel: 'Achetez d\'abord le Pré du Levant',   rect: { x0: 21,    z0: -6, x1: 29,    z1: 6 } },
   { id: 'usine', name: 'Vieille Usine',    price: 600, req: 'bois',  reqLabel: 'Achetez d\'abord le Bois du Couchant', rect: { x0: -29,   z0: -6, x1: -21,   z1: 6 } },
   { id: 'rive',  name: 'Rive Nord',        price: 900, req: 'bridge', reqLabel: 'Construisez d\'abord le Pont',       rect: { x0: -8,    z0: -24, x1: 8,    z1: -19 } },
-  // ===== EXPANSION « VILLAGE IMMENSE » (demande de Laurent, 01/01/2027) : 11 lots de plus, 16 au total. =====
-  { id: 'colline',   name: 'Colline aux Chênes',   price: 1300, req: 'berge',    reqLabel: 'Achetez d\'abord la Berge aux Saules',   rect: { x0: 29.5,  z0: -6,   x1: 37.5,  z1: 6 } },
-  { id: 'plateau',   name: 'Plateau du Guet',      price: 1900, req: 'colline',  reqLabel: 'Achetez d\'abord la Colline aux Chênes', rect: { x0: 38,    z0: -6,   x1: 46,    z1: 6 } },
-  { id: 'carriere',  name: 'Carrière Abandonnée',  price: 1300, req: 'usine',    reqLabel: 'Achetez d\'abord la Vieille Usine',      rect: { x0: -37.5, z0: -6,   x1: -29.5, z1: 6 } },
-  { id: 'marais',    name: 'Marais Brumeux',       price: 1900, req: 'carriere', reqLabel: 'Achetez d\'abord la Carrière Abandonnée', rect: { x0: -46,   z0: -6,   x1: -38,   z1: 6 } },
-  { id: 'verger',    name: 'Verger Sauvage',       price: 1100, req: 'rive',     reqLabel: 'Achetez d\'abord la Rive Nord',         rect: { x0: -16.5, z0: -24,  x1: -8.5,  z1: -19 } },
-  { id: 'source',    name: 'Source Claire',        price: 1100, req: 'rive',     reqLabel: 'Achetez d\'abord la Rive Nord',         rect: { x0: 8.5,   z0: -24,  x1: 16.5,  z1: -19 } },
-  { id: 'pinede',    name: 'Pinède Haute',         price: 1500, req: 'rive',     reqLabel: 'Achetez d\'abord la Rive Nord',         rect: { x0: -8,    z0: -31.5, x1: 8,    z1: -24.5 } },
-  { id: 'belvedere', name: 'Belvédère',            price: 2200, req: 'pinede',   reqLabel: 'Achetez d\'abord la Pinède Haute',      rect: { x0: -8,    z0: -39,  x1: 8,     z1: -32 } },
-  { id: 'champ',     name: 'Champ du Sud',         price: 450,  req: null,       reqLabel: 'Collé à la palissade sud du camp',      rect: { x0: -6,    z0: 10.5, x1: 6,     z1: 18.5 } },
-  { id: 'tournesols', name: 'Prairie aux Tournesols', price: 1000, req: 'champ', reqLabel: 'Achetez d\'abord le Champ du Sud',       rect: { x0: -6,    z0: 19,   x1: 6,     z1: 27 } },
-  { id: 'etang',     name: 'Étang aux Roseaux',    price: 1700, req: 'tournesols', reqLabel: 'Achetez d\'abord la Prairie aux Tournesols', rect: { x0: -6, z0: 27.5, x1: 6,    z1: 35.5 } },
+  // ===== EXPANSION « VILLAGE IMMENSE » (Laurent, 01/01/2027) : les lots TUILEnt un
+  // grand territoire cohérent autour du camp (plus de forme en croix) et chaque lot
+  // acheté débloque ses VOISINS (voir lotReqMet : adjacence, plus de chaîne imposée). =====
+  { id: 'colline',   name: 'Colline aux Chênes',    price: 1300, rect: { x0: 29.5,  z0: -6,    x1: 37.5,  z1: 6 } },
+  { id: 'carriere',  name: 'Carrière Abandonnée',   price: 1300, rect: { x0: -37.5, z0: -6,    x1: -29.5, z1: 6 } },
+  { id: 'saulaie',   name: 'Saulaie Humide',        price: 1500, rect: { x0: -25,   z0: -24,   x1: -17,   z1: -19 } },
+  { id: 'verger',    name: 'Verger Sauvage',        price: 1100, rect: { x0: -16.5, z0: -24,   x1: -8.5,  z1: -19 } },
+  { id: 'source',    name: 'Source Claire',         price: 1100, rect: { x0: 8.5,   z0: -24,   x1: 16.5,  z1: -19 } },
+  { id: 'roseaux',   name: 'Roselière',             price: 1500, rect: { x0: 17,    z0: -24,   x1: 25,    z1: -19 } },
+  { id: 'brume',     name: 'Forêt de Brume',        price: 2000, rect: { x0: -25,   z0: -31.5, x1: -17,   z1: -24.5 } },
+  { id: 'sapiniere', name: 'Sapinière',             price: 1700, rect: { x0: -16.5, z0: -31.5, x1: -8.5,  z1: -24.5 } },
+  { id: 'pinede',    name: 'Pinède Haute',          price: 1500, rect: { x0: -8,    z0: -31.5, x1: 8,     z1: -24.5 } },
+  { id: 'clairiere', name: 'Clairière aux Cerfs',   price: 1700, rect: { x0: 8.5,   z0: -31.5, x1: 16.5,  z1: -24.5 } },
+  { id: 'belvedere', name: 'Belvédère',             price: 2000, rect: { x0: 17,    z0: -31.5, x1: 25,    z1: -24.5 } },
+  { id: 'bocage',    name: 'Bocage aux Lapins',     price: 800,  rect: { x0: -23,   z0: 10.5,  x1: -15,   z1: 18.5 } },
+  { id: 'prairie-o', name: "Prairie de l'Ouest",    price: 600,  rect: { x0: -14.5, z0: 10.5,  x1: -6.5,  z1: 18.5 } },
+  { id: 'champ',     name: 'Champ du Sud',          price: 450,  rect: { x0: -6,    z0: 10.5,  x1: 6,     z1: 18.5 } },
+  { id: 'prairie-e', name: "Prairie de l'Est",      price: 600,  rect: { x0: 6.5,   z0: 10.5,  x1: 14.5,  z1: 18.5 } },
+  { id: 'coteau',    name: 'Coteau Ensoleillé',     price: 800,  rect: { x0: 15,    z0: 10.5,  x1: 23,    z1: 18.5 } },
+  { id: 'lande',     name: 'Lande Sauvage',         price: 1400, rect: { x0: -23,   z0: 19,    x1: -15,   z1: 27 } },
+  { id: 'ble',       name: 'Champ de Blé',          price: 1200, rect: { x0: -14.5, z0: 19,    x1: -6.5,  z1: 27 } },
+  { id: 'tournesols', name: 'Prairie aux Tournesols', price: 1000, rect: { x0: -6,   z0: 19,    x1: 6,     z1: 27 } },
+  { id: 'vallon',    name: 'Vallon Vert',           price: 1200, rect: { x0: 6.5,   z0: 19,    x1: 14.5,  z1: 27 } },
+  { id: 'moutons',   name: 'Colline aux Moutons',   price: 1400, rect: { x0: 15,    z0: 19,    x1: 23,    z1: 27 } },
+  { id: 'marecage',  name: 'Marécage Calme',        price: 1900, rect: { x0: -14.5, z0: 27.5,  x1: -6.5,  z1: 35.5 } },
+  { id: 'etang',     name: 'Étang aux Roseaux',     price: 1700, rect: { x0: -6,    z0: 27.5,  x1: 6,     z1: 35.5 } },
+  { id: 'boisclair', name: 'Bois Clair',            price: 1900, rect: { x0: 6.5,   z0: 27.5,  x1: 14.5,  z1: 35.5 } },
 ];
 function lotState(id) { return S.lots.find(l => l.id === id) || null; }
+// Deux rectangles se touchent-ils (côté contre côté, avec recouvrement) ?
+function rectsAdjacent(a, b) {
+  const xTouch = Math.abs(a.x1 - b.x0) < 0.9 || Math.abs(a.x0 - b.x1) < 0.9;
+  const zTouch = Math.abs(a.z1 - b.z0) < 0.9 || Math.abs(a.z0 - b.z1) < 0.9;
+  const xOverlap = a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5;
+  const zOverlap = a.z0 < b.z1 - 0.5 && a.z1 > b.z0 + 0.5;
+  return (xTouch && zOverlap) || (zTouch && xOverlap);
+}
+// Règle d'expansion de Laurent : un lot s'achète s'il TOUCHE le camp ou un lot déjà
+// acheté — chaque achat débloque donc ses voisins, et le village grandit en bloc.
+// Seule exception : la Rive Nord, de l'autre côté de la rivière, demande le Pont
+// (et tous les lots du nord touchent ensuite la Rive Nord ou ses voisines).
+const CAMP_RECT = { x0: -12.2, z0: -10.2, x1: 12.2, z1: 10.2 };
 function lotReqMet(def) {
-  if (!def.req) return true;
-  if (def.req === 'bridge') return !!S.bridge;
-  const r = lotState(def.req);
-  return !!r && r.state === 'cleared';
+  if (def.id === 'rive') return !!S.bridge;
+  if (rectsAdjacent(def.rect, CAMP_RECT)) return true;
+  return (S.lots || []).some(l => {
+    if (l.id === def.id) return false;
+    const o = LOT_DEFS.find(x => x.id === l.id);
+    return o && rectsAdjacent(def.rect, o.rect);
+  });
+}
+// Achat d'un lot (partagé entre la liste de l'onglet Village et le clic direct sur le terrain).
+function buyLot(def) {
+  if (lotState(def.id)) return false;
+  if (!lotReqMet(def)) { addLog('Village', `🔒 Le lot « ${def.name} » ne touche pas encore ton village : achète d'abord un lot voisin.`); return false; }
+  if (S.gold < def.price) { addLog('Village', `Pas assez d'or pour le lot « ${def.name} » : il faut ${def.price}🪙, tu en as ${Math.floor(S.gold)}.`); return false; }
+  S.gold -= def.price;
+  S.lots.push({ id: def.id, state: 'clearing', progress: 0 });
+  buildLotVisuals(); buildPalissade(); save();
+  addLog('Village', `🗺️ Lot « ${def.name} » acheté ! Le défrichage commence — et ses lots voisins sont maintenant en vente.`);
+  return true;
 }
 function inClearedLot(x, z) {
   return LOT_DEFS.some(def => {
@@ -3602,6 +3647,7 @@ function inClearedLot(x, z) {
 function clearedLotCount() { return S.lots.filter(l => l.state === 'cleared').length; }
 
 let lotGroup = null;
+let lotGroundMeshes = []; // sols des lots cliquables (achat direct au clic) — nettoyés à chaque reconstruction
 function makeLotLabel(text, sub) {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 144;
@@ -3639,6 +3685,8 @@ function lotTreesRemaining(lot) {
 
 function buildLotVisuals() {
   if (lotGroup) scene.remove(lotGroup);
+  lotGroundMeshes.forEach(m => { const i = pickables.indexOf(m); if (i !== -1) pickables.splice(i, 1); });
+  lotGroundMeshes = [];
   lotGroup = new THREE.Group();
   LOT_DEFS.forEach(def => {
     const r = def.rect;
@@ -3654,6 +3702,10 @@ function buildLotVisuals() {
     ground.position.set(cx, 0.03, cz);
     ground.receiveShadow = true;
     lotGroup.add(ground);
+    // Clic direct sur le lot (demande de Laurent) : ouvre sa fiche d'achat, sans
+    // passer par la liste de l'onglet Village.
+    tag(ground, 'lot', { lotId: def.id });
+    lotGroundMeshes.push(ground);
     // Plus AUCUNE écriture peinte au sol sur les lots (Laurent, 01/01/2027 : « les écritures,
     // aucun intérêt ») — l'état des lots se voit à la couleur du sol et dans l'onglet Village.
     // Pas de clôture ici : c'est buildPalissade() qui dessine l'anneau autour des lots défrichés.
@@ -3693,7 +3745,7 @@ function buildBridge() {
 function renderLotsSection(acts) {
   const head = document.createElement('div');
   head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#8a5a12;padding:4px 2px;';
-  head.textContent = '🗺️ Agrandir le village — lots de terrain (collés au camp, dans l\'ordre)';
+  head.textContent = '🗺️ Agrandir le village — chaque lot acheté débloque ses voisins. Astuce : clique directement un lot sur le terrain ou la minicarte pour l\'acheter !';
   acts.appendChild(head);
 
   // Pont
@@ -3726,7 +3778,7 @@ function renderLotsSection(acts) {
     row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
     const txt = document.createElement('span');
     txt.style.fontSize = '11px';
-    if (!owned) txt.textContent = `🗺️ ${def.name} — ${lotReqMet(def) ? `${def.price}🪙 • ${def.reqLabel}` : `🔒 ${def.reqLabel}`}`;
+    if (!owned) txt.textContent = `🗺️ ${def.name} — ${lotReqMet(def) ? `${def.price}🪙 • touche ton village, en vente !` : def.id === 'rive' ? '🔒 Construisez d\'abord le Pont' : '🔒 Achetez d\'abord un lot voisin'}`;
     else if (owned.state === 'clearing') txt.textContent = `⛏️ ${def.name} — défrichage en cours : ${Math.floor(owned.progress || 0)}% (Bûcherons, Ferrailleurs et Constructeurs accélèrent) puis la palissade s'étendra autour (+25 PV max)`;
     else txt.textContent = `✅ ${def.name} — défriché et constructible ! La palissade l'entoure (+25 PV max).`;
     row.appendChild(txt);
@@ -3734,14 +3786,7 @@ function renderLotsSection(acts) {
       const b = document.createElement('button');
       b.className = 'btn btn-g'; b.style.cssText = 'padding:4px 8px;font-size:11px;white-space:nowrap;';
       b.textContent = `Acheter ${def.price}🪙`;
-      b.onclick = () => {
-        if (S.gold < def.price) { addLog('Village', `Pas assez d'or pour le lot « ${def.name} » : il faut ${def.price}🪙, tu en as ${Math.floor(S.gold)}.`); return; }
-        S.gold -= def.price;
-        S.lots.push({ id: def.id, state: 'clearing', progress: 0 });
-        buildLotVisuals(); save();
-        addLog('Village', `🗺️ Lot « ${def.name} » acheté ! Le défrichage commence (les Bûcherons, Ferrailleurs et Constructeurs s'y mettent).`);
-        openVillageInspector();
-      };
+      b.onclick = () => { buyLot(def); openVillageInspector(); };
       row.appendChild(b);
     }
     acts.appendChild(row);
@@ -3864,6 +3909,9 @@ document.getElementById('minimap')?.addEventListener('click', (e) => {
   const wx = ((e.clientX - r.left) / r.width) * 100 - 50;
   const wz = ((e.clientY - r.top) / r.height) * 88 - 44;
   jumpTo(wx, wz);
+  // Clic sur un lot de la minicarte : sa fiche d'achat s'ouvre directement.
+  const lotHit = LOT_DEFS.find(def => wx >= def.rect.x0 && wx <= def.rect.x1 && wz >= def.rect.z0 && wz <= def.rect.z1);
+  if (lotHit) openInspector({ kind: 'lot', lotId: lotHit.id });
 });
 document.getElementById('navCamp')?.addEventListener('click', () => jumpTo(0, 0));
 document.getElementById('navRiver')?.addEventListener('click', () => jumpTo(0, -14));
@@ -4385,6 +4433,25 @@ function openInspector(d) {
           openInspector(d);
         }, sv.role === role ? 'btn-g' : ''));
       });
+    }
+  } else if (d.kind === 'lot') {
+    // Fiche d'un lot, ouverte en cliquant son sol sur le terrain ou sur la minicarte.
+    const def = LOT_DEFS.find(x => x.id === d.lotId);
+    if (!def) return;
+    const owned = lotState(def.id);
+    title.textContent = `🗺️ Lot — ${def.name}`;
+    if (!owned) {
+      const unlocked = lotReqMet(def);
+      desc.textContent = def.id === 'rive' && !S.bridge
+        ? `De l'autre côté de la rivière : construis d'abord le 🌉 Pont (onglet Village, 200🪙 et 40🪵) pour pouvoir acheter ce lot (${def.price}🪙). Une fois défriché : +25 PV max de palissade et un nouveau terrain à construire.`
+        : unlocked
+          ? `Ce lot touche ton village : tu peux l'acheter pour ${def.price}🪙. Ton Bûcheron le défrichera en priorité, la palissade s'étendra autour (+25 PV max), et ses lots voisins deviendront achetables à leur tour.`
+          : `🔒 Ce lot ne touche pas encore ton village : achète d'abord un de ses lots voisins pour le débloquer. Prix : ${def.price}🪙.`;
+      if (unlocked) acts.appendChild(mkBtn(`Acheter ce lot (${def.price}🪙)`, () => { buyLot(def); openInspector(d); }, 'btn-g'));
+    } else if (owned.state === 'clearing') {
+      desc.textContent = `⛏️ Défrichage en cours : ${Math.floor(owned.progress || 0)}% — ton Bûcheron y travaille en priorité, les autres métiers donnent un coup de main. Ensuite : palissade étendue (+25 PV max) et terrain constructible.`;
+    } else {
+      desc.textContent = `✅ Lot défriché et constructible ! Ouvre le 🏗️ Mode Création et clique sur ce terrain pour y poser des bâtiments. La palissade l'entoure (+25 PV max).`;
     }
   } else if (d.kind === 'custom') {
     const b = S.customBuildings.find(x => x.id === d.id);
