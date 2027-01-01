@@ -122,10 +122,10 @@ app.innerHTML = `
   <div id="canvasWrap" style="position:fixed;inset:0;"></div>
 
   <!-- Barre supérieure -->
-  <div id="topBar" style="position:fixed;top:0;left:0;right:0;z-index:25;background:linear-gradient(180deg,rgba(16,22,17,.96),rgba(16,22,17,.86));border-bottom:1px solid #4d5943;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+  <div id="topBar" style="position:fixed;top:0;left:0;right:0;z-index:25;background:linear-gradient(180deg,rgba(250,245,228,.97),rgba(243,235,214,.94));border-bottom:2px solid #c9b98f;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(60,45,20,.18);">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <div style="font-weight:900;font-size:15px;letter-spacing:.6px;color:#d97b38;line-height:1;">
-        ZOMBIE<br><span style="color:#d6d0c0;font-size:12px;">HOMESTEAD</span>
+        ZOMBIE<br><span style="color:#6b5b3e;font-size:12px;">HOMESTEAD</span>
       </div>
       <div class="pill">🪙 <span id="gold">160</span></div>
       <div class="pill">🥕 <span id="food">3</span></div>
@@ -136,8 +136,8 @@ app.innerHTML = `
       <div class="pill">❤️ <span id="hp">100</span>/100</div>
       <div class="pill">🛡️ <span id="def">100</span></div>
       <div class="pill">📅 Jour <span id="day">1</span></div>
-      <div class="pill" style="color:#ffd28a;border-color:#7d5a2e;">⏳ Attaque 19h00 — dans <span id="countdown">--:--:--</span></div>
-      <div class="pill" style="color:#ff9b9b;border-color:#7d3a3a;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
+      <div class="pill" style="color:#a86e14;border-color:#d9a94e;background:#fdf3d3;">⏳ Attaque 19h00 — dans <span id="countdown">--:--:--</span></div>
+      <div class="pill" style="color:#b3372c;border-color:#d98a80;background:#fbe9e4;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
@@ -164,18 +164,18 @@ app.innerHTML = `
   </div>
 
   <!-- Minicarte -->
-  <div id="minimapWrap" style="position:fixed;left:12px;bottom:12px;z-index:23;background:rgba(16,22,17,.92);border:1px solid #4d5943;border-radius:10px;padding:6px;">
+  <div id="minimapWrap" style="position:fixed;left:12px;bottom:12px;z-index:23;background:rgba(250,245,228,.95);border:2px solid #c9b98f;border-radius:14px;padding:6px;box-shadow:0 3px 10px rgba(60,45,20,.2);">
     <div style="display:flex;gap:4px;margin-bottom:4px;">
       <button class="btn" id="navCamp" style="padding:3px 7px;font-size:10px;">⌂ Camp</button>
       <button class="btn" id="navRiver" style="padding:3px 7px;font-size:10px;">🌊 Rivière</button>
       <button class="btn" id="navLots" style="padding:3px 7px;font-size:10px;">🗺️ Lots</button>
     </div>
-    <canvas id="minimap" width="170" height="130" style="display:block;border-radius:6px;cursor:pointer;"></canvas>
-    <div style="font-size:9px;color:#9fb4a4;margin-top:3px;">Clique la carte pour y aller • ZQSD/flèches • Double-clic = centrer</div>
+    <canvas id="minimap" width="170" height="130" style="display:block;border-radius:8px;cursor:pointer;"></canvas>
+    <div style="font-size:9px;color:#6b6252;margin-top:3px;">Clique la carte pour y aller • ZQSD/flèches • Double-clic = centrer</div>
   </div>
 
   <!-- Palette Mode Création -->
-  <div id="buildBar" style="position:fixed;top:94px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(18,26,20,.94);border:1px solid #6382a6;border-radius:10px;padding:7px 10px;">
+  <div id="buildBar" style="position:fixed;top:94px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(250,245,228,.96);border:2px solid #7d9bbd;border-radius:14px;padding:7px 10px;box-shadow:0 3px 10px rgba(60,45,20,.2);max-width:min(860px,92vw);">
     <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
     <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
     <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
@@ -195,28 +195,28 @@ app.innerHTML = `
     <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
     <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
-    <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
+    <span style="font-size:11px;color:#5a5344;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
 
   <!-- Journal -->
-  <div id="rightPanel" style="position:fixed;top:56px;right:12px;bottom:72px;width:230px;z-index:20;background:rgba(16,22,17,.88);border:1px solid #4d5943;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:11px;backdrop-filter:blur(4px);">
-    <div style="font-weight:800;color:#f2be5c;border-bottom:1px solid #3c4635;padding-bottom:6px;">Journal du camp [Vigilants]</div>
-    <div id="campLog" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;color:#d6dccb;"></div>
+  <div id="rightPanel" style="position:fixed;top:56px;right:12px;bottom:72px;width:230px;z-index:20;background:rgba(250,245,228,.93);border:2px solid #c9b98f;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:11px;backdrop-filter:blur(4px);box-shadow:0 3px 10px rgba(60,45,20,.18);">
+    <div style="font-weight:800;color:#a86e14;border-bottom:1px solid #ddd2b8;padding-bottom:6px;">Journal du camp [Vigilants]</div>
+    <div id="campLog" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;color:#3d3428;"></div>
   </div>
 
   <!-- Inspecteur -->
-  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(16,22,17,.94);border:1px solid #59664d;border-radius:10px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;">
-    <div id="inspTitle" style="font-weight:800;color:#f2be5c;margin-bottom:3px;">Homestead</div>
-    <div id="inspDesc" style="color:#d4dac9;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
+  <div id="inspector" style="position:fixed;left:12px;bottom:12px;z-index:22;background:rgba(250,245,228,.96);border:2px solid #c9b98f;border-radius:14px;padding:10px 12px;min-width:270px;max-width:390px;font-size:12px;color:#3d3428;box-shadow:0 3px 10px rgba(60,45,20,.2);">
+    <div id="inspTitle" style="font-weight:800;color:#a86e14;margin-bottom:3px;">Homestead</div>
+    <div id="inspDesc" style="color:#4c4436;margin-bottom:6px;">Clique sur un bâtiment, une parcelle, un enclos, un habitant ou l'onglet Habitants.</div>
     <div id="inspActions" style="display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px;"></div>
     <div id="artGallery" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px;"></div>
   </div>
 
   <!-- Modale illustrations -->
   <div id="artModal" style="position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.8);padding:20px;">
-    <div style="background:#171e17;border:1px solid #7d8b6f;border-radius:12px;padding:14px;max-width:820px;width:100%;">
+    <div style="background:#faf5e4;border:2px solid #c9b98f;border-radius:14px;padding:14px;max-width:820px;width:100%;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong id="modalTitle" style="color:#f2be5c;"></strong>
+        <strong id="modalTitle" style="color:#a86e14;"></strong>
         <button id="modalClose" class="btn">Fermer</button>
       </div>
       <img id="modalImg" style="width:100%;max-height:65vh;object-fit:contain;border-radius:8px;display:block;" />
@@ -224,16 +224,20 @@ app.innerHTML = `
   </div>
 
   <style>
-    .pill{background:rgba(28,36,28,.95);border:1px solid #55614a;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:700;}
-    .btn{background:#d9822b;color:#14110b;border:none;border-radius:7px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;}
-    .btn-g{background:#4d8b31;color:#fff;}
-    .btn-r{background:#b83232;color:#fff;}
-    .btn-b{background:#3c6e9c;color:#fff;}
-    .tab{background:rgba(20,27,21,.88);color:#cbd1c0;border:1px solid #4c5742;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;}
-    .tab.active{background:#3a4732;color:#f2be5c;border-color:#d9822b;}
-    .build-item{background:rgba(24,33,27,.95);color:#dce5de;border:1px solid #4e6658;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;}
-    .build-item.active{background:#2d5a43;color:#fff;border-color:#74e0a3;}
-    .log-item{background:rgba(30,38,30,.9);border:1px solid #3f4a37;border-radius:6px;padding:6px;}
+    #app{font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',sans-serif;}
+    #app button{font-family:inherit;}
+    .pill{background:#fffdf4;border:1px solid #d8cba6;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:#4a3f2a;box-shadow:0 1px 3px rgba(60,45,20,.15);}
+    .btn{background:#e08a3c;color:#fff;border:none;border-radius:10px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 4px rgba(60,45,20,.25);}
+    .btn:hover{filter:brightness(1.07);}
+    .btn-g{background:#5da24a;color:#fff;}
+    .btn-r{background:#c94f42;color:#fff;}
+    .btn-b{background:#5b84ad;color:#fff;}
+    .tab{background:rgba(250,245,228,.92);color:#5a4c33;border:1px solid #d8cba6;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(60,45,20,.15);}
+    .tab:hover{filter:brightness(1.03);}
+    .tab.active{background:#e08a3c;color:#fff;border-color:#c9742a;}
+    .build-item{background:#fffdf4;color:#4a3f2a;border:1px solid #cfc09a;border-radius:10px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;}
+    .build-item.active{background:#5da24a;color:#fff;border-color:#4c8a3e;}
+    .log-item{background:#fffdf4;border:1px solid #e2d7ba;border-radius:8px;padding:6px;box-shadow:0 1px 2px rgba(60,45,20,.08);}
     @media (max-width: 900px){ #rightPanel{ display:none; } }
   </style>
 `;
@@ -242,7 +246,7 @@ const campLog = document.getElementById('campLog');
 function addLog(author, text) {
   const div = document.createElement('div');
   div.className = 'log-item';
-  div.innerHTML = `<strong style="color:#f2be5c;">${author}</strong><br>${text}`;
+  div.innerHTML = `<strong style="color:#a86e14;">${author}</strong><br>${text}`;
   campLog.prepend(div);
   while (campLog.children.length > 10) campLog.lastChild.remove();
 }
@@ -2234,7 +2238,7 @@ function openVillageInspector() {
   VILLAGE_UPGRADES.forEach(up => {
     const owned = !!S.village?.[up.key];
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
     const txt = document.createElement('span');
     txt.style.fontSize = '11px';
     txt.textContent = `${up.label} — ${up.desc}`;
@@ -2363,7 +2367,7 @@ function openWaterInspector() {
   ];
   lines.forEach(t => {
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;font-size:11px;color:#cfe0ee;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;font-size:11px;color:#cfe0ee;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
     row.textContent = t;
     acts.appendChild(row);
   });
@@ -2467,13 +2471,13 @@ function buildBridge() {
 
 function renderLotsSection(acts) {
   const head = document.createElement('div');
-  head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#ffd28a;padding:4px 2px;';
+  head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#8a5a12;padding:4px 2px;';
   head.textContent = '🗺️ Agrandir le village — lots de terrain (collés au camp, dans l\'ordre)';
   acts.appendChild(head);
 
   // Pont
   const brow = document.createElement('div');
-  brow.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+  brow.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
   const btxt = document.createElement('span');
   btxt.style.fontSize = '11px';
   btxt.textContent = S.bridge ? '🌉 Pont sur la rivière — construit ! La Rive Nord est accessible.' : '🌉 Pont sur la rivière — débloque le lot Rive Nord, de l\'autre côté de l\'eau.';
@@ -2498,7 +2502,7 @@ function renderLotsSection(acts) {
   LOT_DEFS.forEach(def => {
     const owned = lotState(def.id);
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
     const txt = document.createElement('span');
     txt.style.fontSize = '11px';
     if (!owned) txt.textContent = `🗺️ ${def.name} — ${lotReqMet(def) ? `${def.price}🪙 • ${def.reqLabel}` : `🔒 ${def.reqLabel}`}`;
@@ -2556,7 +2560,7 @@ function openAdvisorInspector() {
   const prioTags = ['🔴 Urgent', '🟠 Important', '🟢 Confort'];
   top.forEach(s => {
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
     const txt = document.createElement('span');
     txt.style.fontSize = '11px';
     txt.textContent = `${prioTags[s.prio]} — ${s.text}`;
@@ -2572,7 +2576,7 @@ function openAdvisorInspector() {
   const rest = VILLAGE_UPGRADES.filter(u => !S.village?.[u.key]);
   if (rest.length) {
     const head = document.createElement('div');
-    head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#ffd28a;padding:4px 2px;';
+    head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#8a5a12;padding:4px 2px;';
     head.textContent = '🌳 Améliorations restantes (manquants en rouge)';
     acts.appendChild(head);
     rest.forEach(u => {
@@ -2581,7 +2585,7 @@ function openAdvisorInspector() {
       if (S.scrap < u.scrap) miss.push(`${u.scrap - S.scrap}⚙️`);
       if ((S.wood || 0) < u.wood) miss.push(`${u.wood - (S.wood || 0)}🪵`);
       const row = document.createElement('div');
-      row.style.cssText = 'width:100%;font-size:11px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+      row.style.cssText = 'width:100%;font-size:11px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
       row.innerHTML = `${u.label} — ${u.gold}🪙${u.scrap ? `, ${u.scrap}⚙️` : ''}${u.wood ? `, ${u.wood}🪵` : ''}${miss.length ? ` • <span style="color:#ff8a8a;">manque ${miss.join(', ')}</span>` : ' • <span style="color:#8aff9a;">achetable !</span>'}`;
       acts.appendChild(row);
     });
@@ -2856,7 +2860,7 @@ function openGrenierInspector() {
     if (q <= 0) return;
     const def = ITEM_DEFS[k];
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:4px 6px;border-radius:6px;';
     const name = document.createElement('span');
     name.textContent = `${def.icon} ${def.label} × ${q}${def.food ? ` (${def.food}🍽)` : ''} — ${sellPrice(k)}🪙/u`;
     name.style.fontSize = '11px';
@@ -2902,13 +2906,13 @@ function rollShop() {
 function renderShopSection(acts) {
   if (!S.shop || S.shop.day !== S.day) rollShop();
   const head = document.createElement('div');
-  head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#ffd28a;padding:4px 2px;';
+  head.style.cssText = 'width:100%;font-size:12px;font-weight:800;color:#8a5a12;padding:4px 2px;';
   head.textContent = `🛒 Acheter — arrivage du jour : ferraille à ${shopPrice('scrap')}🪙/u ${hasMarket() ? '(prix Marché)' : '(marchand ambulant, +30 % — construis un Marché !)'} • Stock du marchand : ${S.shop.scrapStock}⚙️, ${S.shop.woodStock}🪵 (renouvelé chaque jour)`;
   acts.appendChild(head);
 
   [['scrap', '⚙️ Ferraille', S.shop.scrapStock], ['wood', '🪵 Bois', S.shop.woodStock]].forEach(([kind, label, stockLeft]) => {
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);padding:4px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(30,38,30,.9);color:#e6ead9;padding:4px 6px;border-radius:6px;';
     const name = document.createElement('span');
     name.style.fontSize = '11px';
     name.textContent = `${label} — ${shopPrice(kind)}🪙/u (reste ${stockLeft})`;
@@ -3004,7 +3008,7 @@ function openTeamInspector() {
 
   S.survivors.forEach(sv => {
     const row = document.createElement('div');
-    row.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:4px;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    row.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:4px;background:rgba(30,38,30,.9);color:#e6ead9;padding:5px 6px;border-radius:6px;';
     const head = document.createElement('span');
     head.style.fontSize = '11px';
     const adult = !sv.stage || sv.stage === 'adulte';
