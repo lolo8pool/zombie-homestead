@@ -1116,8 +1116,8 @@ const PANTS_COLORS = [0x3a4453, 0x54432a, 0x2e3a2e, 0x5a4632];
 // ================= PERSONNAGES ARTICULÉS (arrondis, genoux/coudes, outils par métier) =================
 function makeHuman(role, modelIdx = 0, zombie = false) {
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: zombie ? 0x8ba06b : SKIN_TONES[modelIdx % SKIN_TONES.length], roughness: 0.65 });
-  const shirt = new THREE.MeshStandardMaterial({ color: zombie ? 0x51473d : createRoleColor(role), roughness: 0.85 });
+  const skin = new THREE.MeshStandardMaterial({ color: zombie ? 0x7fae56 : SKIN_TONES[modelIdx % SKIN_TONES.length], roughness: 0.65 });
+  const shirt = new THREE.MeshStandardMaterial({ color: zombie ? 0x5f7050 : createRoleColor(role), roughness: 0.85 });
   const pants = new THREE.MeshStandardMaterial({ color: zombie ? 0x37332c : PANTS_COLORS[modelIdx % PANTS_COLORS.length], roughness: 0.9 });
   const hairMat = new THREE.MeshStandardMaterial({ color: zombie ? 0x2e2e24 : HAIR_COLORS[modelIdx % HAIR_COLORS.length], roughness: 0.95 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x35302a, roughness: 0.8 });
@@ -1125,9 +1125,9 @@ function makeHuman(role, modelIdx = 0, zombie = false) {
 
   const mkLeg = (side) => {
     const hip = new THREE.Group(); hip.position.set(0.11 * side, 1.02, 0);
-    hip.add(cap(pants, 0.078, 0.26, 0, -0.21, 0));
+    hip.add(cap(pants, 0.082, 0.26, 0, -0.21, 0));
     const knee = new THREE.Group(); knee.position.set(0, -0.46, 0); hip.add(knee);
-    knee.add(cap(zombie ? pants : skin, 0.058, 0.24, 0, -0.20, 0));
+    knee.add(cap(pants, 0.064, 0.24, 0, -0.20, 0));
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.23), darkMat);
     foot.position.set(0, -0.52, 0.05); foot.castShadow = true; knee.add(foot);
     g.add(hip);
@@ -1242,23 +1242,7 @@ function poseHuman(agent, dt, now) {
   const seed = agent.phase || 0;
   const zombie = !!agent.zombie;
   let hipL = 0, hipR = 0, kneeL = 0, kneeR = 0, shL = 0.05, shR = -0.05, elL = -0.16, elR = -0.16, torsoX = 0, torsoZ = 0, headY = 0, bob = 0;
-  if (agent.moving) {
-    const stride = zombie ? 0.75 : Math.min(1.15, Math.max(0.6, (agent.speedNow || 2) / 2.6));
-    const p = agent.phase;
-    const A = 0.55 * stride;
-    hipL = Math.sin(p) * A; hipR = -Math.sin(p) * A;
-    kneeL = Math.max(0, Math.sin(p - Math.PI / 2)) * 0.85 * stride;
-    kneeR = Math.max(0, Math.sin(p + Math.PI / 2)) * 0.85 * stride;
-    shL = -Math.sin(p) * A * 0.75; shR = Math.sin(p) * A * 0.5;
-    elL = -0.30 - Math.max(0, -Math.sin(p)) * 0.25; elR = -0.30 - Math.max(0, Math.sin(p)) * 0.20;
-    torsoX = zombie ? 0.30 : 0.07;
-    bob = Math.abs(Math.sin(p)) * 0.045;
-    if (zombie) {
-      hipR *= 0.5; kneeR *= 0.2;
-      shL = -1.25 + Math.sin(p * 0.5) * 0.06; shR = -1.15 + Math.cos(p * 0.5) * 0.06;
-      elL = -0.10; elR = -0.10; torsoZ = Math.sin(p * 0.5) * 0.05;
-    }
-  } else if (agent.working === 'chop') {
+  if (agent.working === 'chop') {
     const c = Math.sin(t * 2.6 + seed);
     shR = -1.15 + c * 0.95; shL = -0.90 + c * 0.70; elR = -0.25; elL = -0.35;
     torsoX = 0.14 + Math.max(0, c) * 0.22;
@@ -1280,7 +1264,24 @@ function poseHuman(agent, dt, now) {
     hipL = 0.05; hipR = -0.05; kneeL = 0.12; kneeR = 0.12;
   } else if (agent.firing) {
     shR = -1.30; shL = -1.05; elR = -0.12; elL = -0.45; torsoX = 0.05;
+  } else if (agent.moving) {
+    const stride = zombie ? 0.75 : Math.min(1.15, Math.max(0.6, (agent.speedNow || 2) / 2.6));
+    const p = agent.phase;
+    const A = 0.55 * stride;
+    hipL = Math.sin(p) * A; hipR = -Math.sin(p) * A;
+    kneeL = Math.max(0, Math.sin(p - Math.PI / 2)) * 0.85 * stride;
+    kneeR = Math.max(0, Math.sin(p + Math.PI / 2)) * 0.85 * stride;
+    shL = -Math.sin(p) * A * 0.75; shR = Math.sin(p) * A * 0.5;
+    elL = -0.30 - Math.max(0, -Math.sin(p)) * 0.25; elR = -0.30 - Math.max(0, Math.sin(p)) * 0.20;
+    torsoX = zombie ? 0.30 : 0.07;
+    bob = Math.abs(Math.sin(p)) * 0.045;
+    if (zombie) {
+      hipR *= 0.5; kneeR *= 0.2;
+      shL = -1.25 + Math.sin(p * 0.5) * 0.06; shR = -1.15 + Math.cos(p * 0.5) * 0.06;
+      elL = -0.10; elR = -0.10; torsoZ = Math.sin(p * 0.5) * 0.05;
+    }
   } else {
+
     shL = 0.05 + Math.sin(t * 1.3 + seed) * 0.03; shR = -0.05 - Math.sin(t * 1.3 + seed) * 0.03;
     headY = Math.sin(t * 0.23 + seed * 2.0) * 0.35;
     torsoZ = Math.sin(t * 0.4 + seed) * 0.02;
@@ -1457,7 +1458,8 @@ function updateAnimalPoses(dt, now) {
       rig.neck.rotation.y = Math.sin(t * 0.3 + e.seed * 5.0) * (graze ? 0.06 : 0.22);
     }
     if (rig.tail) {
-      rig.tail.rotation.y = Math.sin(t * (e.kind === 'dog' ? 7.0 : 2.2) + e.seed * 4.0) * (e.kind === 'dog' ? 0.45 : 0.30);
+      if (e.kind === 'dog') rig.tail.rotation.y = Math.sin(t * 7.0 + e.seed * 4.0) * 0.45;
+      else if (e.kind === 'cow' || e.kind === 'horse') rig.tail.rotation.z = Math.sin(t * 2.0 + e.seed * 4.0) * 0.28;
     }
   });
 }
@@ -3794,6 +3796,7 @@ function updateSurvivorsAI(dt) {
     agent.cd -= dt;
     agent.working = null;
     agent.firing = false;
+    agent.moving = false;
     const sv = agent.data;
     const lvlMul = 1 + 0.04 * ((sv.level || 1) - 1);
 
