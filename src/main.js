@@ -297,7 +297,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-20h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -469,7 +469,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-19h45';
+const BUILD_TAG = 'v01/01-20h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2862,8 +2862,23 @@ function villageExtent() {
   }
   return e;
 }
+// Zombie le plus proche d'une position, dans la limite de portée. AVANT, toutes les
+// défenses tiraient sur le premier zombie À TRAVERS TOUTE LA CARTE dès son apparition :
+// l'attaque était pliée en 2-3 tirs avant même qu'on voie les zombies (plainte de
+// Laurent : « ça va trop vite, pas le temps de les voir »). Maintenant, les zombies
+// approchent VISIBLEMENT et les défenses n'ouvrent le feu qu'à portée.
+function nearestZombieInRange(pos, range) {
+  let best = null, bd = range * range;
+  for (const z of zombies) {
+    const dx = z.mesh.position.x - pos.x, dz = z.mesh.position.z - pos.z;
+    const d = dx * dx + dz * dz;
+    if (d < bd) { bd = d; best = z; }
+  }
+  return best;
+}
+
 function spawnZombie() {
-  if (zombies.length >= 28) return;
+  if (zombies.length >= 40) return;
   const angle = Math.random() * Math.PI * 2;
   const dist = villageExtent() + 6 + Math.random() * 5;
   const m = new THREE.Group();
@@ -2877,13 +2892,13 @@ function spawnZombie() {
   m.remove(body);
   m.add(zombieFigure.group);
 
-  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, moving: false, working: null, speedNow: 0, hp: 30 + S.wave * 5, speed: 1.4 + Math.min(1.6, S.wave * 0.05), atkCd: 0, phase: Math.random() * 6 }); // PV et vitesse : montée ~3× plus lente
+  zombies.push({ mesh: m, group: m, rig: zombieFigure.rig, zombie: true, moving: false, working: null, speedNow: 0, hp: 45 + S.wave * 14, speed: 1.4 + Math.min(1.6, S.wave * 0.05), atkCd: 0, phase: Math.random() * 6 }); // PV relevés : une attaque doit durer et se VOIR (les zombies atteignent la palissade)
 }
 
 function queueWave() {
-  spawnQueue = Math.min(24, 3 + Math.round(S.wave * 0.7)); // montée en nombre ~3× plus lente (attaques 8× plus fréquentes)
+  spawnQueue = Math.min(32, 5 + S.wave * 2); // une vraie horde : vague 4 = 13 zombies, vague 10 = 25
   spawnTimer = 0;
-  addLog('Système', `Vague ${S.wave} lancée (${spawnQueue} zombies).`);
+  addLog('Système', `🧟 Vague ${S.wave} lancée (${spawnQueue} zombies) !`);
 }
 
 function fireTracer(from, to, color = 0xffd166) {
@@ -2899,6 +2914,10 @@ function fireTracer(from, to, color = 0xffd166) {
 // 16h, 19h, 22h (heure réelle). En échange, la force des vagues monte ~3× moins vite
 // qu'avant (voir queueWave/spawnZombie), et les 3 heures entre deux attaques laissent
 // le temps de réparer et d'améliorer les défenses — comme Laurent l'a demandé.
+// RÉÉQUILIBRAGE SPECTACLE (01/01/2027, après sa première attaque vécue « trop vite,
+// pas le temps de voir les zombies ») : hordes plus grosses et plus solides, arrivée
+// par petits groupes, et surtout des PORTÉES de tir (26-30 m) — l'attaque dure
+// maintenant une vraie minute et les zombies atteignent la palissade.
 const ATTACK_SLOTS = [1, 4, 7, 10, 13, 16, 19, 22];
 let dailyAttackInProgress = false;
 let dailyAttackDate = null; // clé du créneau en cours, ex. « 2027-01-01@16 »
@@ -5202,9 +5221,10 @@ function updateSurvivorsAI(dt) {
     } else if (role === 'guard') {
       const gx = -1.5 + (idx % 3) * 2.5 + Math.sin(performance.now() * 0.0008 + idx) * 1.2;
       const gz = 6.2 + Math.cos(performance.now() * 0.0007 + idx) * 1.0;
-      if (zombies.length) {
+      const zNear = zombies.length ? nearestZombieInRange(agent.group.position, 16) : null; // les gardes ne tirent qu'à 16 m
+      if (zNear) {
         agent.firing = true;
-        const z = zombies[0];
+        const z = zNear;
         agent.group.lookAt(z.mesh.position.x, 0, z.mesh.position.z);
         if (agent.cd <= 0) {
           agent.cd = Math.max(0.42, 1.05 - S.gunLv * 0.1);
@@ -5401,7 +5421,7 @@ function loop(now) {
 
   if (spawnQueue > 0) {
     spawnTimer -= dt;
-    if (spawnTimer <= 0) { spawnTimer = 0.4; spawnQueue--; spawnZombie(); }
+    if (spawnTimer <= 0) { spawnTimer = 1.6; const n = Math.min(2, spawnQueue); for (let i = 0; i < n; i++) { spawnQueue--; spawnZombie(); } } // arrivée par petits groupes : l'attaque s'étale et se regarde
   }
 
   S.plots.forEach(p => {
@@ -5616,19 +5636,23 @@ function loop(now) {
     } else if (data.kind === 'turret') {
       rt.cooldown -= dt;
       if (zombies.length && rt.cooldown <= 0 && data.state !== 'building') {
-        const z = zombies[0];
-        group.lookAt(z.mesh.position.x, group.position.y, z.mesh.position.z);
-        rt.cooldown = Math.max(0.32, 1.15 - S.turretLv * 0.15);
-        z.hp -= (10 + S.turretLv * 8) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
-        fireTracer(group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
+        const z = nearestZombieInRange(group.position, 26); // portée 26 m : on voit les zombies approcher avant les tirs
+        if (z) {
+          group.lookAt(z.mesh.position.x, group.position.y, z.mesh.position.z);
+          rt.cooldown = Math.max(0.32, 1.15 - S.turretLv * 0.15);
+          z.hp -= (10 + S.turretLv * 8) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
+          fireTracer(group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
+        }
       }
     } else if (data.kind === 'watchtower') {
       rt.cooldown -= dt;
       if (zombies.length && rt.cooldown <= 0 && data.state !== 'building') {
-        const z = zombies[0];
-        rt.cooldown = 0.9;
-        z.hp -= (6 + S.turretLv * 3) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
-        fireTracer(group.position.clone().add(new THREE.Vector3(0, 5.0, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfff2b0);
+        const z = nearestZombieInRange(group.position, 30); // la tour voit plus loin : 30 m
+        if (z) {
+          rt.cooldown = 0.9;
+          z.hp -= (6 + S.turretLv * 3) * towerMul * (1 + 0.2 * (bLevel(data) - 1));
+          fireTracer(group.position.clone().add(new THREE.Vector3(0, 5.0, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfff2b0);
+        }
       }
     } else if (data.kind === 'traps') {
       rt.cooldown -= dt;
@@ -5650,7 +5674,8 @@ function loop(now) {
   turrets.forEach(t => {
     t.cooldown -= dt;
     if (!zombies.length) return;
-    const z = zombies[0];
+    const z = nearestZombieInRange(t.g.position, 26); // portée 26 m, comme les mitrailleuses posées
+    if (!z) return;
     t.g.lookAt(z.mesh.position.x, t.g.position.y, z.mesh.position.z);
     if (t.cooldown <= 0) {
       t.cooldown = Math.max(0.28, 1.1 - S.turretLv * 0.15);
