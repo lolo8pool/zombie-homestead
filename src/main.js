@@ -35,6 +35,12 @@ const BUILD_COSTS = {
   campmil:      { gold: 200, scrap: 30, wood: 30, stone: 20, label: 'Camp militaire', icon: '🎖️', refundGold: 100, refundScrap: 12, refundWood: 12, refundStone: 8 },
   ecole:        { gold: 140, scrap: 15, wood: 25, label: 'École', icon: '📚', refundGold: 70, refundScrap: 6, refundWood: 10 },
   chasse:       { gold: 130, scrap: 10, wood: 30, label: 'Cabane de chasse', icon: '🏹', refundGold: 65, refundScrap: 4, refundWood: 12 },
+  fumoir:       { gold: 120, scrap: 15, wood: 20, label: 'Fumoir', icon: '🍢', refundGold: 60, refundScrap: 6, refundWood: 8 },
+  moulin:       { gold: 140, scrap: 15, wood: 25, label: 'Moulin', icon: '🌾', refundGold: 70, refundScrap: 6, refundWood: 10 },
+  couture:      { gold: 150, scrap: 15, wood: 25, label: 'Atelier de couture', icon: '🧵', refundGold: 75, refundScrap: 6, refundWood: 10 },
+  taverne:      { gold: 170, scrap: 20, wood: 30, label: 'Taverne', icon: '🍺', refundGold: 85, refundScrap: 8, refundWood: 12 },
+  puits:        { gold: 70,  scrap: 8,  wood: 0, stone: 10, label: 'Puits', icon: '🪣', refundGold: 35, refundScrap: 3, refundWood: 0, refundStone: 4 },
+  radio:        { gold: 180, scrap: 25, wood: 10, label: 'Tour radio', icon: '📻', refundGold: 90, refundScrap: 10, refundWood: 4 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -65,9 +71,10 @@ const ROLE_LABELS = {
   fisher:    '🎣 Pêcheur',
   gatherer:  '🧺 Cueilleur',
   herbalist: '🌿 Herboriste',
+  tailor:    '🧵 Couturier',
 };
 const ROLES = Object.keys(ROLE_LABELS);
-const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒', carrier: '⛏️', scieur: '🪚', macon: '🧱', logisticien: '📦', teacher: '🎓', hunter: '🏹', fisher: '🎣', gatherer: '🧺', herbalist: '🌿' };
+const ROLE_ICONS = { garden: '🌱', farm: '🐄', guard: '⚔️', baker: '🍞', builder: '🔨', architect: '📐', cook: '👨‍🍳', smith: '⚒️', merchant: '💰', healer: '⛑️', trainer: '🐕', lumberjack: '🪓', scavenger: '🎒', carrier: '⛏️', scieur: '🪚', macon: '🧱', logisticien: '📦', teacher: '🎓', hunter: '🏹', fisher: '🎣', gatherer: '🧺', herbalist: '🌿', tailor: '🧵' };
 
 function xpNext(sv) { return (sv.level || 1) * 40; }
 function gainXP(sv, amt) {
@@ -116,12 +123,15 @@ const PRODUCTS = {
   cuir:    { label: 'Cuir',    icon: '🧥', price: 15, food: 0 },
   baies:   { label: 'Baies',   icon: '🫐', price: 7,  food: 1 },
   champignons: { label: 'Champignons', icon: '🍄', price: 9, food: 1 },
+  farine:  { label: 'Farine',  icon: '🫙', price: 8,  food: 0 },
+  fume:    { label: 'Fumé maison', icon: '🍢', price: 26, food: 3 },
+  vetements: { label: 'Vêtements', icon: '👕', price: 24, food: 0 },
 };
 const ITEM_DEFS = {
   ...Object.fromEntries(Object.entries(CROPS).map(([k, v]) => [k, { label: v.label, icon: v.icon, price: v.price, food: v.food }])),
   ...PRODUCTS,
 };
-const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0, repas: 0, planches: 0, blocs: 0, cuir: 0, baies: 0, champignons: 0 });
+const defaultStock = () => ({ salades: 0, carottes: 4, tomates: 0, pdt: 0, mais: 2, ble: 0, orge: 0, courges: 0, oeufs: 0, laine: 0, lait: 0, viande: 0, pain: 0, fumier: 0, poisson: 0, repas: 0, planches: 0, blocs: 0, cuir: 0, baies: 0, champignons: 0, farine: 0, fume: 0, vetements: 0 });
 const defaultSeeds = () => ({ salades: 99, carottes: 2, tomates: 2, pdt: 2, mais: 2, ble: 3, orge: 3, courges: 1 });
 
 function foodPoints() {
@@ -255,7 +265,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'champ', 'traps'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -320,7 +330,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-23h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-23h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -359,20 +369,26 @@ app.innerHTML = `
     <div class="build-group" data-cat="utiles">
       <button class="build-item" data-build="market">🏪 Marché (120🪙, 20⚙️)</button>
       <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
+      <button class="build-item" data-build="fumoir">🍢 Fumoir (120🪙, 15⚙️, 20🪵)</button>
       <button class="build-item" data-build="cuisine">🍲 Cuisine (160🪙)</button>
       <button class="build-item" data-build="infirmary">⛑️ Infirmerie (170🪙)</button>
       <button class="build-item" data-build="chenil">🐕 Chenil (150🪙, 20⚙️, 15🪵)</button>
       <button class="build-item" data-build="ecole">📚 École (140🪙, 15⚙️, 25🪵)</button>
+      <button class="build-item" data-build="taverne">🍺 Taverne (170🪙, 20⚙️, 30🪵)</button>
+      <button class="build-item" data-build="radio">📻 Tour radio (180🪙, 25⚙️, 10🪵)</button>
     </div>
     <div class="build-group" data-cat="industrie">
       <button class="build-item" data-build="scierie">🪚 Scierie (150🪙, 20⚙️, 30🪵)</button>
+      <button class="build-item" data-build="moulin">🌾 Moulin (140🪙, 15⚙️, 25🪵)</button>
       <button class="build-item" data-build="atelier">🧱 Atelier de pierre (130🪙, 15⚙️, 15🪵)</button>
+      <button class="build-item" data-build="couture">🧵 Atelier de couture (150🪙, 15⚙️, 25🪵)</button>
       <button class="build-item" data-build="entrepot">📦 Entrepôt (160🪙, 20⚙️, 40🪵)</button>
     </div>
     <div class="build-group" data-cat="energie">
       <button class="build-item" data-build="reservoir">🛢️ Réservoir d'eau (90🪙, 10⚙️)</button>
       <button class="build-item" data-build="purificateur">💧 Purificateur (120🪙, 15⚙️)</button>
       <button class="build-item" data-build="recuperateur">🌧️ Récupérateur de pluie (60🪙, 5⚙️, 5🪵)</button>
+      <button class="build-item" data-build="puits">🪣 Puits (70🪙, 8⚙️, 10🪨)</button>
       <button class="build-item" data-build="solaire">☀️ Panneau solaire (100🪙, 15⚙️)</button>
       <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
       <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
@@ -530,7 +546,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-23h';
+const BUILD_TAG = 'v01/01-23h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -1667,7 +1683,7 @@ function createRoleColor(role) {
     builder: 0xd97b38, architect: 0x4a6fa5, cook: 0xf2f0e6, smith: 0xb8b0a4, merchant: 0xffd94d,
     healer: 0xff6b6b, trainer: 0xa678d8, lumberjack: 0x3f9e57, scavenger: 0x8a9a5b,
     carrier: 0x9a8f7a, scieur: 0xc98a4b, macon: 0xa8a29a, logisticien: 0x4f9da6,
-    teacher: 0x7a5fa0, hunter: 0x6b7c3f, fisher: 0x3e7ea6, gatherer: 0xc2a14d, herbalist: 0x4e9e62,
+    teacher: 0x7a5fa0, hunter: 0x6b7c3f, fisher: 0x3e7ea6, gatherer: 0xc2a14d, herbalist: 0x4e9e62, tailor: 0xd46a9e,
   };
   return colors[role] ?? 0x5da9ff;
 }
@@ -2455,7 +2471,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2715,6 +2731,122 @@ function buildCustomVisual(data) {
     const targetC = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 0.8 }));
     targetC.rotation.x = Math.PI / 2; targetC.position.set(1.65, 1.25, 0.9); g.add(targetC);
     const signH = emojiSign('🏹', 0.55); signH.position.set(0.7, 2.0, 1.45); g.add(signH);
+  } else if (data.kind === 'fumoir') {
+    // FUMOIR : cabane haute et étroite en bois fumé, cheminée qui dépasse, des
+    // pièces de viande et de poisson pendues sous l'auvent, enseigne 🍢.
+    const darkWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6e5136, roughness: 1 });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 1.4), darkWood);
+    box.position.y = 1.1; box.castShadow = true; g.add(box);
+    const rf = prismRoof(1.8, 0.7, 1.7, new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 1 }));
+    rf.position.y = 2.2; g.add(rf);
+    const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.8, 8), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0x9a938a, roughness: 1 }));
+    chim.position.set(0.3, 2.9, 0); chim.castShadow = true; g.add(chim);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 6), darkWood);
+    beam.rotation.z = Math.PI / 2; beam.position.set(0, 1.72, 0.95); g.add(beam);
+    const meatM = new THREE.MeshStandardMaterial({ color: 0xa84a3a, roughness: 0.75 });
+    const fishM = new THREE.MeshStandardMaterial({ color: 0xb9c9d4, roughness: 0.5, metalness: 0.3 });
+    [[-0.5, meatM], [0, fishM], [0.5, meatM]].forEach(([hx, hm]) => {
+      const piece = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.22, 3, 7), hm);
+      piece.position.set(hx, 1.48, 0.95); piece.castShadow = true; g.add(piece);
+    });
+    const signF = emojiSign('🍢', 0.55); signF.position.set(-0.95, 1.9, 0.6); signF.rotation.y = -0.5; g.add(signF);
+  } else if (data.kind === 'moulin') {
+    // MOULIN : tour en pierre légèrement conique, toit pointu, et les quatre
+    // grandes ailes en croix que tout le monde reconnaît, enseigne 🌾.
+    const towerM = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 3.1, 10), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xcfc4ae, roughness: 1 }));
+    towerM.position.y = 1.55; towerM.castShadow = true; g.add(towerM);
+    const capM2 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.0, 10), new THREE.MeshStandardMaterial({ color: 0x8a4a38, roughness: 0.95 }));
+    capM2.position.y = 3.6; capM2.castShadow = true; g.add(capM2);
+    const doorM = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.05, 0.06), new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 1 }));
+    doorM.position.set(0, 0.53, 1.08); g.add(doorM);
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.16, 9, 8), new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 0.9 }));
+    hub.position.set(0, 3.15, 1.0); g.add(hub);
+    const bladeM = new THREE.MeshStandardMaterial({ color: 0xe9e2cc, roughness: 0.85, side: THREE.DoubleSide });
+    const frameM = new THREE.MeshStandardMaterial({ color: 0x7d6248, roughness: 0.95 });
+    for (let i = 0; i < 4; i++) {
+      const blade = new THREE.Group();
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.9, 0.04), frameM); arm.position.y = 0.95; blade.add(arm);
+      const sail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.55, 0.02), bladeM); sail.position.set(0.28, 1.05, 0.02); blade.add(sail);
+      blade.position.set(0, 3.15, 1.02); blade.rotation.z = i * Math.PI / 2 + 0.4;
+      g.add(blade);
+    }
+    const signMo = emojiSign('🌾', 0.55); signMo.position.set(1.15, 1.7, 0.75); signMo.rotation.y = 0.6; g.add(signMo);
+  } else if (data.kind === 'couture') {
+    // ATELIER DE COUTURE : maisonnette claire, grande bobine de fil colorée devant,
+    // rouleaux de tissus aux couleurs vives, enseigne 🧵.
+    const wallC = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.95, 2.6), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xd9c9a8, roughness: 0.95 }));
+    wallC.position.y = 0.97; wallC.castShadow = true; g.add(wallC);
+    const rfC = prismRoof(3.5, 1.05, 3.0, new THREE.MeshStandardMaterial({ color: 0x7a4a56, roughness: 1 }));
+    rfC.position.y = 1.95; g.add(rfC);
+    const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.62, 12), new THREE.MeshStandardMaterial({ color: 0xc94f7c, roughness: 0.7 }));
+    spool.position.set(-1.15, 0.55, 1.15); spool.rotation.x = 0.25; spool.castShadow = true; g.add(spool);
+    const spoolT = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.07, 12), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa8814f, roughness: 0.9 }));
+    spoolT.position.set(-1.15, 0.90, 1.22); spoolT.rotation.x = 0.25; g.add(spoolT);
+    [0xd94f4f, 0x4f7dd9, 0x53a65a].forEach((c, i) => {
+      const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.95, 9), new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+      roll.position.set(0.75 + i * 0.30, 0.48, 1.32); roll.rotation.z = 0.12 * (i - 1); roll.castShadow = true; g.add(roll);
+    });
+    const signC = emojiSign('🧵', 0.55); signC.position.set(0.2, 2.15, 1.45); g.add(signC);
+  } else if (data.kind === 'taverne') {
+    // TAVERNE : bâtiment chaleureux, enseigne 🍺, tonneaux, table et tabourets
+    // dehors pour les soirées du village, guirlande de petits drapeaux.
+    const wallT = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.1, 3.1), new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa8793f, roughness: 0.95 }));
+    wallT.position.y = 1.05; wallT.castShadow = true; g.add(wallT);
+    const rfT = prismRoof(4.3, 1.15, 3.5, new THREE.MeshStandardMaterial({ color: 0x6e4630, roughness: 1 }));
+    rfT.position.y = 2.1; g.add(rfT);
+    const winT = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.05), new THREE.MeshStandardMaterial({ color: 0xffca7a, emissive: 0xa86a1d, emissiveIntensity: 0.55, roughness: 0.3 }));
+    winT.position.set(-1.1, 1.25, 1.56); g.add(winT);
+    const winT2 = winT.clone(); winT2.position.x = 1.1; g.add(winT2);
+    const barrelM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 });
+    [[-1.7, 1.95], [-1.25, 2.05], [1.75, 1.9]].forEach(([bx, bz]) => {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.72, 11), barrelM);
+      bar.position.set(bx, 0.36, bz); bar.castShadow = true; g.add(bar);
+    });
+    const tableT = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 12), barrelM);
+    tableT.position.set(0.4, 0.72, 2.15); tableT.castShadow = true; g.add(tableT);
+    const legT = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 8), barrelM);
+    legT.position.set(0.4, 0.36, 2.15); g.add(legT);
+    const flagCols = [0xc94f42, 0xe8b93b, 0x4f8ac9, 0x53a65a];
+    for (let i = 0; i < 5; i++) {
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.15, 0.02), new THREE.MeshStandardMaterial({ color: flagCols[i % 4], roughness: 0.8 }));
+      fl.position.set(-1.5 + i * 0.75, 2.62 - Math.sin(i / 4 * Math.PI) * 0.18, 1.75); fl.rotation.x = 0.25; g.add(fl);
+    }
+    const signT = emojiSign('🍺', 0.6); signT.position.set(0, 2.35, 1.7); g.add(signT);
+  } else if (data.kind === 'puits') {
+    // PUITS : margelle de pierres rondes, deux montants, petit toit, seau pendu
+    // à sa corde — l'eau de secours du village, enseigne 🪣.
+    const ringM = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xa39a8b, roughness: 1 });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.62, 12, 1, true), ringM);
+    ring.position.y = 0.31; ring.castShadow = true; g.add(ring);
+    const waterP = new THREE.Mesh(new THREE.CircleGeometry(0.58, 12), new THREE.MeshStandardMaterial({ color: 0x2e5d7d, roughness: 0.15 }));
+    waterP.rotation.x = -Math.PI / 2; waterP.position.y = 0.42; g.add(waterP);
+    const postM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d6248, roughness: 0.95 });
+    [-0.55, 0.55].forEach(px => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 7), postM); p.position.set(px, 0.95, 0); p.castShadow = true; g.add(p); });
+    const rfP = prismRoof(1.5, 0.45, 1.1, new THREE.MeshStandardMaterial({ color: 0x8a4a38, roughness: 1 }));
+    rfP.position.y = 1.72; g.add(rfP);
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 5), new THREE.MeshStandardMaterial({ color: 0xcbb489, roughness: 1 }));
+    rope.position.set(0, 1.28, 0); g.add(rope);
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.2, 9), postM);
+    bucket.position.set(0, 0.95, 0); bucket.castShadow = true; g.add(bucket);
+    const signP = emojiSign('🪣', 0.5); signP.position.set(0.95, 1.15, 0.3); signP.rotation.y = 0.7; g.add(signP);
+  } else if (data.kind === 'radio') {
+    // TOUR RADIO : mât treillis haut et fin, antennes en croix, petite parabole,
+    // cabine technique au pied, voyant rouge au sommet, enseigne 📻.
+    const mastM = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.65, roughness: 0.4 });
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 5.6, 7), mastM);
+    mast.position.y = 2.8; mast.castShadow = true; g.add(mast);
+    [2.2, 3.4, 4.6].forEach((hy, i) => {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1 - i * 0.22, 6), mastM);
+      bar.rotation.z = Math.PI / 2; bar.position.y = hy; g.add(bar);
+      const bar2 = bar.clone(); bar2.rotation.z = 0; bar2.rotation.x = Math.PI / 2; g.add(bar2);
+    });
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 3.2), new THREE.MeshStandardMaterial({ color: 0xd8dce2, metalness: 0.4, roughness: 0.35, side: THREE.DoubleSide }));
+    dish.position.set(0.35, 1.9, 0.2); dish.rotation.set(0.7, 0.5, 0); g.add(dish);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.9), new THREE.MeshStandardMaterial({ color: 0x707880, metalness: 0.3, roughness: 0.6 }));
+    cab.position.set(-0.75, 0.48, 0.35); cab.castShadow = true; g.add(cab);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 7), new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xc2170f, emissiveIntensity: 1.4 }));
+    beacon.position.y = 5.68; g.add(beacon);
+    const signR = emojiSign('📻', 0.5); signR.position.set(0.8, 1.0, 0.55); signR.rotation.y = 0.6; g.add(signR);
   } else if (data.kind === 'champ') {
     // GRAND CHAMP : vaste pâture clôturée (9,6 × 7,2 m) pour les gros animaux —
     // râtelier à foin, abreuvoir, abri ouvert, bottes de foin, enseigne 🐴 au portail.
@@ -3411,7 +3543,7 @@ function maybeArrival() {
   // tranche de 3 lits libres (18 lits et 9 habitants = 9 lits libres → jusqu'à 5 par
   // jour). Avant : 1 ou 2 par jour maximum — le village grandissait bien plus vite
   // que ses habitants (Laurent : « j'ai 18 lits et seulement 9 habitants, pourquoi ? »).
-  const maxToday = 2 + Math.floor(freeBeds / 3);
+  const maxToday = 2 + Math.floor(freeBeds / 3) + (hasBuilding('radio') ? 1 : 0); // 📻 la Tour radio attire un visiteur de plus par jour
   if ((S.arrivalsToday || 0) >= maxToday) return false;
   if (foodPoints() < 10 || avgMorale() < 50) return false;
   const free = ARRIVAL_NAMES.filter(n => !S.survivors.some(sv => sv.name === n));
@@ -3452,8 +3584,17 @@ function rollDailyPopulation() {
   // tomber amoureux et former un couple. Seuls les couples ont des bébés — c'est la
   // vie du village qui fait grandir la population, en plus des arrivées.
   const adultsNow = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+  // 🍺 TAVERNE : la soirée d'hier a remonté le moral de tout le monde (et vidé un
+  // peu le Grenier) — et c'est là que les couples se forment le plus facilement.
+  const hasTavern = hasBuilding('taverne');
+  if (hasTavern && adultsNow.length) {
+    adultsNow.forEach(sv => { sv.morale = Math.min(100, (sv.morale ?? 75) + 6); });
+    consumeFoodPoint(); consumeFoodPoint();
+    if ((S.stock.orge || 0) > 0) S.stock.orge -= 1;
+    addLog('Village', '🍺 Soirée à la Taverne : le moral du village remonte (+6 pour tous) — on a mangé et bu un peu du Grenier.');
+  }
   const singles = adultsNow.filter(sv => !sv.partnerId);
-  if (singles.length >= 2 && Math.random() < 0.5) {
+  if (singles.length >= 2 && Math.random() < (hasTavern ? 0.8 : 0.5)) {
     const a = singles[Math.floor(Math.random() * singles.length)];
     const others = singles.filter(sv => sv.id !== a.id);
     const b = others[Math.floor(Math.random() * others.length)];
@@ -3506,7 +3647,7 @@ function ensureWorkforce() {
     if (!pick) return;
     pick.role = role;
     changed = true;
-    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte', carrier: 'Carrier', scieur: 'Scieur', macon: 'Maçon', logisticien: 'Logisticien', teacher: 'Enseignant', hunter: 'Chasseur', fisher: 'Pêcheur', gatherer: 'Cueilleur', herbalist: 'Herboriste' }[role] || role;
+    const roleName = { lumberjack: 'Bûcheron', scavenger: 'Ferrailleur', builder: 'Constructeur', merchant: 'Marchand', architect: 'Architecte', carrier: 'Carrier', scieur: 'Scieur', macon: 'Maçon', logisticien: 'Logisticien', teacher: 'Enseignant', hunter: 'Chasseur', fisher: 'Pêcheur', gatherer: 'Cueilleur', herbalist: 'Herboriste', tailor: 'Couturier' }[role] || role;
     addLog('Village', `${label} ${pick.name} devient ${roleName} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
   };
   fillRole('lumberjack', '🪓', 'le village manquait de bois');
@@ -3528,6 +3669,7 @@ function ensureWorkforce() {
   if (adults.length >= 6) fillRole('fisher', '🎣', 'personne ne pêchait dans la rivière, pourtant pleine de poissons');
   if (adults.length >= 7) fillRole('gatherer', '🧺', 'personne ne cueillait les baies et les champignons en lisière de forêt');
   if (hasBuilding('infirmary') && adults.length >= 9) fillRole('herbalist', '🌿', 'ses remèdes rendent les soins de l\'Infirmerie 50 % plus efficaces');
+  if (hasBuilding('couture')) fillRole('tailor', '🧵', 'l\'Atelier de couture attendait son Couturier pour transformer la laine en vêtements');
   if (changed) { buildSurvivors(); save(); }
 }
 
@@ -4003,6 +4145,8 @@ function tickWaterEnergy() {
 
   // Sources d'eau : puisage à la rivière (continu) + récupérateurs de pluie.
   S.water.brute = Math.min(wCap, S.water.brute + 0.06);
+  const puitsN = powerUnits('puits'); // 🪣 les Puits puisent la nappe souterraine, même sans pluie
+  if (puitsN > 0) S.water.brute = Math.min(wCap, S.water.brute + 0.05 * puitsN);
   const recups = powerUnits('recuperateur');
   if (recups > 0) S.water.brute = Math.min(wCap, S.water.brute + (S.weather === 'Pluie' ? 0.15 : 0.012) * recups);
 
@@ -4528,7 +4672,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse') ? 3.4 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir') ? 3.4 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -4604,7 +4748,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse') ? 3.0 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture') ? 3.0 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -4684,7 +4828,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       else if (ud.kind === 'plot' || ud.kind === 'turret') movingRef = { kind: ud.kind, idx: ud.idx ?? ud.extra?.idx ?? 0 };
       else movingRef = { kind: ud.kind };
       const customKind = movingRef.kind === 'custom' ? S.customBuildings.find(b => b.id === movingRef.id)?.kind : null;
-      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : (movingRef.kind === 'scierie' || customKind === 'scierie' || movingRef.kind === 'entrepot' || customKind === 'entrepot' || movingRef.kind === 'campmil' || customKind === 'campmil' || movingRef.kind === 'ecole' || customKind === 'ecole') ? 3.6 : (movingRef.kind === 'atelier' || customKind === 'atelier' || movingRef.kind === 'chasse' || customKind === 'chasse') ? 3.0 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
+      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : (movingRef.kind === 'scierie' || customKind === 'scierie' || movingRef.kind === 'entrepot' || customKind === 'entrepot' || movingRef.kind === 'campmil' || customKind === 'campmil' || movingRef.kind === 'ecole' || customKind === 'ecole') ? 3.6 : (movingRef.kind === 'atelier' || customKind === 'atelier' || movingRef.kind === 'chasse' || customKind === 'chasse' || movingRef.kind === 'fumoir' || customKind === 'fumoir' || movingRef.kind === 'moulin' || customKind === 'moulin' || movingRef.kind === 'couture' || customKind === 'couture' || movingRef.kind === 'taverne' || customKind === 'taverne') ? 3.0 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
       ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
       ghostMesh.visible = true;
       const label = movingRef.kind === 'custom' ? (BUILD_COSTS[customKind]?.label || 'Bâtiment') : MOVABLE_LABELS[movingRef.kind];
@@ -5091,6 +5235,18 @@ function openInspector(d) {
       desc.textContent = `Les enfants du village y sont formés par un Enseignant : scolarisés au moins 2 jours, ils deviennent adultes directement au NIVEAU 2. Enfants en âge d'y aller : ${kids.length}${kids.length ? ` (${kids.map(k => `${k.name} : ${k.schoolDays || 0} j d'école`).join(', ')})` : ''}${hasTeacher ? ' • L\'Enseignant fait classe devant l\'école.' : ' • ⚠️ Aucun Enseignant assigné (il sera nommé tout seul au prochain matin).'}`;
     } else if (b.kind === 'chasse') {
       desc.textContent = `Le Chasseur du village y prépare ses expéditions : il part traquer le gibier en forêt et rapporte Viande 🍖 et Cuir 🧥 (vendu 15🪙) plus vite et en plus grande quantité. Attention, la chasse blesse parfois…${S.survivors.some(sv => sv.role === 'hunter' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Chasseur assigné (il sera nommé tout seul au prochain matin).'}`;
+    } else if (b.kind === 'fumoir') {
+      desc.textContent = `On y fume la viande et le poisson du village : 1 🍖 Viande ou 1 🐟 Poisson → 1 🍢 Fumé maison (nourriture riche, vendue 26🪙). Fumés au Grenier : ${S.stock.fume || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? ' • Un Cuisinier fait tourner le fumoir 3× plus vite.' : ''}`;
+    } else if (b.kind === 'moulin') {
+      desc.textContent = `Les ailes du moulin moulent le blé du village : 2 🌾 Blé → 1 🫙 Farine. Et ta Boulangerie préfère la farine : 2 🫙 Farine → 3 🍞 Pains (au lieu de 3 blés pour 2 pains) ! Farine au Grenier : ${S.stock.farine || 0}${S.survivors.some(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte')) ? ' • Un Boulanger fait tourner le moulin 3× plus vite.' : ''}`;
+    } else if (b.kind === 'couture') {
+      desc.textContent = `On y transforme la laine des moutons en vêtements : 2 🧶 Laine → 1 👕 Vêtements (vendus 24🪙). Vêtements au Grenier : ${S.stock.vetements || 0}${S.survivors.some(sv => sv.role === 'tailor' && (!sv.stage || sv.stage === 'adulte')) ? ' • Un Couturier coud 3× plus vite.' : ' • ⚠️ Aucun Couturier assigné (il sera nommé tout seul au prochain matin).'}`;
+    } else if (b.kind === 'taverne') {
+      desc.textContent = `Le cœur social du village ! Chaque soir, les habitants s'y retrouvent : moral en hausse pour tout le monde, et les couples s'y forment beaucoup plus facilement 💕. La taverne consomme un peu de nourriture et d'orge (la bière !) chaque jour.`;
+    } else if (b.kind === 'puits') {
+      desc.textContent = `Un puits d'eau souterraine : il alimente le village en eau brute en continu, même sans pluie et sans aller à la rivière. Idéal en secours les jours secs. Pense au Purificateur pour la rendre potable.`;
+    } else if (b.kind === 'radio') {
+      desc.textContent = `La tour capte les appels des survivants des environs : les visiteurs frappent à ta porte plus souvent (+1 visiteur par jour) et plus vite (toutes les ~25 s au lieu de 45 s). C'est aussi le premier pas vers le commerce entre villages…`;
     } else if (b.kind === 'cuisine') {
       desc.textContent = `Un Cuisinier y prépare des repas : 1 🍖 Viande + 1 🥕 Carotte → 1 🍲 Repas (mangé en priorité, gros bonus de moral). Repas prêts : ${S.stock.repas || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Cuisinier assigné !'}`;
     } else if (b.kind === 'infirmary') {
@@ -5866,10 +6022,10 @@ function updateSurvivorsAI(dt) {
         }
       }
       }
-    } else if (role === 'scieur' || role === 'macon' || role === 'logisticien') {
+    } else if (role === 'scieur' || role === 'macon' || role === 'logisticien' || role === 'tailor') {
       // Métiers d'atelier : ils travaillent à leur bâtiment (la production tourne dans
       // le tick du bâtiment), postés juste devant, en posture de travail.
-      const kindFor = { scieur: 'scierie', macon: 'atelier', logisticien: 'entrepot' }[role];
+      const kindFor = { scieur: 'scierie', macon: 'atelier', logisticien: 'entrepot', tailor: 'couture' }[role];
       const b = S.customBuildings.find(x => x.kind === kindFor && x.state !== 'building');
       if (b) {
         if (moveAgentToward(agent, b.x + 1.7, b.z + 1.7, 2.6 * lvlMul, dt)) agent.working = 'chop';
@@ -6051,7 +6207,7 @@ function loop(now) {
   // Les visiteurs peuvent se présenter EN COURS de journée (pas seulement au changement
   // de jour) : un essai toutes les ~45 s, maybeArrival applique ses propres conditions.
   arrivalAcc += dt;
-  if (arrivalAcc >= 45) { arrivalAcc = 0; maybeArrival(); }
+  if (arrivalAcc >= (hasBuilding('radio') ? 25 : 45)) { arrivalAcc = 0; maybeArrival(); }
 
   // CHANTIERS : les bâtiments se construisent sous les yeux du joueur — le bâtiment grandit,
   // un échafaudage l'entoure, et un Constructeur qui martèle dessus fait avancer le chantier ×3.
@@ -6224,15 +6380,61 @@ function loop(now) {
       }
     } else if (data.kind === 'bakery') {
       const bakers = S.survivors.filter(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
-      if ((S.stock.ble || 0) >= 3 && !movePaused && data.state !== 'building') {
+      const useFarine = (S.stock.farine || 0) >= 2; // avec un Moulin, la Boulangerie préfère la farine : meilleur rendement
+      if ((useFarine || (S.stock.ble || 0) >= 3) && !movePaused && data.state !== 'building') {
         data.progress = (data.progress || 0) + dt / ((bakers.length ? 7 : 20) / ((S.village?.four ? 2 : 1) * (1 + 0.25 * (bLevel(data) - 1))));
         if (data.progress >= 1) {
           data.progress = 0;
-          S.stock.ble -= 3;
-          S.stock.pain = (S.stock.pain || 0) + 2;
+          if (useFarine) { S.stock.farine -= 2; S.stock.pain = (S.stock.pain || 0) + 3; addLog('Boulangerie', 'Fournée terminée : 2 🫙 Farine → 3 🍞 Pain au Grenier (le Moulin rend la boulangerie plus rentable)'); }
+          else { S.stock.ble -= 3; S.stock.pain = (S.stock.pain || 0) + 2; addLog('Boulangerie', 'Fournée terminée : 3 🌾 Blé → 2 🍞 Pain au Grenier'); }
           bakers.forEach(b => gainXP(b, 3));
           save();
-          addLog('Boulangerie', 'Fournée terminée : 3 🌾 Blé → 2 🍞 Pain au Grenier');
+        }
+      } else {
+        data.progress = 0;
+      }
+    } else if (data.kind === 'fumoir') {
+      const cooks = S.survivors.filter(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+      const src = (S.stock.viande || 0) >= 1 ? 'viande' : ((S.stock.poisson || 0) >= 1 ? 'poisson' : null);
+      if (src && !movePaused && data.state !== 'building') {
+        data.progress = (data.progress || 0) + dt / ((cooks.length ? 9 : 24) / (1 + 0.25 * (bLevel(data) - 1)));
+        if (data.progress >= 1) {
+          data.progress = 0;
+          S.stock[src] -= 1;
+          S.stock.fume = (S.stock.fume || 0) + 1;
+          cooks.forEach(c2 => gainXP(c2, 3));
+          save();
+          addLog('Fumoir', `🍢 Fumage terminé : 1 ${src === 'viande' ? '🍖 Viande' : '🐟 Poisson'} → 1 Fumé maison au Grenier (vendu 26🪙)`);
+        }
+      } else {
+        data.progress = 0;
+      }
+    } else if (data.kind === 'moulin') {
+      const bakers = S.survivors.filter(sv => sv.role === 'baker' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+      if ((S.stock.ble || 0) >= 2 && !movePaused && data.state !== 'building') {
+        data.progress = (data.progress || 0) + dt / ((bakers.length ? 8 : 22) / (1 + 0.25 * (bLevel(data) - 1)));
+        if (data.progress >= 1) {
+          data.progress = 0;
+          S.stock.ble -= 2;
+          S.stock.farine = (S.stock.farine || 0) + 1;
+          bakers.forEach(b => gainXP(b, 3));
+          save();
+          addLog('Moulin', '🌾 Mouture terminée : 2 Blé → 1 🫙 Farine au Grenier');
+        }
+      } else {
+        data.progress = 0;
+      }
+    } else if (data.kind === 'couture') {
+      const tailors = S.survivors.filter(sv => sv.role === 'tailor' && (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+      if ((S.stock.laine || 0) >= 2 && !movePaused && data.state !== 'building') {
+        data.progress = (data.progress || 0) + dt / ((tailors.length ? 9 : 24) / (1 + 0.25 * (bLevel(data) - 1)));
+        if (data.progress >= 1) {
+          data.progress = 0;
+          S.stock.laine -= 2;
+          S.stock.vetements = (S.stock.vetements || 0) + 1;
+          tailors.forEach(t2 => gainXP(t2, 3));
+          save();
+          addLog('Couture', '🧵 Vêtement cousu : 2 🧶 Laine → 1 👕 Vêtements au Grenier (vendus 24🪙)');
         }
       } else {
         data.progress = 0;
