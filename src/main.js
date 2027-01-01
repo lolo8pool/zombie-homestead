@@ -24,6 +24,12 @@ const BUILD_COSTS = {
   watchtower: { gold: 130, scrap: 25, wood: 30, label: 'Tour de guet', refundGold: 65, refundScrap: 10, refundWood: 12 },
   traps:      { gold: 40,  scrap: 8,  wood: 6,  label: 'Pièges',       refundGold: 20, refundScrap: 3, refundWood: 2 },
   spotlight:  { gold: 110, scrap: 20, wood: 5,  label: 'Projecteur',   refundGold: 55, refundScrap: 8, refundWood: 2 },
+  reservoir:    { gold: 90,  scrap: 10, wood: 0,  label: 'Réservoir d\'eau', refundGold: 45, refundScrap: 4 },
+  purificateur: { gold: 120, scrap: 15, wood: 0,  label: 'Purificateur',    refundGold: 60, refundScrap: 6 },
+  recuperateur: { gold: 60,  scrap: 5,  wood: 5,  label: 'Récupérateur de pluie', refundGold: 30, refundScrap: 2, refundWood: 2 },
+  solaire:      { gold: 100, scrap: 15, wood: 0,  label: 'Panneau solaire', refundGold: 50, refundScrap: 6 },
+  eolienne:     { gold: 140, scrap: 20, wood: 10, label: 'Éolienne',        refundGold: 70, refundScrap: 8, refundWood: 4 },
+  batterie:     { gold: 80,  scrap: 20, wood: 0,  label: 'Batterie',        refundGold: 40, refundScrap: 8 },
 };
 
 const ROLE_LABELS = {
@@ -124,6 +130,8 @@ app.innerHTML = `
       <div class="pill">🥕 <span id="food">3</span></div>
       <div class="pill">⚙️ <span id="scrap">15</span></div>
       <div class="pill">🪵 <span id="wood">0</span></div>
+      <div class="pill">💧 <span id="waterPot">0</span></div>
+      <div class="pill">⚡ <span id="energy">0</span></div>
       <div class="pill">❤️ <span id="hp">100</span>/100</div>
       <div class="pill">🛡️ <span id="def">100</span></div>
       <div class="pill">📅 Jour <span id="day">1</span></div>
@@ -149,6 +157,7 @@ app.innerHTML = `
     <button class="tab" data-focus="grenier">🧺 Grenier</button>
     <button class="tab" data-focus="team">👥 Habitants</button>
     <button class="tab" data-focus="village">🏡 Village</button>
+    <button class="tab" data-focus="water">💧 Eau & Énergie</button>
   </div>
 
   <!-- Palette Mode Création -->
@@ -164,6 +173,12 @@ app.innerHTML = `
     <button class="build-item" data-build="watchtower">🗼 Tour de guet (130🪙, 25⚙️, 30🪵)</button>
     <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️, 6🪵)</button>
     <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️, 5🪵)</button>
+    <button class="build-item" data-build="reservoir">🛢️ Réservoir d'eau (90🪙, 10⚙️)</button>
+    <button class="build-item" data-build="purificateur">💧 Purificateur (120🪙, 15⚙️)</button>
+    <button class="build-item" data-build="recuperateur">🌧️ Récupérateur de pluie (60🪙, 5⚙️, 5🪵)</button>
+    <button class="build-item" data-build="solaire">☀️ Panneau solaire (100🪙, 15⚙️)</button>
+    <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
+    <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -271,7 +286,8 @@ const defaultState = () => ({
   customBuildings: [],
   pendingArrival: null, lastArrivalDay: 0,
   dogs: [], palissade: { level: 1 }, dogsHungry: false,
-  wood: 20, village: {}, quests: null
+  wood: 20, village: {}, quests: null,
+  water: { brute: 15, potable: 20 }, energy: { stock: 20 }, energyNet: 0, weather: 'Soleil', weatherDay: 0, thirst: false
 });
 
 let S;
@@ -302,6 +318,12 @@ try {
   if (!S.village || typeof S.village !== 'object') S.village = {};
   if (S.quests === undefined) S.quests = null;
   S.customBuildings.forEach(b => { if (!b.level) b.level = 1; });
+  if (!S.water || typeof S.water.brute !== 'number') S.water = { brute: 15, potable: 20 };
+  if (!S.energy || typeof S.energy.stock !== 'number') S.energy = { stock: 20 };
+  if (S.energyNet === undefined) S.energyNet = 0;
+  if (!S.weather) S.weather = 'Soleil';
+  if (!S.weatherDay) S.weatherDay = 0;
+  if (S.thirst === undefined) S.thirst = false;
 } catch {
   S = defaultState();
 }
@@ -368,8 +390,24 @@ scene.add(campGround);
 // Forêt autour du camp : les Bûcherons y coupent du bois (Étape 5).
 const TREE_SPOTS = [
   { x: -15, z: -8 }, { x: -17, z: 3 }, { x: -14, z: 11 }, { x: 14, z: -9 }, { x: 17, z: -2 },
-  { x: 15, z: 10 }, { x: -9, z: -14 }, { x: 8, z: -15 }, { x: 0, z: 17 }, { x: -11, z: 14 },
+  { x: 15, z: 10 }, { x: -9, z: -12.2 }, { x: 8, z: -12.2 }, { x: 0, z: 17 }, { x: -11, z: 14 },
 ];
+// La rivière derrière le camp (au nord) : source d'eau brute à purifier (Étape 6).
+const river = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 5.5),
+  new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.88 })
+);
+river.rotation.x = -Math.PI / 2;
+river.position.set(0, 0.02, -15.5);
+scene.add(river);
+const riverBank = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 1.2),
+  new THREE.MeshStandardMaterial({ color: 0x8a7a56, roughness: 1 })
+);
+riverBank.rotation.x = -Math.PI / 2;
+riverBank.position.set(0, 0.015, -12.4);
+scene.add(riverBank);
+
 TREE_SPOTS.forEach((sp, i) => {
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.3, 7), new THREE.MeshStandardMaterial({ color: 0x5c4630, roughness: 1 }));
@@ -915,7 +953,7 @@ function buildCustomVisual(data) {
   const g = new THREE.Group();
   g.position.set(data.x, 0, data.z);
   g.rotation.y = data.rotY || 0;
-  let plant = null, light = null;
+  let plant = null, light = null, blades = null;
 
   if (data.kind === 'plot') {
     const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
@@ -1023,11 +1061,61 @@ function buildCustomVisual(data) {
     lamp.position.y = 3.4;
     g.add(pole, head, lamp);
     light = lamp;
+  } else if (data.kind === 'reservoir') {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.3, 14), new THREE.MeshStandardMaterial({ color: 0x7d94a6, metalness: 0.4, roughness: 0.5 }));
+    tank.position.y = 1.15; tank.castShadow = true;
+    const topT = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.5, 14), new THREE.MeshStandardMaterial({ color: 0x54687a }));
+    topT.position.y = 2.55;
+    g.add(tank, topT);
+  } else if (data.kind === 'purificateur') {
+    const bodyP = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 1.4), new THREE.MeshStandardMaterial({ color: 0xdde4e8, roughness: 0.6 }));
+    bodyP.position.y = 0.6; bodyP.castShadow = true;
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x2e6da4, metalness: 0.5, roughness: 0.4 });
+    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 8), pipeMat);
+    pipe1.rotation.z = Math.PI / 2; pipe1.position.set(0, 1.35, -0.4);
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshStandardMaterial({ color: 0x3f9fd8, emissive: 0x1a5f8c, emissiveIntensity: 0.6 }));
+    drop.position.set(0, 1.75, 0.3); drop.scale.y = 1.3;
+    g.add(bodyP, pipe1, drop);
+  } else if (data.kind === 'recuperateur') {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0x2e6da4, roughness: 0.7 }));
+    barrel.position.y = 0.55; barrel.castShadow = true;
+    const funnel = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x9db8c6, side: THREE.DoubleSide }));
+    funnel.rotation.x = Math.PI; funnel.position.y = 1.35;
+    g.add(barrel, funnel);
+  } else if (data.kind === 'solaire') {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.18), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.5 }));
+    frame.position.y = 0.5;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.6), new THREE.MeshStandardMaterial({ color: 0x1d3f6e, metalness: 0.7, roughness: 0.25 }));
+    panel.position.y = 1.15; panel.rotation.x = -0.5; panel.castShadow = true;
+    g.add(frame, panel);
+  } else if (data.kind === 'eolienne') {
+    const poleW = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 5.2, 8), new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.5, metalness: 0.3 }));
+    poleW.position.y = 2.6; poleW.castShadow = true;
+    g.add(poleW);
+    const hub = new THREE.Group();
+    hub.position.set(0, 5.2, 0.25);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.4 });
+    for (let bi = 0; bi < 3; bi++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.05), bladeMat);
+      blade.position.y = 0.75;
+      const holder = new THREE.Group();
+      holder.rotation.z = (bi / 3) * Math.PI * 2;
+      holder.add(blade);
+      hub.add(holder);
+    }
+    g.add(hub);
+    blades = hub;
+  } else if (data.kind === 'batterie') {
+    const boxBat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x2c3136, roughness: 0.6, metalness: 0.3 }));
+    boxBat.position.y = 0.55; boxBat.castShadow = true;
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.22, 0.92), new THREE.MeshStandardMaterial({ color: 0x53d769, emissive: 0x1d7a2e, emissiveIntensity: 0.7 }));
+    strip.position.y = 0.95;
+    g.add(boxBat, strip);
   }
 
   scene.add(g);
   tag(g, 'custom', { id: data.id });
-  customRuntime.set(data.id, { data, group: g, plant, light, cooldown: 0 });
+  customRuntime.set(data.id, { data, group: g, plant, light, blades, cooldown: 0 });
 }
 
 function rebuildCustomBuildings() {
@@ -1217,10 +1305,12 @@ function rollDailyPopulation() {
   maybeArrival();
   dailyDogCare();
   rollDailyQuests();
+  rollWeather();
   save();
 }
 
 function tickNeeds() {
+  tickWaterEnergy();
   const adults = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
   const variety = Object.entries(S.stock).filter(([k, q]) => q > 0 && (ITEM_DEFS[k]?.food || 0) > 0).length;
 
@@ -1240,7 +1330,9 @@ function tickNeeds() {
     } else if (sv.hunger < 55 && (sv.health ?? 100) < 100) {
       sv.health = Math.min(100, sv.health + 0.12);
     }
+    if (S.thirst) sv.health = Math.max(0, (sv.health ?? 100) - 0.25);
     let target = 62 + Math.min(24, variety * 4);
+    if (S.thirst) target -= 20;
     if (sv.hunger > 80) target -= 25; else if (sv.hunger > 60) target -= 10;
     if ((sv.health ?? 100) < 40) target -= 15;
     const m = sv.morale ?? 75;
@@ -1373,6 +1465,8 @@ function bestLevel(kind) { return S.customBuildings.filter(b => b.kind === kind)
 function growthMul() {
   let m = S.village?.arrosage ? 1.25 : 1;
   if (isNightReal() && !S.village?.serre) m *= 0.5; // la nuit réelle, ça pousse moitié moins vite (sauf avec la Serre)
+  if (S.weather === 'Pluie') m *= 1.15; // la pluie arrose les cultures
+  if ((S.water?.brute || 0) + (S.water?.potable || 0) <= 0) m *= 0.25; // plus d'eau du tout : les cultures souffrent
   return m;
 }
 
@@ -1459,6 +1553,109 @@ function openVillageInspector() {
       };
       row.appendChild(b);
     }
+    acts.appendChild(row);
+  });
+}
+
+// ================= EAU & ÉNERGIE (Étape 6) =================
+const WEATHERS = [
+  { name: 'Soleil',  icon: '☀️', w: 0.40 },
+  { name: 'Nuageux', icon: '☁️', w: 0.25 },
+  { name: 'Pluie',   icon: '🌧️', w: 0.20 },
+  { name: 'Vent',    icon: '🌬️', w: 0.15 },
+];
+function weatherIcon() { return (WEATHERS.find(w => w.name === S.weather) || WEATHERS[0]).icon; }
+function rollWeather() {
+  let r = Math.random(), acc = 0;
+  for (const w of WEATHERS) { acc += w.w; if (r <= acc) { S.weather = w.name; break; } }
+  S.weatherDay = S.day;
+  addLog('Météo', `${weatherIcon()} Météo du Jour ${S.day} : ${S.weather}${S.weather === 'Pluie' ? ' — les récupérateurs se remplissent et les cultures boivent toutes seules !' : S.weather === 'Vent' ? ' — les éoliennes tournent à plein !' : ''}`);
+}
+function waterCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'reservoir').length; }
+function energyCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'batterie').length; }
+function powerUnits(kind) { return S.customBuildings.filter(b => b.kind === kind).reduce((t, b) => t + 1 + 0.2 * ((b.level || 1) - 1), 0); }
+
+let thirstAlertT = 0, powerAlertT = 0;
+function tickWaterEnergy() {
+  if (!S.water) S.water = { brute: 15, potable: 20 };
+  if (!S.energy) S.energy = { stock: 20 };
+  const wCap = waterCap(), eCap = energyCap();
+
+  // Sources d'eau : puisage à la rivière (continu) + récupérateurs de pluie.
+  S.water.brute = Math.min(wCap, S.water.brute + 0.06);
+  const recups = powerUnits('recuperateur');
+  if (recups > 0) S.water.brute = Math.min(wCap, S.water.brute + (S.weather === 'Pluie' ? 0.15 : 0.012) * recups);
+
+  // Purification : eau brute → eau potable.
+  const purif = powerUnits('purificateur');
+  if (purif > 0) {
+    S._purifT = (S._purifT || 0) + 0.25 * purif;
+    while (S._purifT >= 1) {
+      S._purifT -= 1;
+      if (S.water.brute >= 1 && S.water.potable < wCap) { S.water.brute -= 1; S.water.potable += 1; }
+      else { S._purifT = 0; break; }
+    }
+  }
+
+  // Consommation d'eau potable : les habitants boivent.
+  const nb = S.survivors.length;
+  const drink = 0.006 * nb;
+  if (S.water.potable >= drink) { S.water.potable -= drink; S.thirst = false; }
+  else {
+    S.water.potable = 0;
+    S.thirst = true;
+    thirstAlertT++;
+    if (thirstAlertT >= 60) { thirstAlertT = 0; addLog('Eau', '⚠️ Plus d\'eau potable ! Les habitants ont soif (santé et moral en baisse). Construis un Purificateur et puise à la rivière.'); }
+  }
+
+  // Cultures et animaux boivent l'eau brute (sinon la potable).
+  const animals = (S.farm.sheep || 0) + (S.farm.pigs || 0) + (S.farm.cows || 0) + (S.farm.horses || 0) + (S.farm.chickens || 0);
+  const growing = S.plots.filter(p => p.unlocked && p.state === 'growing').length + S.customBuildings.filter(b => b.kind === 'plot' && b.state === 'growing').length;
+  let use = 0.001 * animals + (S.weather === 'Pluie' ? 0 : 0.002 * growing);
+  if (S.water.brute >= use) S.water.brute -= use;
+  else { use -= S.water.brute; S.water.brute = 0; S.water.potable = Math.max(0, S.water.potable - use); }
+
+  // Électricité : production solaire (jour réel uniquement, 0 la nuit) et éolienne (selon météo).
+  const h = new Date().getHours();
+  const isDay = h >= 7 && h < 19;
+  let prod = 0;
+  if (isDay) prod += 0.3 * powerUnits('solaire') * (S.weather === 'Pluie' ? 0.4 : S.weather === 'Nuageux' ? 0.6 : 1);
+  const windRate = { Vent: 0.35, Pluie: 0.2, Nuageux: 0.12, Soleil: 0.06 }[S.weather || 'Soleil'];
+  prod += windRate * powerUnits('eolienne');
+  let cons = 0;
+  cons += 0.015 * S.customBuildings.filter(b => b.kind === 'turret').length;
+  if (hasBuilding('infirmary')) cons += 0.02;
+  if (hasBuilding('cuisine')) cons += 0.02;
+  if (isNightReal()) {
+    cons += 0.06 * S.customBuildings.filter(b => b.kind === 'spotlight').length;
+    if (S.village?.serre) cons += 0.03;
+  }
+  S.energy.stock = Math.max(0, Math.min(eCap, S.energy.stock + prod - cons));
+  S.energyNet = prod - cons;
+  if (S.energy.stock <= 0 && cons > 0) {
+    powerAlertT++;
+    if (powerAlertT >= 90) { powerAlertT = 0; addLog('Énergie', '⚡ Plus d\'électricité ! Les projecteurs s\'éteignent. Ajoute panneaux solaires, éoliennes et batteries.'); }
+  } else powerAlertT = 0;
+}
+
+function openWaterInspector() {
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  title.textContent = '💧 Eau & Énergie';
+  const net = S.energyNet || 0;
+  desc.textContent = `${weatherIcon()} Météo du Jour ${S.day} : ${S.weather} • 🌊 Eau brute : ${Math.floor(S.water?.brute || 0)}/${waterCap()} (rivière + pluie) • 💧 Eau potable : ${Math.floor(S.water?.potable || 0)}/${waterCap()} (à boire — passe par un Purificateur !) • ⚡ Électricité : ${Math.floor(S.energy?.stock || 0)}/${energyCap()} (bilan ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s)${S.thirst ? ' • ⚠️ LES HABITANTS ONT SOIF !' : ''}`;
+  acts.innerHTML = '';
+  const lines = [
+    `🌊 La rivière coule derrière le camp : les habitants y puisent de l'eau brute en continu. L'eau brute arrose cultures et animaux, mais elle rend malade si on la boit : seul le Purificateur la rend potable.`,
+    `☀️ Panneaux solaires : produisent le jour réel (7h-19h), 0 la nuit — les éoliennes et les batteries prennent le relais. 🌬️ Éoliennes : produisent selon la météo (Vent ≫ Pluie > Nuageux > Soleil).`,
+    `🔦 Consommateurs : projecteurs (la nuit), mitrailleuses posées, Cuisine, Infirmerie, Serre (la nuit). Sans courant, les projecteurs s'éteignent.`,
+    `🏗️ Construis Réservoirs, Purificateurs, Récupérateurs, Panneaux, Éoliennes et Batteries via le Mode Création.`,
+  ];
+  lines.forEach(t => {
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;font-size:11px;color:#cfe0ee;background:rgba(30,38,30,.9);padding:5px 6px;border-radius:6px;';
+    row.textContent = t;
     acts.appendChild(row);
   });
 }
@@ -1803,7 +2000,19 @@ function openInspector(d) {
     } else if (b.kind === 'traps') {
       desc.textContent = 'Des pointes au sol : les zombies qui marchent dessus prennent 12 dégâts (déclenchement toutes les 0,6 s). Place-les sur leur chemin, près de la palissade !';
     } else if (b.kind === 'spotlight') {
-      desc.textContent = `La nuit réelle (19h-7h), les zombies éclairés avancent 18 % moins vite et tes défenses font +15 % de dégâts. ${spotlightNight ? '🔦 Actif en ce moment !' : 'Éteint le jour.'} (Sa consommation électrique arrivera avec l'étape Eau & Énergie.)`;
+      desc.textContent = `La nuit réelle (19h-7h), les zombies éclairés avancent 18 % moins vite et tes défenses font +15 % de dégâts. Il consomme de l'électricité la nuit : sans courant, il s'éteint. ${spotlightNight ? '🔦 Actif en ce moment !' : 'Éteint (jour ou panne de courant).'}`;
+    } else if (b.kind === 'reservoir') {
+      desc.textContent = `Stocke l'eau : +40 de capacité (brute et potable). Actuel : 🌊 ${Math.floor(S.water?.brute || 0)} brute, 💧 ${Math.floor(S.water?.potable || 0)} potable / ${waterCap()}.`;
+    } else if (b.kind === 'purificateur') {
+      desc.textContent = `Transforme l'eau brute de la rivière en eau potable (environ 1 unité / 4 s, plus vite en montant de niveau). Sans eau potable, les habitants ont soif et perdent santé et moral.`;
+    } else if (b.kind === 'recuperateur') {
+      desc.textContent = `Collecte l'eau de pluie : beaucoup quand il pleut (météo Pluie), un filet le reste du temps. Météo du jour : ${weatherIcon()} ${S.weather}.`;
+    } else if (b.kind === 'solaire') {
+      desc.textContent = `Produit de l'électricité le jour réel (7h-19h) — et 0 la nuit, c'est la physique : les éoliennes et les batteries prennent le relais. Stock actuel : ⚡ ${Math.floor(S.energy?.stock || 0)}/${energyCap()}.`;
+    } else if (b.kind === 'eolienne') {
+      desc.textContent = `Produit jour et nuit selon la météo : Vent ≫ Pluie > Nuageux > Soleil. Météo du jour : ${weatherIcon()} ${S.weather}. Stock actuel : ⚡ ${Math.floor(S.energy?.stock || 0)}/${energyCap()}.`;
+    } else if (b.kind === 'batterie') {
+      desc.textContent = `Stocke l'électricité : +40 de capacité. Indispensable pour passer la nuit (projecteurs, Serre) quand les panneaux dorment. Stock actuel : ⚡ ${Math.floor(S.energy?.stock || 0)}/${energyCap()}.`;
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
@@ -1943,6 +2152,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     if (f === 'team') { openTeamInspector(); return; }
     if (f === 'grenier') { openGrenierInspector(); return; }
     if (f === 'village') { openVillageInspector(); return; }
+    if (f === 'water') { openWaterInspector(); return; }
     if (f === 'house') { controls.target.set(-5, 1.5, -3.5); camera.position.set(6, 9, 8); }
     else if (f === 'armory') { controls.target.set(5.4, 1.2, -5.2); camera.position.set(14, 8, 5); }
     else if (f === 'plots') { controls.target.set(-4.4, 0.5, 3.6); camera.position.set(4, 10, 14); }
@@ -1957,6 +2167,10 @@ function syncHud() {
   document.getElementById('scrap').textContent = S.scrap;
   const woodEl = document.getElementById('wood');
   if (woodEl) woodEl.textContent = S.wood || 0;
+  const waterEl = document.getElementById('waterPot');
+  if (waterEl) waterEl.textContent = Math.floor(S.water?.potable || 0);
+  const energyEl = document.getElementById('energy');
+  if (energyEl) energyEl.textContent = Math.floor(S.energy?.stock || 0);
   document.getElementById('hp').textContent = Math.round(S.hp);
   document.getElementById('def').textContent = Math.round(S.def);
   document.getElementById('wave').textContent = S.wave;
@@ -2260,7 +2474,7 @@ function loop(now) {
   // Multiplicateurs de défense (tours de guet, projecteur la nuit réelle).
   towerMul = 1 + Math.min(0.45, S.customBuildings.filter(b => b.kind === 'watchtower').length * 0.15);
   const hrNow = new Date().getHours();
-  spotlightNight = hasBuilding('spotlight') && (hrNow >= 19 || hrNow < 7);
+  spotlightNight = hasBuilding('spotlight') && (hrNow >= 19 || hrNow < 7) && (S.energy?.stock || 0) > 0;
   if (spotlightNight) towerMul *= 1.15;
 
   const activeFarmers = updateSurvivorsAI(dt);
@@ -2371,6 +2585,8 @@ function loop(now) {
       }
     } else if (data.kind === 'spotlight') {
       if (rt.light) rt.light.intensity = spotlightNight ? 2.4 : 0;
+    } else if (data.kind === 'eolienne') {
+      if (rt.blades) rt.blades.rotation.z += dt * (S.weather === 'Vent' ? 3.2 : S.weather === 'Pluie' ? 2.0 : 1.1);
     }
   });
 
@@ -2467,4 +2683,5 @@ rebuildDogs();
 syncHud();
 initDailySystem();
 if (!S.quests || S.quests.day !== S.day) rollDailyQuests();
+if (S.weatherDay !== S.day) rollWeather();
 requestAnimationFrame(loop);
