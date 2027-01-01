@@ -121,46 +121,54 @@ app.style.cssText = 'position:fixed;inset:0;overflow:hidden;background:#0c110d;c
 app.innerHTML = `
   <div id="canvasWrap" style="position:fixed;inset:0;"></div>
 
-  <!-- Barre supérieure -->
-  <div id="topBar" style="position:fixed;top:0;left:0;right:0;z-index:25;background:linear-gradient(180deg,rgba(250,245,228,.97),rgba(243,235,214,.94));border-bottom:2px solid #c9b98f;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(60,45,20,.18);">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+  <!-- Barre supérieure façon Lovable : ressources complètes, actions, bande Grenier, onglets -->
+  <div id="topBar" style="position:fixed;top:0;left:0;right:0;z-index:25;background:linear-gradient(180deg,rgba(250,245,228,.97),rgba(243,235,214,.94));border-bottom:2px solid #c9b98f;padding:7px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px rgba(60,45,20,.18);">
+    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
       <div style="font-weight:900;font-size:15px;letter-spacing:.6px;color:#d97b38;line-height:1;">
         ZOMBIE<br><span style="color:#6b5b3e;font-size:12px;">HOMESTEAD</span>
       </div>
-      <div class="pill">🪙 <span id="gold">160</span></div>
-      <div class="pill">🥕 <span id="food">3</span></div>
-      <div class="pill">⚙️ <span id="scrap">15</span></div>
-      <div class="pill">🪵 <span id="wood">0</span></div>
-      <div class="pill">💧 <span id="waterPot">0</span></div>
-      <div class="pill">⚡ <span id="energy">0</span></div>
-      <div class="pill">❤️ <span id="hp">100</span>/100</div>
-      <div class="pill">🛡️ <span id="def">100</span></div>
-      <div class="pill">📅 Jour <span id="day">1</span></div>
-      <div class="pill" style="color:#a86e14;border-color:#d9a94e;background:#fdf3d3;">⏳ Attaque 19h00 — dans <span id="countdown">--:--:--</span></div>
-      <div class="pill" style="color:#b3372c;border-color:#d98a80;background:#fbe9e4;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
+      <div class="pill"><span class="plabel">Or</span>🪙 <span id="gold">160</span></div>
+      <div class="pill"><span class="plabel">Nourriture</span>🥕 <span id="food">3</span></div>
+      <div class="pill"><span class="plabel">Bois</span>🪵 <span id="wood">0</span></div>
+      <div class="pill"><span class="plabel">Eau</span>💧 <span id="waterPot">0</span> <span style="color:#8a7a5c;font-weight:600;">+<span id="waterRaw">0</span> brute</span></div>
+      <div class="pill"><span class="plabel">Électricité</span>⚡ <span id="energyFlow">+0 -0</span> • <span id="energy">0</span></div>
+      <div class="pill"><span class="plabel">Ferraille</span>⚙️ <span id="scrap">15</span></div>
+      <div class="pill"><span class="plabel">PV</span>❤️ <span id="hp">100</span>/100</div>
+      <div class="pill"><span class="plabel">Défense</span>🛡️ <span id="defPow">0</span></div>
+      <div class="pill"><span class="plabel">Palissade</span>🧱 <span id="def">100</span>/<span id="defMax">150</span></div>
+      <div class="pill"><span class="plabel">Village</span>🏡 Niv. <span id="villageLv">1</span></div>
     </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+      <div class="pill">💀 Jour <span id="day">1</span></div>
+      <div class="pill" style="color:#a86e14;border-color:#d9a94e;background:#fdf3d3;">🕐 Prochaine attaque à 19h00 — dans <span id="countdown">--:--:--</span></div>
+      <div class="pill" style="color:#b3372c;border-color:#d98a80;background:#fbe9e4;">🧟 Vague <span id="wave">1</span> (<span id="zCount">0</span>)</div>
+      <div class="pill"><span id="weatherPill">☀️ Soleil</span></div>
+      <div style="flex:1;"></div>
       <button id="buildToggleBtn" class="btn btn-b">🏗 Mode Création</button>
       <button id="moveToggleBtn" class="btn">✥ Déplacer</button>
       <button id="waveBtn" class="btn btn-r">🧟 Attaque test</button>
-      <button id="eatBtn" class="btn btn-g">Manger (Grenier → +25❤️)</button>
-      <button id="repairBtn" class="btn">Réparer (-25🪙 → +50🛡️)</button>
+      <button id="eatBtn" class="btn btn-g">🍴 Manger (+25❤️)</button>
+      <button id="repairBtn" class="btn">🔧 Réparer (-25🪙 → +50🧱)</button>
       <button id="resetBtn" class="btn">Reset</button>
+      <button id="tutoBtn" class="btn">❓ Tutoriel</button>
     </div>
-  </div>
-
-  <!-- Onglets -->
-  <div style="position:fixed;top:56px;left:12px;z-index:22;display:flex;gap:6px;flex-wrap:wrap;">
-    <button class="tab active" data-focus="all">Tableau de bord</button>
-    <button class="tab" data-focus="house">Maison</button>
-    <button class="tab" data-focus="armory">Armurerie</button>
-    <button class="tab" data-focus="plots">Potager</button>
-    <button class="tab" data-focus="farm">Élevage</button>
-    <button class="tab" data-focus="grenier">🧺 Grenier</button>
-    <button class="tab" data-focus="team">👥 Habitants</button>
-    <button class="tab" data-focus="village">🏡 Village</button>
-    <button class="tab" data-focus="water">💧 Eau & Énergie</button>
-    <button class="tab" data-focus="advisor">💡 Conseiller</button>
+    <div style="display:flex;align-items:center;gap:6px;background:rgba(255,253,244,.65);border:1px solid #e2d7ba;border-radius:10px;padding:3px 6px;overflow-x:auto;">
+      <span style="font-weight:900;color:#a86e14;font-size:11px;white-space:nowrap;">🧺 GRENIER</span>
+      <span id="stockItems" style="display:flex;gap:12px;white-space:nowrap;font-size:11.5px;font-weight:700;color:#4a3f2a;"></span>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <button class="tab active" data-focus="all">Tableau de bord</button>
+      <button class="tab" data-focus="house">Maison</button>
+      <button class="tab" data-focus="armory">Armurerie</button>
+      <button class="tab" data-focus="plots">Potager</button>
+      <button class="tab" data-focus="farm">Élevage</button>
+      <button class="tab" data-focus="grenier">🧺 Grenier</button>
+      <button class="tab" data-focus="team">👥 Habitants</button>
+      <button class="tab" data-focus="village">🏡 Village</button>
+      <button class="tab" data-focus="water">💧 Eau & Énergie</button>
+      <button class="tab" data-focus="advisor">💡 Conseiller</button>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique</span>
+    </div>
   </div>
 
   <!-- Minicarte -->
@@ -175,7 +183,7 @@ app.innerHTML = `
   </div>
 
   <!-- Palette Mode Création -->
-  <div id="buildBar" style="position:fixed;top:94px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(250,245,228,.96);border:2px solid #7d9bbd;border-radius:14px;padding:7px 10px;box-shadow:0 3px 10px rgba(60,45,20,.2);max-width:min(860px,92vw);">
+  <div id="buildBar" style="position:fixed;top:186px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(250,245,228,.96);border:2px solid #7d9bbd;border-radius:14px;padding:7px 10px;box-shadow:0 3px 10px rgba(60,45,20,.2);max-width:min(860px,92vw);">
     <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
     <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
     <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
@@ -199,7 +207,7 @@ app.innerHTML = `
   </div>
 
   <!-- Journal -->
-  <div id="rightPanel" style="position:fixed;top:56px;right:12px;bottom:72px;width:230px;z-index:20;background:rgba(250,245,228,.93);border:2px solid #c9b98f;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:11px;backdrop-filter:blur(4px);box-shadow:0 3px 10px rgba(60,45,20,.18);">
+  <div id="rightPanel" style="position:fixed;top:186px;right:12px;bottom:72px;width:230px;z-index:20;background:rgba(250,245,228,.93);border:2px solid #c9b98f;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:11px;backdrop-filter:blur(4px);box-shadow:0 3px 10px rgba(60,45,20,.18);">
     <div style="font-weight:800;color:#a86e14;border-bottom:1px solid #ddd2b8;padding-bottom:6px;">Journal du camp [Vigilants]</div>
     <div id="campLog" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;color:#3d3428;"></div>
   </div>
@@ -228,6 +236,7 @@ app.innerHTML = `
     #app{font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',sans-serif;}
     #app button{font-family:inherit;}
     .pill{background:#fffdf4;border:1px solid #d8cba6;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:#4a3f2a;box-shadow:0 1px 3px rgba(60,45,20,.15);}
+    .plabel{font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#97865f;font-weight:800;margin-right:3px;}
     .btn{background:#e08a3c;color:#fff;border:none;border-radius:10px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 4px rgba(60,45,20,.25);}
     .btn:hover{filter:brightness(1.07);}
     .btn.active{box-shadow:0 0 0 2px #fff8e6,0 0 0 4px #b3541e;filter:brightness(1.12);}
@@ -353,7 +362,11 @@ try {
 } catch {
   S = defaultState();
 }
-const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {} };
+const save = () => {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
+  const ss = document.getElementById('saveStamp');
+  if (ss) ss.textContent = `● Sauvegardé à ${new Date().toLocaleTimeString('fr-FR')}`;
+};
 
 // ================= SCÈNE THREE.JS =================
 const wrap = document.getElementById('canvasWrap');
@@ -2358,6 +2371,8 @@ function tickWaterEnergy() {
   }
   S.energy.stock = Math.max(0, Math.min(eCap, S.energy.stock + prod - cons));
   S.energyNet = prod - cons;
+  S.energyProd = prod;
+  S.energyCons = cons;
   if (S.energy.stock <= 0 && cons > 0) {
     powerAlertT++;
     if (powerAlertT >= 90) { powerAlertT = 0; addLog('Énergie', '⚡ Plus d\'électricité ! Les projecteurs s\'éteignent. Ajoute panneaux solaires, éoliennes et batteries.'); }
@@ -2708,6 +2723,7 @@ function setBuildMode(active) {
 
 document.getElementById('buildToggleBtn').onclick = () => setBuildMode(!buildMode);
 document.getElementById('inspClose').onclick = () => { document.getElementById('inspector').style.display = 'none'; };
+document.getElementById('tutoBtn').onclick = () => openTutorialInspector();
 
 // ================= MODE DÉPLACER =================
 // Tout peut se déplacer : bâtiments posés ET éléments d'origine (Maison, Armurerie, enclos, parcelles, tour).
@@ -3093,6 +3109,32 @@ function showInspector() {
   if (el) el.style.display = 'block';
 }
 
+function defensePower() {
+  let p = (S.palissade?.level || 1) * 10;
+  p += turrets.length * (10 + S.turretLv * 8);
+  p += S.customBuildings.filter(b => b.kind === 'turret').length * (10 + S.turretLv * 8);
+  p += S.customBuildings.filter(b => b.kind === 'watchtower').length * (6 + S.turretLv * 3);
+  p += (S.dogs || []).reduce((a, d) => a + (DOG_STAGES[d.stage]?.dps || 0), 0);
+  p += S.survivors.filter(s => s.role === 'guard' && (!s.stage || s.stage === 'adulte')).length * 15;
+  return Math.round(p);
+}
+
+function villageLevel() {
+  return 1 + Object.values(S.village || {}).filter(Boolean).length;
+}
+
+function openTutorialInspector() {
+  showInspector();
+  const title = document.getElementById('inspTitle');
+  const desc = document.getElementById('inspDesc');
+  const acts = document.getElementById('inspActions');
+  acts.innerHTML = '';
+  title.textContent = '❓ Tutoriel — bienvenue à Zombie Homestead';
+  desc.textContent = '🎯 But : fais grandir ton village et survive à l\'attaque de zombies qui tombe TOUS LES SOIRS à 19h00 (heure réelle). 🏗️ Mode Création pour construire, ✥ Déplacer pour tout réorganiser (même la Maison et les parcelles d\'origine). 🌱 Tes habitants travaillent tout seuls selon leur métier (onglet Habitants) : plante, récolte, nourris-les via le Grenier. 💧 Puise l\'eau à la rivière, purifie-la, produis de l\'électricité (panneaux le jour, éoliennes et batteries la nuit). 🖱️ Caméra : glisser pour pivoter, molette pour zoomer, ZQSD/flèches pour se déplacer, double-clic pour centrer. 🗺️ Agrandis le village avec les lots de terrain (onglet Village). Bonne survie !';
+  acts.appendChild(mkBtn('💡 Voir le Conseiller', () => openAdvisorInspector()));
+  acts.appendChild(mkBtn('📋 Tableau de bord', () => openDashboardInspector()));
+}
+
 function openDashboardInspector() {
   showInspector();
   const title = document.getElementById('inspTitle');
@@ -3352,8 +3394,29 @@ function syncHud() {
   if (woodEl) woodEl.textContent = S.wood || 0;
   const waterEl = document.getElementById('waterPot');
   if (waterEl) waterEl.textContent = Math.floor(S.water?.potable || 0);
+  const waterRawEl = document.getElementById('waterRaw');
+  if (waterRawEl) waterRawEl.textContent = Math.floor(S.water?.brute || 0);
   const energyEl = document.getElementById('energy');
   if (energyEl) energyEl.textContent = Math.floor(S.energy?.stock || 0);
+  const energyFlowEl = document.getElementById('energyFlow');
+  if (energyFlowEl) energyFlowEl.textContent = `+${(S.energyProd || 0).toFixed(1)} -${(S.energyCons || 0).toFixed(1)}`;
+  const defMaxEl = document.getElementById('defMax');
+  if (defMaxEl) defMaxEl.textContent = maxDef();
+  const defPowEl = document.getElementById('defPow');
+  if (defPowEl) defPowEl.textContent = defensePower();
+  const villageLvEl = document.getElementById('villageLv');
+  if (villageLvEl) villageLvEl.textContent = villageLevel();
+  const weatherEl = document.getElementById('weatherPill');
+  if (weatherEl) weatherEl.textContent = `${weatherIcon()} ${S.weather || 'Soleil'}`;
+  const stockEl = document.getElementById('stockItems');
+  if (stockEl) {
+    const html = Object.keys(ITEM_DEFS).map(k => {
+      const d = ITEM_DEFS[k];
+      const n = Math.floor(S.stock?.[k] || 0);
+      return `<span style="${n ? '' : 'opacity:.45;'}">${d.icon} ${d.label} <b>${n}</b></span>`;
+    }).join('');
+    if (stockEl._h !== html) { stockEl.innerHTML = html; stockEl._h = html; }
+  }
   document.getElementById('hp').textContent = Math.round(S.hp);
   document.getElementById('def').textContent = Math.round(S.def);
   document.getElementById('wave').textContent = S.wave;
