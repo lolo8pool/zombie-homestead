@@ -56,6 +56,8 @@ const BUILD_COSTS = {
   clapier:      { gold: 80,  scrap: 5,  wood: 15, label: 'Clapier à lapins', icon: '🐰', refundGold: 40, refundScrap: 2, refundWood: 6 },
   pigeonnier:   { gold: 130, scrap: 15, wood: 10, label: 'Pigeonnier', icon: '🕊️', refundGold: 65, refundScrap: 6, refundWood: 4 },
   chevrerie:    { gold: 150, scrap: 15, wood: 25, label: 'Chèvrerie', icon: '🐐', refundGold: 75, refundScrap: 6, refundWood: 10 },
+  chemin:       { gold: 10,  scrap: 0,  wood: 0,  label: 'Chemin de terre', icon: '🟫', refundGold: 5, refundScrap: 0, refundWood: 0 },
+  dalle:        { gold: 25,  scrap: 0,  wood: 0, stone: 1, label: 'Allée de pierres', icon: '🪨', refundGold: 12, refundScrap: 0, refundWood: 0, refundStone: 0 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -345,7 +347,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-00h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -432,6 +434,8 @@ app.innerHTML = `
     </div>
     <div class="build-group" data-cat="amenagement">
       <button class="build-item" data-build="road">🛣️ Route (10🪙, 2🪵)</button>
+        <button class="build-item" data-build="chemin">🟫 Chemin de terre (10🪙)</button>
+        <button class="build-item" data-build="dalle">🪨 Allée de pierres (25🪙, 1🪨)</button>
     </div>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#5a5344;">Clic sur le camp pour poser • Échap pour quitter</span>
@@ -576,7 +580,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-24h45';
+const BUILD_TAG = 'v01/02-00h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2701,7 +2705,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6], sniper: [3.0, 3.0, 6.4], grenade: [3.0, 3.0, 2.8], barbeles: [3.2, 3.2, 1.2], fosse: [3.4, 3.4, 1.2], sirene: [1.6, 1.6, 4.6], poulailler: [4.6, 4.0, 2.6], canard: [4.6, 4.0, 2.4], oies: [4.6, 4.0, 2.6], clapier: [4.6, 4.0, 2.2], pigeonnier: [2.6, 2.6, 3.8], chevrerie: [5.0, 4.2, 2.8] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6], sniper: [3.0, 3.0, 6.4], grenade: [3.0, 3.0, 2.8], barbeles: [3.2, 3.2, 1.2], fosse: [3.4, 3.4, 1.2], sirene: [1.6, 1.6, 4.6], poulailler: [4.6, 4.0, 2.6], canard: [4.6, 4.0, 2.4], oies: [4.6, 4.0, 2.6], clapier: [4.6, 4.0, 2.2], pigeonnier: [2.6, 2.6, 3.8], chevrerie: [5.0, 4.2, 2.8], chemin: [2.8, 2.8, 0.3], dalle: [2.8, 2.8, 0.3] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -3144,6 +3148,14 @@ function buildCustomVisual(data) {
       [-0.45, 0.45].forEach(hx => { const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), M(0xffb300)); horn.rotation.z = hx > 0 ? -Math.PI / 2 : Math.PI / 2; horn.position.set(hx, 4.15, 0); g.add(horn); });
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0x881111, emissive: 0xff2222, emissiveIntensity: 1.6 })); lamp.position.y = 4.55; g.add(lamp);
       const sign = emojiSign('🚨', 0.8); sign.position.set(0, 5.2, 0); g.add(sign);
+    } else if (data.kind === 'chemin') {
+      const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.07, 2.6), new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xa8845c, roughness: 1 }));
+      tile.position.y = 0.035; tile.receiveShadow = true; g.add(tile);
+      [[-0.8, 0.6], [0.7, -0.5], [0.2, 0.9]].forEach(([px, pz]) => { const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), M(0x8d8578)); st.scale.y = 0.5; st.position.set(px, 0.08, pz); g.add(st); });
+    } else if (data.kind === 'dalle') {
+      const tile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, 2.6), new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8d2c2, roughness: 0.85 }));
+      tile.position.y = 0.045; tile.receiveShadow = true; g.add(tile);
+      [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]].forEach(([px, pz]) => { const st = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), M(0xb8b2a2)); st.scale.y = 0.55; st.position.set(px, 0.08, pz); g.add(st); });
     } else if (data.kind === 'poulailler') {
       const house = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.15, 1.4), M(0xa4713d)); house.position.set(-0.9, 0.58, -0.9); g.add(house);
       const roof = prismRoof(2.0, 0.7, 1.6, M(0x9c3d31)); roof.position.set(-0.9, 1.5, -0.9); g.add(roof);
@@ -4958,10 +4970,24 @@ function buildLotVisuals() {
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const owned = lotState(def.id);
     const cleared = owned && owned.state === 'cleared';
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      new THREE.MeshStandardMaterial({ color: cleared ? 0x46603c : owned ? 0x6b5836 : 0x4a3a30, roughness: 1, transparent: true, opacity: 0.85 })
-    );
+    // Cohérence du village (demande de Laurent) : fini les carrés de couleur —
+    // un lot défriché devient de la PELOUSE identique à celle du camp (même
+    // texture, même densité, même teinte) : tout le territoire possédé forme
+    // une seule belle pelouse continue. En défrichage : terre travaillée.
+    // Pas encore acheté : prairie sauvage plus claire — on distingue le
+    // sauvage du cultivé, sans effet « dalle » ni bordures dures.
+    let groundMat;
+    if (cleared) {
+      const tex = grassTexCamp.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(w / 4.8)), Math.max(1, Math.round(d / 5)));
+      groundMat = new THREE.MeshStandardMaterial({ map: tex, color: 0xe8eed8, roughness: 0.92 });
+    } else if (owned) {
+      const tex = dirtTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(w / 3)), Math.max(1, Math.round(d / 3)));
+      groundMat = new THREE.MeshStandardMaterial({ map: tex, color: 0xb08a5e, roughness: 1 });
+    } else {
+      const tex = grassTex.clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(d / 6)));
+      groundMat = new THREE.MeshStandardMaterial({ map: tex, color: 0x9aa87c, roughness: 1 });
+    }
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, d), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(cx, 0.03, cz);
     ground.receiveShadow = true;
@@ -5227,14 +5253,21 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
   const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture' || kind === 'sniper' || kind === 'grenade' || kind === 'barbeles' || kind === 'fosse' || kind === 'poulailler' || kind === 'canard' || kind === 'oies' || kind === 'clapier' || kind === 'pigeonnier' || kind === 'chevrerie') ? 3.4 : 2.0;
-  const fixed = [
-    houseGroup.position,
-    armoryGroup.position,
-    farmGroup.position,
-    ...turrets.map(t => t.g.position),
-    ...S.customBuildings.filter(b => b.id !== excludeId).map(b => new THREE.Vector3(b.x, 0, b.z)),
-  ];
-  return fixed.every(p => p === excludePos || Math.hypot(p.x - x, p.z - z) >= minDist);
+  // Les chemins décoratifs sont à part : ils ne bloquent AUCUN bâtiment (on
+  // construit par-dessus ou à côté sans souci) et on peut les enchaîner
+  // librement pour dessiner de belles allées dans le village.
+  const isPath = kind === 'chemin' || kind === 'dalle';
+  const fixed = isPath
+    ? S.customBuildings.filter(b => b.id !== excludeId && (b.kind === 'chemin' || b.kind === 'dalle' || b.kind === 'road')).map(b => new THREE.Vector3(b.x, 0, b.z))
+    : [
+      houseGroup.position,
+      armoryGroup.position,
+      farmGroup.position,
+      ...turrets.map(t => t.g.position),
+      ...S.customBuildings.filter(b => b.id !== excludeId && b.kind !== 'chemin' && b.kind !== 'dalle').map(b => new THREE.Vector3(b.x, 0, b.z)),
+    ];
+  const effDist = isPath ? 1.5 : minDist;
+  return fixed.every(p => p === excludePos || Math.hypot(p.x - x, p.z - z) >= effDist);
 }
 
 function setBuildMode(active) {
@@ -5411,7 +5444,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       x: buildGhostPos.x,
       z: buildGhostPos.z,
       rotY: buildRotY,
-      state: 'building',
+      state: (buildKind === 'chemin' || buildKind === 'dalle') ? 'active' : 'building',
       progress: 0.1,
       buildP: 0,
       buildDur: buildDurationNew(cost),
@@ -5421,6 +5454,7 @@ renderer.domElement.addEventListener('pointerup', e => {
     S.customBuildings.push(item);
     buildCustomVisual(item);
     save();
+    if (item.state === 'active') { addLog('Création', `🛤️ ${cost.label} posé (-${cost.gold}🪙${cost.stone ? `, -${cost.stone}🪨` : ''}).`); return; }
     addLog('Création', `🏗️ Chantier lancé : ${cost.label} se construit (environ ${item.buildDur} s, plus vite avec un Constructeur dessus) (-${cost.gold}🪙${cost.scrap ? `, -${cost.scrap}⚙️` : ''}${cost.wood ? `, -${cost.wood}🪵` : ''}).`);
     return;
   }
@@ -6287,7 +6321,7 @@ function zombieStandPoint(pos) {
 function moveAgentToward(agent, tx, tz, speed, dt) {
   // Les routes accélèrent tout le monde de 30 % ; la palissade ne se traverse plus (passage par la porte).
   const p = agent.group.position;
-  if (S.customBuildings.some(b => b.kind === 'road' && Math.abs(b.x - p.x) < 1.5 && Math.abs(b.z - p.z) < 1.5)) speed *= 1.3;
+  if (S.customBuildings.some(b => (b.kind === 'road' || b.kind === 'chemin' || b.kind === 'dalle') && Math.abs(b.x - p.x) < 1.5 && Math.abs(b.z - p.z) < 1.5)) speed *= 1.3;
   if (S.village?.charrette) speed *= 1.15; // 🛒 Charrette : tout le monde se déplace plus vite
   // Navigation par chemin complet (porte, coins, pont) : voir findPath/navTarget.
   const st = navTarget(agent, p.x, p.z, tx, tz);
