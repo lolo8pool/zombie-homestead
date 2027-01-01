@@ -1801,6 +1801,7 @@ function buildSurvivors() {
   });
 }
 buildSurvivors();
+ensureWorkforce();
 
 function updateSurvivorBadge(data) {
   const agent = survivorAgents.find(a => a.data.id === data.id);
@@ -2382,7 +2383,31 @@ function rollDailyPopulation() {
   rollDailyQuests();
   rollWeather();
   rollShop();
+  ensureWorkforce();
   save();
+}
+
+// Village autonome : les métiers vitaux ne restent jamais vacants. S'il n'y a aucun
+// Bûcheron (puis aucun Ferrailleur quand le village grandit), un habitant dont le
+// métier est en surnombre prend le poste tout seul — Laurent peut toujours changer
+// les métiers à la main dans l'onglet Habitants.
+function ensureWorkforce() {
+  const adults = S.survivors.filter(sv => (!sv.stage || sv.stage === 'adulte') && (sv.health ?? 100) > 25);
+  if (adults.length < 4) return;
+  let changed = false;
+  const fillRole = (role, label, reason) => {
+    if (adults.some(sv => sv.role === role)) return;
+    const guards = adults.filter(sv => sv.role === 'guard');
+    const gardens = adults.filter(sv => sv.role === 'garden');
+    const pick = guards.length >= 3 ? guards[guards.length - 1] : (gardens.length >= 2 ? gardens[gardens.length - 1] : null);
+    if (!pick) return;
+    pick.role = role;
+    changed = true;
+    addLog('Village', `${label} ${pick.name} devient ${label === '🪓' ? 'Bûcheron' : 'Ferrailleur'} : ${reason} (métier automatique — changeable dans l'onglet 👥 Habitants)`);
+  };
+  fillRole('lumberjack', '🪓', 'le village manquait de bois');
+  if (adults.length >= 5) fillRole('scavenger', '🎒', 'personne ne partait en expédition chercher de la ferraille');
+  if (changed) { buildSurvivors(); save(); }
 }
 
 function tickNeeds() {
@@ -3473,6 +3498,7 @@ function openTeamInspector() {
       S.pendingArrival = null;
       S.lastArrivalDay = S.day;
       buildSurvivors();
+      ensureWorkforce();
       save();
       addLog('Village', `🎉 ${p.name} rejoint le village comme Fermier ! Assigne-lui un métier dans l'onglet Habitants.`);
       openTeamInspector();
@@ -3511,7 +3537,7 @@ function openTeamInspector() {
         b.title = ROLE_LABELS[role];
         b.onclick = () => {
           sv.role = role;
-          updateSurvivorBadge(sv);
+          buildSurvivors();
           save();
           addLog('Équipe', `${sv.name} → ${ROLE_LABELS[role]}`);
           openTeamInspector();
