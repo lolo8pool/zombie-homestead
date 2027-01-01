@@ -347,7 +347,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-00h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/02-01h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -580,7 +580,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/02-00h45';
+const BUILD_TAG = 'v01/02-01h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -5367,11 +5367,21 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   buildGhostPos = { x, z };
   const movingKind = (moveMode && movingRef) ? movingKindForPlace() : buildKind;
   buildValid = canPlaceAt(x, z, movingKind, movingRef?.kind === 'custom' ? movingRef.id : null, movingPos());
-  ghostMesh.position.set(x, 0.7, z);
+  // Aperçu de pose : pour les chemins/dalles/routes, un simple carré PLAT au
+  // sol — le gros cube en fil de fer ressemblait à un objet posé dans le
+  // village (Laurent l'a photographié deux fois comme une « incohérence »).
+  const flatGhost = movingKind === 'chemin' || movingKind === 'dalle' || movingKind === 'road';
+  ghostMesh.scale.y = flatGhost ? 0.08 : 1;
+  ghostMesh.position.set(x, flatGhost ? 0.06 : 0.7, z);
   ghostMesh.rotation.y = buildRotY;
   ghostMat.color.setHex(buildValid ? 0x4dff88 : 0xff4d4d);
   ghostMesh.visible = true;
 });
+
+// Quand la souris sort du jeu (pour écrire un message, faire une capture…),
+// l'aperçu de pose disparaît : avant, le cube restait figé au milieu du
+// village et ressemblait à un objet oublié.
+renderer.domElement.addEventListener('pointerleave', () => { ghostMesh.visible = false; buildGhostPos = null; });
 
 renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointerup', e => {
