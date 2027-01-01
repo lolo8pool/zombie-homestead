@@ -11,6 +11,7 @@ const SAVE_KEY = 'zh_vite_3d_v6';
 const BUILD_COSTS = {
   plot:   { gold: 45,  scrap: 0,  label: 'Parcelle',     refundGold: 20, refundScrap: 0 },
   farm:   { gold: 110, scrap: 10, label: 'Enclos',       refundGold: 50, refundScrap: 4 },
+  champ:  { gold: 180, scrap: 15, wood: 20, label: 'Grand Champ', icon: '🐴', refundGold: 90, refundScrap: 6, refundWood: 8 },
   turret: { gold: 90,  scrap: 15, label: 'Mitrailleuse', refundGold: 40, refundScrap: 6 },
   market: { gold: 120, scrap: 20, label: 'Marché',       refundGold: 60, refundScrap: 8 },
   bakery: { gold: 140, scrap: 25, label: 'Boulangerie',  refundGold: 70, refundScrap: 10 },
@@ -232,7 +233,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'traps'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'spotlight', 'farm', 'champ', 'traps'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -296,7 +297,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h15</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h30</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -316,6 +317,7 @@ app.innerHTML = `
   <div id="buildBar" style="position:fixed;top:186px;left:12px;z-index:24;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(250,245,228,.96);border:2px solid #7d9bbd;border-radius:14px;padding:7px 10px;box-shadow:0 3px 10px rgba(60,45,20,.2);max-width:min(860px,92vw);">
     <button class="build-item active" data-build="plot">🌱 Parcelle (45🪙)</button>
     <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
+    <button class="build-item" data-build="champ">🐴 Grand Champ (180🪙, 15⚙️, 20🪵)</button>
     <button class="build-item" data-build="turret">🔫 Mitrailleuse (90🪙, 15⚙️)</button>
     <button class="build-item" data-build="market">🏪 Marché (120🪙, 20⚙️)</button>
     <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
@@ -467,7 +469,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-19h15';
+const BUILD_TAG = 'v01/01-19h30';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2198,6 +2200,15 @@ function updatePenScale() {
   penFences.scale.set(sc, 1, sc);
 }
 
+// ===== GRANDS CHAMPS (Laurent, 01/01/2027) : les gros animaux (moutons, cochons,
+// vaches, chevaux) vivent dans de grands champs construits, bien plus vastes que
+// l'enclos — l'enclos de base ne garde que les poules et les petits animaux. =====
+function pastureCapacity() {
+  return (S.customBuildings || []).filter(b => b.kind === 'champ' && b.state === 'active')
+    .reduce((t, b) => t + 6 + ((b.level || 1) - 1) * 2, 0);
+}
+function bigAnimalCount() { const f = S.farm; return (f.sheep || 0) + (f.pigs || 0) + (f.cows || 0) + (f.horses || 0); }
+
 function rebuildAnimalsVisual() {
   updatePenScale();
   clearPenAnimals();
@@ -2214,9 +2225,25 @@ function rebuildAnimalsVisual() {
     ...Array.from({ length: Math.min(maxH, f.horses) }, (_, i) => ({ kind: 'horse', color: 0x8b6243, size: 1.6, x: -0.4 + i * 1.2, z: -0.1 })),
   ];
 
+  // Répartition : si des Grands Champs sont construits et actifs, les gros animaux y
+  // vivent, distribués champ par champ jusqu'à leur capacité (les holders sont en
+  // coordonnées locales de l'enclos : on décale donc du champ moins l'enclos).
+  // Le surplus — ou tous, tant qu'aucun champ n'existe — reste visible dans l'enclos.
+  const champs = (S.customBuildings || []).filter(b => b.kind === 'champ' && b.state === 'active');
+  const slots = [];
+  champs.forEach(b => {
+    const cap = 6 + ((b.level || 1) - 1) * 2;
+    for (let i = 0; i < cap; i++) slots.push({ x: b.x - farmGroup.position.x, z: b.z - farmGroup.position.z, k: i });
+  });
   items.forEach((sp, idx) => {
     const holder = new THREE.Group();
-    holder.position.set(sp.x, 0.14, sp.z);
+    let hx = sp.x, hz = sp.z;
+    if (idx < slots.length) {
+      const s = slots[idx];
+      hx = s.x - 3.3 + (s.k % 4) * 2.2;
+      hz = s.z - 2.4 + Math.floor(s.k / 4) * 1.9;
+    }
+    holder.position.set(hx, 0.14, hz);
     holder.rotation.y = idx * 0.85;
     const fallback = new THREE.Mesh(
       new THREE.BoxGeometry(sp.size * 0.7, sp.size * 0.5, sp.size * 0.45),
@@ -2262,7 +2289,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2338,7 +2365,7 @@ function buildCustomVisual(data) {
   g.rotation.y = data.rotY || 0;
   let plant = null, light = null, blades = null;
   const label = makeLabel(3.6);
-  label.position.y = data.kind === 'watchtower' ? 7.0 : data.kind === 'turret' ? 3.6 : data.kind === 'plot' || data.kind === 'farm' ? 2.2 : 3.2;
+  label.position.y = data.kind === 'watchtower' ? 7.0 : data.kind === 'turret' ? 3.6 : data.kind === 'plot' || data.kind === 'farm' || data.kind === 'champ' ? 2.2 : 3.2;
   g.add(label);
 
   if (data.kind === 'plot') {
@@ -2378,6 +2405,34 @@ function buildCustomVisual(data) {
     const shelterRoof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 1.1), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 }));
     shelterRoof.position.set(1.05, 1.05, -1.15); shelterRoof.rotation.z = -0.12; shelterRoof.castShadow = true; g.add(shelterRoof);
     g.remove(fb); const shm = makeAnimal('sheep'); g.add(shm); registerAnimal(shm, 'sheep', 'custom'); tag(g, 'custom', { id: data.id });
+  } else if (data.kind === 'champ') {
+    // GRAND CHAMP : vaste pâture clôturée (9,6 × 7,2 m) pour les gros animaux —
+    // râtelier à foin, abreuvoir, abri ouvert, bottes de foin, enseigne 🐴 au portail.
+    const W = 9.6, D = 7.2;
+    const grass = new THREE.Mesh(new THREE.BoxGeometry(W, 0.1, D), new THREE.MeshStandardMaterial({ map: grassTex, color: 0x9fbf7a, roughness: 1 }));
+    grass.position.y = 0.05; grass.receiveShadow = true; g.add(grass);
+    const postG = new THREE.BoxGeometry(0.14, 0.95, 0.14);
+    const postsAt = [];
+    for (let x = -W / 2; x <= W / 2 + 0.01; x += 1.6) { postsAt.push([x, -D / 2]); postsAt.push([x, D / 2]); }
+    for (let z = -D / 2 + 1.6; z <= D / 2 - 0.01; z += 1.6) { postsAt.push([-W / 2, z]); postsAt.push([W / 2, z]); }
+    postsAt.forEach(([x, z]) => { const p = new THREE.Mesh(postG, postMat); p.position.set(x, 0.48, z); p.castShadow = true; g.add(p); });
+    [[0, -D / 2, W, 0], [0, D / 2, W, 0], [-W / 2, 0, D, Math.PI / 2], [W / 2, 0, D, Math.PI / 2]].forEach(([x, z, len, rot]) => {
+      [0.42, 0.78].forEach(y => { const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.06), fenceMat); r.position.set(x, y, z); r.rotation.y = rot; r.castShadow = true; g.add(r); });
+    });
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 0.6), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 }));
+    rack.position.set(-3.2, 0.35, -2.6); rack.castShadow = true; g.add(rack);
+    const hayTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.35, 0.45), new THREE.MeshStandardMaterial({ color: 0xd9b84a, roughness: 1 }));
+    hayTop.position.set(-3.2, 0.75, -2.6); hayTop.castShadow = true; g.add(hayTop);
+    [[2.8, 2.4], [3.6, 1.5]].forEach(([x, z]) => { const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.7, 10), new THREE.MeshStandardMaterial({ color: 0xd9b84a, roughness: 1 })); bale.rotation.z = Math.PI / 2; bale.position.set(x, 0.5, z); bale.castShadow = true; g.add(bale); });
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 0.5), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5c3e, roughness: 0.95 }));
+    trough.position.set(3.0, 0.22, -2.7); trough.castShadow = true; g.add(trough);
+    const troughWater = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.36), new THREE.MeshStandardMaterial({ color: 0x3f9fd8, roughness: 0.25 }));
+    troughWater.position.set(3.0, 0.36, -2.7); g.add(troughWater);
+    [[-4.2, 1.6], [-2.2, 1.6], [-4.2, 3.2], [-2.2, 3.2]].forEach(([px, pz]) => { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.15, 0.11), postMat); sp.position.set(px, 0.57, pz); sp.castShadow = true; g.add(sp); });
+    const abriRoof = prismRoof(2.9, 0.55, 2.3, new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6844, roughness: 0.95 }));
+    abriRoof.position.set(-3.2, 1.42, 2.4); abriRoof.castShadow = true; g.add(abriRoof);
+    const sign = emojiSign('🐴', 0.85); sign.position.set(1.3, 1.2, D / 2 + 0.15); g.add(sign);
+    tag(g, 'custom', { id: data.id });
   } else if (data.kind === 'turret') {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.28, 12), postMat);
     pad.position.y = 0.14; pad.receiveShadow = true;
@@ -2786,6 +2841,7 @@ function rebuildCustomBuildings() {
   });
   customRuntime.clear();
   S.customBuildings.forEach(buildCustomVisual);
+  rebuildAnimalsVisual(); // les gros animaux suivent les Grands Champs (construction, retrait, déplacement)
 }
 rebuildCustomBuildings();
 
@@ -3949,7 +4005,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = (kind === 'farm' || kind === 'house') ? 3.8 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -4017,7 +4073,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'farm' ? 3.6 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -4097,7 +4153,7 @@ renderer.domElement.addEventListener('pointerup', e => {
       else if (ud.kind === 'plot' || ud.kind === 'turret') movingRef = { kind: ud.kind, idx: ud.idx ?? ud.extra?.idx ?? 0 };
       else movingRef = { kind: ud.kind };
       const customKind = movingRef.kind === 'custom' ? S.customBuildings.find(b => b.id === movingRef.id)?.kind : null;
-      const s = (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
+      const s = (movingRef.kind === 'champ' || customKind === 'champ') ? 5.6 : (movingRef.kind === 'farm' || customKind === 'farm') ? 3.6 : movingRef.kind === 'house' ? 4.4 : movingRef.kind === 'armory' ? 3.4 : 2.1;
       ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
       ghostMesh.visible = true;
       const label = movingRef.kind === 'custom' ? (BUILD_COSTS[customKind]?.label || 'Bâtiment') : MOVABLE_LABELS[movingRef.kind];
@@ -4474,6 +4530,15 @@ function openInspector(d) {
       }
     } else if (b.kind === 'farm') {
       desc.textContent = `Production annexe • Cycle ${Math.round((b.progress || 0) * 100)}% (donne des 🥚 Œufs)`;
+    } else if (b.kind === 'champ') {
+      const cap = pastureCapacity();
+      const used = bigAnimalCount();
+      const f2 = S.farm;
+      desc.textContent = `🐴 Grand champ d'élevage : les gros animaux vivent ici, au large — l'enclos de base ne garde que les poules et les petits animaux. Tes champs accueillent ${used}/${cap} gros animaux (chaque Grand Champ : 6 places, +2 par niveau). Ils continuent de produire normalement (laine, lait, viande, fumier) et de manger au Grenier.`;
+      acts.appendChild(mkBtn('+ Mouton (30🪙) 🧶🥛', () => { if (S.gold < 30 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 30; f2.sheep++; save(); rebuildAnimalsVisual(); openInspector(d); }));
+      acts.appendChild(mkBtn('+ Cochon (55🪙) 🍖', () => { if (S.gold < 55 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 55; f2.pigs++; save(); rebuildAnimalsVisual(); openInspector(d); }));
+      acts.appendChild(mkBtn('+ Vache (95🪙, 5⚙️) 🥛', () => { if (S.gold < 95 || S.scrap < 5 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 95; S.scrap -= 5; f2.cows++; save(); rebuildAnimalsVisual(); openInspector(d); }));
+      acts.appendChild(mkBtn('+ Cheval (120🪙, 8⚙️) 💩', () => { if (S.gold < 120 || S.scrap < 8 || bigAnimalCount() >= pastureCapacity()) return; S.gold -= 120; S.scrap -= 8; f2.horses++; save(); rebuildAnimalsVisual(); openInspector(d); }));
     } else if (b.kind === 'market') {
       desc.textContent = 'Ton étal de marché : les ventes du Grenier se font au plein prix, et le Marchand (métier) ajoutera +25 %. Le Marchand vend aussi TOUT SEUL les surplus du Grenier (petites quantités, toutes les ~15 s) en gardant toujours les réserves : nourriture du village, nourriture des animaux et ingrédients. Il ne vendra jamais de quoi affamer le camp.';
       acts.appendChild(mkBtn('🧺 Ouvrir le Grenier (vendre)', () => { openGrenierInspector(); }, 'btn-g'));
@@ -4586,16 +4651,8 @@ function openInspector(d) {
     const f = S.farm;
     const penLv = f.penLv || 1;
     title.textContent = `Élevage (Enclos Niv.${penLv})`;
-    desc.textContent = `🐔 ${f.chickens || 0} (🥚 Œufs, mange blé/maïs) • 🐑 ${f.sheep} (🧶 Laine + 🥛 Lait, mange orge) • 🐷 ${f.pigs} (🍖 Viande, mange carottes/pdt) • 🐄 ${f.cows} (🥛 Lait, mange orge) • 🐎 ${f.horses} (💩 Fumier, mange orge)${f.alert ? ` • ⚠️ Il manque ${f.alert}` : ''}`;
+    desc.textContent = `🐔 ${f.chickens || 0} poules vivent ici (🥚 Œufs, mangent blé/maïs) — l'enclos ne garde que les petits animaux. 🐴 Gros animaux : ${bigAnimalCount()} (🐑 ${f.sheep} • 🐷 ${f.pigs} • 🐄 ${f.cows} • 🐎 ${f.horses}) dans tes Grands Champs : ${bigAnimalCount()}/${pastureCapacity()} places${pastureCapacity() === 0 ? ' — construis un 🐴 Grand Champ (Mode Création) pour les élever au large et en acheter d\'autres !' : ' — achète-les depuis la fiche d\'un Grand Champ.'}${f.alert ? ` • ⚠️ Il manque ${f.alert}` : ''}`;
     acts.appendChild(mkBtn('+ Poule (25🪙)', () => { if (S.gold < 25) return; S.gold -= 25; f.chickens = (f.chickens || 0) + 1; save(); openInspector(d); addLog('Élevage', 'Une poule rejoint l\'enclos : des œufs en vue !'); }));
-    acts.appendChild(mkBtn('+ Mouton (30🪙)', () => { if (S.gold < 30) return; S.gold -= 30; f.sheep++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    acts.appendChild(mkBtn('+ Cochon (55🪙)', () => { if (S.gold < 55) return; S.gold -= 55; f.pigs++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    if (penLv >= 2) {
-      acts.appendChild(mkBtn('+ Vache (95🪙, 5⚙️)', () => { if (S.gold < 95 || S.scrap < 5) return; S.gold -= 95; S.scrap -= 5; f.cows++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    }
-    if (penLv >= 3) {
-      acts.appendChild(mkBtn('+ Cheval (120🪙, 8⚙️)', () => { if (S.gold < 120 || S.scrap < 8) return; S.gold -= 120; S.scrap -= 8; f.horses++; save(); rebuildAnimalsVisual(); openInspector(d); }));
-    }
     if (penLv < 3) {
       const pGold = 90 * penLv, pScrap = 10 * penLv;
       acts.appendChild(mkBtn(`Agrandir enclos (${pGold}🪙, ${pScrap}⚙️)`, () => {
