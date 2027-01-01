@@ -4,6 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zombie Homestead 3D</title>
+  <script>
+    window.__errs = [];
+    window.addEventListener('error', function (e) {
+      var msg = (e.message || 'erreur') + ' @ ' + (e.filename || '') + ':' + (e.lineno || '');
+      window.__errs.push(msg);
+      var d = document.getElementById('errbox');
+      if (!d) { d = document.createElement('div'); d.id = 'errbox'; d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#a00;color:#fff;font:14px monospace;padding:10px;white-space:pre-wrap;'; document.body.appendChild(d); }
+      d.textContent = 'ERREURS: ' + window.__errs.join(' | ');
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      window.__errs.push('promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+    });
+  </script>
 </head>
 <body>
   <div id="app"></div>
