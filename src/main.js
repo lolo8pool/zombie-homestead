@@ -164,7 +164,7 @@ app.innerHTML = `
   </div>
 
   <!-- Minicarte -->
-  <div id="minimapWrap" style="position:fixed;left:12px;bottom:12px;z-index:23;background:rgba(250,245,228,.95);border:2px solid #c9b98f;border-radius:14px;padding:6px;box-shadow:0 3px 10px rgba(60,45,20,.2);">
+  <div id="minimapWrap" style="position:fixed;left:12px;bottom:12px;width:186px;z-index:23;background:rgba(250,245,228,.95);border:2px solid #c9b98f;border-radius:14px;padding:6px;box-shadow:0 3px 10px rgba(60,45,20,.2);">
     <div style="display:flex;gap:4px;margin-bottom:4px;">
       <button class="btn" id="navCamp" style="padding:3px 7px;font-size:10px;">⌂ Camp</button>
       <button class="btn" id="navRiver" style="padding:3px 7px;font-size:10px;">🌊 Rivière</button>
