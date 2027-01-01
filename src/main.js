@@ -527,7 +527,7 @@ scene.add(campGround);
 
 // Forêt autour du camp : les Bûcherons y coupent du bois (Étape 5).
 const TREE_SPOTS = [
-  { x: -15, z: -8 }, { x: -17, z: 3 }, { x: -14, z: 11 }, { x: 14, z: -9 }, { x: 17, z: -2 },
+  { x: -15, z: -8 }, { x: -24.5, z: 9.5 }, { x: -14, z: 11 }, { x: 14, z: -9 }, { x: 23.5, z: -9.5 },
   { x: 15, z: 10 }, { x: -9, z: -12.2 }, { x: 8, z: -12.2 }, { x: 0, z: 17 }, { x: -11, z: 14 },
 ];
 // La rivière derrière le camp (au nord) : source d'eau brute à purifier (Étape 6).
@@ -658,6 +658,10 @@ addLamp(4.6, -2.2, false);
 let seedRand = 42;
 const rand = () => { seedRand = (seedRand * 16807) % 2147483647; return seedRand / 2147483647; };
 const inRect = (x, z, r, m = 1.5) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
+// Les terrains des lots : AUCUN décor ne doit y pousser (arbres, rochers, buissons,
+// fleurs, touffes d'herbe) — un lot acheté doit être propre, prêt à construire.
+const LOT_RECTS = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x1: -12.5, z1: 6 }, { x0: 21, z0: -6, x1: 29, z1: 6 }, { x0: -29, z0: -6, x1: -21, z1: 6 }, { x0: -8, z0: -24, x1: 8, z1: -19 }];
+const inLot = (x, z, m = 0.4) => LOT_RECTS.some(r => inRect(x, z, r, m));
 function scatterPos(minR, maxR) {
   for (let tries = 0; tries < 24; tries++) {
     const a = rand() * Math.PI * 2;
@@ -665,8 +669,7 @@ function scatterPos(minR, maxR) {
     const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85;
     if (z < -11.8 && z > -19.2) continue;                    // pas dans la rivière
     if (Math.abs(x) < 14 && Math.abs(z) < 12) continue;      // pas dans le camp
-    const lotRects = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x1: -12.5, z1: 6 }, { x0: 21, z0: -6, x1: 29, z1: 6 }, { x0: -29, z0: -6, x1: -21, z1: 6 }, { x0: -8, z0: -24, x1: 8, z1: -19 }];
-    if (lotRects.some(r => inRect(x, z, r))) continue; // pas dans les lots
+    if (inLot(x, z, 2.0)) continue; // pas dans les lots (ni collé à leur bordure)
     if (Math.abs(z - 14.8) < 2.4 && Math.abs(x) < 19) continue; // pas sur les véhicules
     return { x, z };
   }
@@ -709,6 +712,7 @@ for (let i = 0; i < 42; i++) {
   const z = inCampF ? (rand() * 2 - 1) * 9.2 : (rand() * 2 - 1) * 16;
   if (!inCampF && Math.abs(x) < 13 && Math.abs(z) < 11) continue;
   if (z < -11.8 && z > -19.2) continue;
+  if (inLot(x, z)) continue;
   const fl = new THREE.Group();
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.30, 5), stemMat);
   stem.position.y = 0.15;
@@ -726,6 +730,7 @@ for (let i = 0; i < 170; i++) {
   const z = inCamp ? (rand() * 2 - 1) * 9.4 : (rand() * 2 - 1) * 24;
   if (!inCamp && Math.abs(x) < 13 && Math.abs(z) < 11) continue;
   if (z < -11.8 && z > -19.2) continue;
+  if (inLot(x, z)) continue;
   const t = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34 + rand() * 0.2, 5), tuftMats[i % 3]);
   t.position.set(x, 0.2, z);
   t.rotation.z = (rand() - 0.5) * 0.35;
@@ -2932,9 +2937,8 @@ function buildLotVisuals() {
     ground.position.set(cx, 0.03, cz);
     ground.receiveShadow = true;
     lotGroup.add(ground);
-    const label = makeLotLabel(def.name, cleared ? '✅ Défriché — constructible' : owned ? `⛏️ Défrichage ${Math.floor(owned.progress || 0)}%` : lotReqMet(def) ? `💰 ${def.price}🪙 — onglet Village` : `🔒 ${def.reqLabel}`);
-    label.position.set(cx, 0.07, cz);
-    lotGroup.add(label);
+    // Plus AUCUNE écriture peinte au sol sur les lots (Laurent, 01/01/2027 : « les écritures,
+    // aucun intérêt ») — l'état des lots se voit à la couleur du sol et dans l'onglet Village.
     // Pas de clôture ici : c'est buildPalissade() qui dessine l'anneau autour des lots défrichés.
     // (L'ancienne clôture simplifiée en plus créait un doublon qui se chevauchait avec la palissade.)
     // Pendant le défrichage, les arbres encore debout sont visibles : le Bûcheron les abat un par un.
