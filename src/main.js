@@ -296,7 +296,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-17h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-18h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -466,7 +466,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-17h45';
+const BUILD_TAG = 'v01/01-18h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -474,7 +474,15 @@ const BUILD_TAG = 'v01/01-17h45';
 // Principe : la sauvegarde LOCALE reste la base du jeu ; quand le joueur est
 // connecté, une copie part dans Firestore (doc saves/{uid}) et la plus récente
 // des deux gagne. Sans compte ou hors ligne, le jeu est strictement inchangé.
-const FIREBASE_CONFIG = null; // ← config du projet Firebase, collée ici après l'étape console
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTk1olIWZ5C9I8PVqYXBzlGfJd3kG01m8",
+  authDomain: "lolo8pool.firebaseapp.com",
+  projectId: "lolo8pool",
+  storageBucket: "lolo8pool.firebasestorage.app",
+  messagingSenderId: "554057654515",
+  appId: "1:554057654515:web:5637340fa2c1567bc59786",
+  measurementId: "G-5F1DJLNSJ1"
+};
 let cloudUser = null, cloudDb = null, cloudPushTimer = 0;
 
 function pushCloudSave() {
