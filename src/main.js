@@ -20,6 +20,10 @@ const BUILD_COSTS = {
   bakery: { gold: 140, scrap: 25, label: 'Boulangerie',  refundGold: 70, refundScrap: 10 },
   cuisine:    { gold: 160, scrap: 0, label: 'Cuisine',    refundGold: 80, refundScrap: 0 },
   infirmary:  { gold: 170, scrap: 0, label: 'Infirmerie', refundGold: 85, refundScrap: 0 },
+  chenil:     { gold: 150, scrap: 20, label: 'Chenil',      refundGold: 75, refundScrap: 8 },
+  watchtower: { gold: 130, scrap: 25, label: 'Tour de guet', refundGold: 65, refundScrap: 10 },
+  traps:      { gold: 40,  scrap: 8,  label: 'Pièges',       refundGold: 20, refundScrap: 3 },
+  spotlight:  { gold: 110, scrap: 20, label: 'Projecteur',   refundGold: 55, refundScrap: 8 },
 };
 
 const ROLE_LABELS = {
@@ -151,6 +155,10 @@ app.innerHTML = `
     <button class="build-item" data-build="bakery">🍞 Boulangerie (140🪙, 25⚙️)</button>
     <button class="build-item" data-build="cuisine">🍲 Cuisine (160🪙)</button>
     <button class="build-item" data-build="infirmary">⛑️ Infirmerie (170🪙)</button>
+    <button class="build-item" data-build="chenil">🐕 Chenil (150🪙, 20⚙️)</button>
+    <button class="build-item" data-build="watchtower">🗼 Tour de guet (130🪙, 25⚙️)</button>
+    <button class="build-item" data-build="traps">🪤 Pièges (40🪙, 8⚙️)</button>
+    <button class="build-item" data-build="spotlight">🔦 Projecteur (110🪙, 20⚙️)</button>
     <button id="rotateBuildBtn" class="btn" style="padding:5px 9px;font-size:11px;">↻ Pivoter (R)</button>
     <span style="font-size:11px;color:#b8cde0;">Clic sur le camp pour poser • Échap pour quitter</span>
   </div>
@@ -256,7 +264,8 @@ const defaultState = () => ({
   seeds: defaultSeeds(),
   survivors: defaultSurvivors(),
   customBuildings: [],
-  pendingArrival: null, lastArrivalDay: 0
+  pendingArrival: null, lastArrivalDay: 0,
+  dogs: [], palissade: { level: 1 }, dogsHungry: false
 });
 
 let S;
@@ -279,6 +288,10 @@ try {
   S.survivors.forEach(sv => { const d = freshSurvivorStats(); for (const k of Object.keys(d)) if (sv[k] === undefined) sv[k] = d[k]; if (!ROLE_LABELS[sv.role]) sv.role = 'garden'; });
   if (S.pendingArrival === undefined) S.pendingArrival = null;
   if (!S.lastArrivalDay) S.lastArrivalDay = 0;
+  if (!Array.isArray(S.dogs)) S.dogs = [];
+  S.dogs.forEach(dg => { if (!dg.stage) dg.stage = 'chiot'; if (dg.ageDays === undefined) dg.ageDays = 0; });
+  if (!S.palissade || !S.palissade.level) S.palissade = { level: 1 };
+  if (S.dogsHungry === undefined) S.dogsHungry = false;
 } catch {
   S = defaultState();
 }
@@ -872,7 +885,7 @@ function buildCustomVisual(data) {
   const g = new THREE.Group();
   g.position.set(data.x, 0, data.z);
   g.rotation.y = data.rotY || 0;
-  let plant = null;
+  let plant = null, light = null;
 
   if (data.kind === 'plot') {
     const soil = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x4b3523 }));
@@ -939,11 +952,52 @@ function buildCustomVisual(data) {
     const roofI = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 2.2), new THREE.MeshStandardMaterial({ color: 0xb8452e }));
     roofI.position.y = 1.9;
     g.add(bodyI, crossV, crossH, roofI);
+  } else if (data.kind === 'chenil') {
+    const floorC = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 2.8), new THREE.MeshStandardMaterial({ color: 0x4a422c, roughness: 0.95 }));
+    floorC.position.y = 0.07; floorC.receiveShadow = true;
+    const niche = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.1), new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.9 }));
+    niche.position.set(-0.8, 0.45, -0.6); niche.castShadow = true;
+    const roofC = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0x6e4630 }));
+    roofC.position.set(-0.8, 1.15, -0.6); roofC.rotation.y = Math.PI / 4;
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0xb8452e }));
+    bowl.position.set(0.9, 0.16, 0.7);
+    g.add(floorC, niche, roofC, bowl);
+  } else if (data.kind === 'watchtower') {
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 0.9 });
+    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.22), legMat);
+      leg.position.set(lx, 2.2, lz); leg.castShadow = true;
+      g.add(leg);
+    });
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.1, 2.3), new THREE.MeshStandardMaterial({ color: 0x7d6248, roughness: 0.9 }));
+    cab.position.y = 4.9; cab.castShadow = true;
+    const roofT = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.8, 4), new THREE.MeshStandardMaterial({ color: 0x54432a }));
+    roofT.position.y = 5.85; roofT.rotation.y = Math.PI / 4; roofT.castShadow = true;
+    g.add(cab, roofT);
+  } else if (data.kind === 'traps') {
+    const baseT = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 2.4), new THREE.MeshStandardMaterial({ color: 0x3a3f35, roughness: 1 }));
+    baseT.position.y = 0.05; baseT.receiveShadow = true;
+    g.add(baseT);
+    const spikeMat = new THREE.MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.7, roughness: 0.4 });
+    for (let sx = -0.8; sx <= 0.8; sx += 0.55) for (let sz = -0.8; sz <= 0.8; sz += 0.55) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.5, 5), spikeMat);
+      spike.position.set(sx, 0.32, sz);
+      g.add(spike);
+    }
+  } else if (data.kind === 'spotlight') {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0x4c5157, metalness: 0.6, roughness: 0.5 }));
+    pole.position.y = 1.7; pole.castShadow = true;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xffd94d, emissive: 0xffb52e, emissiveIntensity: 0.7 }));
+    head.position.y = 3.5;
+    const lamp = new THREE.PointLight(0xffd9a0, 0, 13);
+    lamp.position.y = 3.4;
+    g.add(pole, head, lamp);
+    light = lamp;
   }
 
   scene.add(g);
   tag(g, 'custom', { id: data.id });
-  customRuntime.set(data.id, { data, group: g, plant, cooldown: 0 });
+  customRuntime.set(data.id, { data, group: g, plant, light, cooldown: 0 });
 }
 
 function rebuildCustomBuildings() {
@@ -1131,6 +1185,7 @@ function rollDailyPopulation() {
     addLog('Village', `🍼 Naissance au village : bienvenue à ${name} ! (bébé → enfant dans 2 jours → adulte dans 5 jours)`);
   }
   maybeArrival();
+  dailyDogCare();
   save();
 }
 
@@ -1173,8 +1228,8 @@ function tickNeeds() {
 
   // Constructeur : répare lentement la défense du camp, gratuitement.
   const builders = adults.filter(sv => sv.role === 'builder');
-  if (builders.length && S.def < 150) {
-    S.def = Math.min(150, S.def + 0.4 * builders.length);
+  if (builders.length && S.def < maxDef()) {
+    S.def = Math.min(maxDef(), S.def + 0.4 * builders.length);
     builders.forEach(b => gainXP(b, 0.03));
   }
 
@@ -1196,6 +1251,87 @@ function tickNeeds() {
   if (arrivalCheckCounter >= 60) { arrivalCheckCounter = 0; maybeArrival(); }
 
   save();
+}
+
+// ================= DÉFENSES : PALISSADE, CHIENS (Étape 4) =================
+function maxDef() { return [0, 150, 250, 350][S.palissade?.level || 1] || 150; }
+const PALISSADE_UPGRADES = { 1: { gold: 150, scrap: 30, label: 'Bois renforcé' }, 2: { gold: 300, scrap: 60, label: 'Pierre et métal' } };
+
+let palissadeGroup = null;
+function buildPalissade() {
+  if (palissadeGroup) { scene.remove(palissadeGroup); }
+  palissadeGroup = new THREE.Group();
+  const lv = S.palissade?.level || 1;
+  const styles = {
+    1: { color: 0x6e5136, h: 1.0, top: null },
+    2: { color: 0x7d5f3a, h: 1.5, top: 0x54432a },
+    3: { color: 0x8a8d90, h: 1.9, top: 0x4c5157 },
+  };
+  const st = styles[lv] || styles[1];
+  const mat = new THREE.MeshStandardMaterial({ color: st.color, roughness: 0.9 });
+  const seg = (w, x, z, rot) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, st.h, 0.28), mat);
+    m.position.set(x, st.h / 2, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true;
+    palissadeGroup.add(m);
+    if (st.top !== null) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.36), new THREE.MeshStandardMaterial({ color: st.top, roughness: 0.7, metalness: lv === 3 ? 0.6 : 0 }));
+      t.position.set(x, st.h + 0.08, z); t.rotation.y = rot; t.castShadow = true;
+      palissadeGroup.add(t);
+    }
+  };
+  seg(24.6, 0, -10.2, 0);            // nord (plein)
+  seg(10.6, -6.9, 10.2, 0);          // sud gauche
+  seg(10.6, 6.9, 10.2, 0);           // sud droit (porte de 3,4 au centre)
+  seg(20.6, -12.2, 0, Math.PI / 2);  // ouest
+  seg(20.6, 12.2, 0, Math.PI / 2);   // est
+  scene.add(palissadeGroup);
+}
+
+const DOG_STAGES = {
+  chiot:  { label: '🐶 Chiot',          size: 0.5,  dps: 0 },
+  garde:  { label: '🐕 Chien de garde', size: 0.75, dps: 4 },
+  combat: { label: '🐺 Chien de combat', size: 0.95, dps: 10 },
+};
+const dogAgents = [];
+function dogCapacity() { return S.customBuildings.filter(b => b.kind === 'chenil').length * 3; }
+function rebuildDogs() {
+  dogAgents.forEach(a => scene.remove(a.group));
+  dogAgents.length = 0;
+  S.dogs.forEach((dg, i) => {
+    const g = new THREE.Group();
+    const chenil = S.customBuildings.find(b => b.kind === 'chenil');
+    const bx = chenil ? chenil.x : -6, bz = chenil ? chenil.z : -6;
+    g.position.set(bx + Math.cos(i * 2.2) * 1.6, 0, bz + Math.sin(i * 2.2) * 1.6);
+    const fb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.35), new THREE.MeshStandardMaterial({ color: 0xa67848 }));
+    fb.position.y = 0.25; fb.castShadow = true;
+    g.add(fb);
+    const size = (DOG_STAGES[dg.stage] || DOG_STAGES.chiot).size;
+    loadCachedGlb(`${BASE}assets/Farm Animal Pack-glb/Pug.glb`, (m) => { g.remove(fb); fitModel(m, size, 0, 0); g.add(m); });
+    scene.add(g);
+    dogAgents.push({ data: dg, group: g, phase: Math.random() * 6 });
+  });
+}
+function dailyDogCare() {
+  if (!S.dogs.length) { S.dogsHungry = false; return; }
+  // Nourriture : 1 viande par chien et par jour, prise automatiquement au Grenier.
+  const need = S.dogs.length;
+  if ((S.stock.viande || 0) >= need) {
+    S.stock.viande -= need;
+    S.dogsHungry = false;
+  } else {
+    if (!S.dogsHungry) addLog('Chenil', `⚠️ Pas assez de 🍖 Viande au Grenier pour nourrir les ${need} chien(s) : ils ne progressent pas et ne défendent pas aujourd'hui.`);
+    S.dogsHungry = true;
+    return;
+  }
+  // Progression : chiot →(1 j)→ chien de garde →(2 j, 1 j avec un Dresseur)→ chien de combat.
+  const hasTrainer = S.survivors.some(sv => sv.role === 'trainer' && (!sv.stage || sv.stage === 'adulte'));
+  let changed = false;
+  S.dogs.forEach(dg => {
+    dg.ageDays = (dg.ageDays || 0) + 1;
+    if (dg.stage === 'chiot' && dg.ageDays >= 1) { dg.stage = 'garde'; dg.ageDays = 0; changed = true; addLog('Chenil', '🐕 Un chiot devient Chien de garde : il commence à défendre le camp !'); }
+    else if (dg.stage === 'garde' && dg.ageDays >= (hasTrainer ? 1 : 2)) { dg.stage = 'combat'; dg.ageDays = 0; changed = true; addLog('Chenil', '🐺 Un chien de garde devient Chien de combat : dégâts doublés !'); }
+  });
+  if (changed) rebuildDogs();
 }
 
 // ================= MODE CRÉATION =================
@@ -1519,6 +1655,22 @@ function openInspector(d) {
       desc.textContent = `Un Cuisinier y prépare des repas : 1 🍖 Viande + 1 🥕 Carotte → 1 🍲 Repas (mangé en priorité, gros bonus de moral). Repas prêts : ${S.stock.repas || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Cuisinier assigné !'}`;
     } else if (b.kind === 'infirmary') {
       desc.textContent = `Les Soigneurs y soignent les blessés beaucoup plus vite. Santé moyenne du village : ${Math.round(S.survivors.reduce((t, sv) => t + (sv.health ?? 100), 0) / Math.max(1, S.survivors.length))}%${S.survivors.some(sv => sv.role === 'healer' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Soigneur assigné !'}`;
+    } else if (b.kind === 'chenil') {
+      const byStage = st => S.dogs.filter(dg => dg.stage === st).length;
+      desc.textContent = `🐶 Chiots : ${byStage('chiot')} • 🐕 Gardes : ${byStage('garde')} • 🐺 Combat : ${byStage('combat')} (places : ${S.dogs.length}/${dogCapacity()}) • Progression : chiot →(1 jour)→ chien de garde →(2 jours, 1 seul avec un Dresseur)→ chien de combat • Chaque chien mange 1 🍖 Viande par jour, prise automatiquement au Grenier${S.dogsHungry ? ' • ⚠️ AFFAMÉS : pas assez de viande, ils ne défendent pas !' : ''} • Un Dresseur donne +25 % de dégâts aux chiens.`;
+      acts.appendChild(mkBtn('🐶 Adopter un chiot (40🪙)', () => {
+        if (S.gold < 40 || S.dogs.length >= dogCapacity()) return;
+        S.gold -= 40;
+        S.dogs.push({ stage: 'chiot', ageDays: 0 });
+        rebuildDogs(); save(); openInspector(d);
+        addLog('Chenil', '🐶 Un chiot rejoint le village ! Nourri chaque jour (1 🍖), il deviendra chien de garde demain.');
+      }, 'btn-g'));
+    } else if (b.kind === 'watchtower') {
+      desc.textContent = 'Un tireur posté en hauteur : il tire sur les zombies et chaque tour donne +15 % de dégâts à toutes tes défenses (max +45 %).';
+    } else if (b.kind === 'traps') {
+      desc.textContent = 'Des pointes au sol : les zombies qui marchent dessus prennent 12 dégâts (déclenchement toutes les 0,6 s). Place-les sur leur chemin, près de la palissade !';
+    } else if (b.kind === 'spotlight') {
+      desc.textContent = `La nuit réelle (19h-7h), les zombies éclairés avancent 18 % moins vite et tes défenses font +15 % de dégâts. ${spotlightNight ? '🔦 Actif en ce moment !' : 'Éteint le jour.'} (Sa consommation électrique arrivera avec l'étape Eau & Énergie.)`;
     } else {
       desc.textContent = `Tourelle Niv.${S.turretLv} • Tire automatiquement.`;
     }
@@ -1595,11 +1747,24 @@ function openInspector(d) {
     }
   } else if (d.kind === 'house') {
     title.textContent = `Maison Niv.${S.houseLv} • Camp Niv.${S.campLv}`;
-    desc.textContent = `Améliore la défense ou agrandis la zone de construction. 🛏️ Lits : ${S.survivors.length}/${bedCapacity()} — chaque niveau de Maison ajoute 2 lits pour accueillir de nouveaux habitants.`;
+    desc.textContent = `Améliore la défense ou agrandis la zone de construction. 🛏️ Lits : ${S.survivors.length}/${bedCapacity()} — chaque niveau de Maison ajoute 2 lits. 🛡️ Palissade Niv.${S.palissade?.level || 1} : ${Math.round(S.def)}/${maxDef()} PV.`;
     acts.appendChild(mkBtn(`Améliorer (${S.houseLv * 80}🪙, 10⚙️)`, () => {
       if (S.gold < S.houseLv * 80 || S.scrap < 10) return;
-      S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def = Math.min(350, S.def + 45); save(); openInspector(d);
+      S.gold -= S.houseLv * 80; S.scrap -= 10; S.houseLv++; S.def = Math.min(maxDef(), S.def + 45); save(); openInspector(d);
     }));
+    const palLv = S.palissade?.level || 1;
+    if (palLv < 3) {
+      const up = PALISSADE_UPGRADES[palLv];
+      acts.appendChild(mkBtn(`🛡️ Palissade → Niv.${palLv + 1} ${up.label} (${up.gold}🪙, ${up.scrap}⚙️)`, () => {
+        if (S.gold < up.gold || S.scrap < up.scrap) return;
+        S.gold -= up.gold; S.scrap -= up.scrap;
+        if (!S.palissade) S.palissade = { level: 1 };
+        S.palissade.level = palLv + 1;
+        S.def = maxDef();
+        buildPalissade(); save(); openInspector(d);
+        addLog('Camp', `🛡️ Palissade améliorée : ${up.label} ! Défense restaurée au maximum (${maxDef()} PV).`);
+      }, 'btn-b'));
+    }
     if (S.campLv < 3) {
       const cGold = 120 * S.campLv, cScrap = 15 * S.campLv;
       acts.appendChild(mkBtn(`Agrandir le camp (${cGold}🪙, ${cScrap}⚙️)`, () => {
@@ -1682,9 +1847,9 @@ document.getElementById('eatBtn').onclick = () => {
   addLog('Camp', `Repas pris au Grenier (${ITEM_DEFS[k].icon} ${ITEM_DEFS[k].label}) : +25❤️`);
 };
 document.getElementById('repairBtn').onclick = () => {
-  if (S.gold < 25 || S.def >= 150) return;
+  if (S.gold < 25 || S.def >= maxDef()) return;
   S.gold -= 25;
-  S.def = Math.min(150, S.def + 50);
+  S.def = Math.min(maxDef(), S.def + 50);
   save();
 };
 document.getElementById('resetBtn').onclick = () => {
@@ -1857,7 +2022,7 @@ function updateSurvivorsAI(dt) {
         if (agent.cd <= 0) {
           agent.cd = Math.max(0.42, 1.05 - S.gunLv * 0.1);
           const trainerBonus = S.survivors.some(x => x.role === 'trainer' && (!x.stage || x.stage === 'adulte')) ? 1.1 : 1;
-          z.hp -= (8 + S.gunLv * 5) * (1 + 0.05 * ((sv.level || 1) - 1)) * trainerBonus;
+          z.hp -= (8 + S.gunLv * 5) * (1 + 0.05 * ((sv.level || 1) - 1)) * trainerBonus * towerMul;
           fireTracer(agent.group.position.clone().add(new THREE.Vector3(0, 1.3, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffa94d);
         }
       } else {
@@ -1901,6 +2066,7 @@ function updateSurvivorsAI(dt) {
 // ================= BOUCLE PRINCIPALE =================
 const center = new THREE.Vector3(0, 0, 0);
 let last = performance.now(), hadZ = false, hudAcc = 0, upgradeAcc = 0, needsAcc = 0;
+let towerMul = 1, spotlightNight = false;
 
 function loop(now) {
   requestAnimationFrame(loop);
@@ -1921,6 +2087,12 @@ function loop(now) {
       if (p.progress >= 1) { p.progress = 1; p.state = 'ready'; }
     }
   });
+
+  // Multiplicateurs de défense (tours de guet, projecteur la nuit réelle).
+  towerMul = 1 + Math.min(0.45, S.customBuildings.filter(b => b.kind === 'watchtower').length * 0.15);
+  const hrNow = new Date().getHours();
+  spotlightNight = hasBuilding('spotlight') && (hrNow >= 19 || hrNow < 7);
+  if (spotlightNight) towerMul *= 1.15;
 
   const activeFarmers = updateSurvivorsAI(dt);
   const farmBonus = 1 + activeFarmers * 0.35;
@@ -2006,9 +2178,29 @@ function loop(now) {
         const z = zombies[0];
         group.lookAt(z.mesh.position.x, group.position.y, z.mesh.position.z);
         rt.cooldown = Math.max(0.32, 1.15 - S.turretLv * 0.15);
-        z.hp -= 10 + S.turretLv * 8;
+        z.hp -= (10 + S.turretLv * 8) * towerMul;
         fireTracer(group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
       }
+    } else if (data.kind === 'watchtower') {
+      rt.cooldown -= dt;
+      if (zombies.length && rt.cooldown <= 0) {
+        const z = zombies[0];
+        rt.cooldown = 0.9;
+        z.hp -= (6 + S.turretLv * 3) * towerMul;
+        fireTracer(group.position.clone().add(new THREE.Vector3(0, 5.0, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xfff2b0);
+      }
+    } else if (data.kind === 'traps') {
+      rt.cooldown -= dt;
+      if (rt.cooldown <= 0) {
+        let hit = false;
+        zombies.forEach(z => {
+          const dx = z.mesh.position.x - group.position.x, dz = z.mesh.position.z - group.position.z;
+          if (dx * dx + dz * dz < 5.8) { z.hp -= 12; hit = true; }
+        });
+        if (hit) rt.cooldown = 0.6;
+      }
+    } else if (data.kind === 'spotlight') {
+      if (rt.light) rt.light.intensity = spotlightNight ? 2.4 : 0;
     }
   });
 
@@ -2019,8 +2211,37 @@ function loop(now) {
     t.g.lookAt(z.mesh.position.x, t.g.position.y, z.mesh.position.z);
     if (t.cooldown <= 0) {
       t.cooldown = Math.max(0.28, 1.1 - S.turretLv * 0.15);
-      z.hp -= 12 + S.turretLv * 9;
+      z.hp -= (12 + S.turretLv * 9) * towerMul;
       fireTracer(t.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), z.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
+    }
+  });
+
+  // Chiens : dégâts continus sur le zombie de tête (s'ils sont nourris) + déplacements.
+  if (!S.dogsHungry && zombies.length) {
+    const hasTrainer = S.survivors.some(sv => sv.role === 'trainer' && (!sv.stage || sv.stage === 'adulte'));
+    const dogDps = S.dogs.reduce((t, dg) => t + (DOG_STAGES[dg.stage]?.dps || 0), 0) * (hasTrainer ? 1.25 : 1);
+    if (dogDps > 0) zombies[0].hp -= dogDps * dt;
+  }
+  dogAgents.forEach((da) => {
+    const chenil = S.customBuildings.find(b => b.kind === 'chenil');
+    const bx = chenil ? chenil.x : -6, bz = chenil ? chenil.z : -6;
+    let tx, tz;
+    if (zombies.length && da.data.stage !== 'chiot') {
+      const zp = zombies[0].mesh.position;
+      const d = Math.hypot(zp.x, zp.z) || 1;
+      const cl = Math.min(1, 10.5 / d);
+      tx = zp.x * cl; tz = zp.z * cl;
+    } else {
+      const t = performance.now() * 0.0009 + da.phase;
+      tx = bx + Math.cos(t) * 2.0; tz = bz + Math.sin(t) * 1.7;
+    }
+    const dx = tx - da.group.position.x, dz = tz - da.group.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.15) {
+      const sp = (da.data.stage === 'combat' ? 3.4 : 2.4) * dt;
+      da.group.position.x += (dx / dist) * Math.min(sp, dist);
+      da.group.position.z += (dz / dist) * Math.min(sp, dist);
+      da.group.lookAt(tx, 0, tz);
     }
   });
 
@@ -2036,7 +2257,7 @@ function loop(now) {
       continue;
     }
     const v = center.clone().sub(z.mesh.position), d = v.length();
-    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt); z.mesh.lookAt(0, 0, 0); z.phase += dt * 7; z.mesh.position.y = Math.abs(Math.sin(z.phase)) * 0.12; }
+    if (d > 5.0) { v.normalize(); z.mesh.position.addScaledVector(v, z.speed * dt * (spotlightNight ? 0.82 : 1)); z.mesh.lookAt(0, 0, 0); z.phase += dt * 7; z.mesh.position.y = Math.abs(Math.sin(z.phase)) * 0.12; }
     else { z.atkCd -= dt; if (z.atkCd <= 0) { z.atkCd = 1.2; if (S.def > 0) S.def = Math.max(0, S.def - 4); else S.hp = Math.max(0, S.hp - 5); } }
   }
 
@@ -2070,6 +2291,8 @@ addEventListener('resize', () => {
 });
 
 applyVisualUpgrades(S);
+buildPalissade();
+rebuildDogs();
 syncHud();
 initDailySystem();
 requestAnimationFrame(loop);
