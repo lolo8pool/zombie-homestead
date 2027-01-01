@@ -3247,6 +3247,27 @@ let towerMul = 1, spotlightNight = false;
 
 function loop(now) {
   requestAnimationFrame(loop);
+
+// DEBUG temporaire : liste les plus gros objets de la scène (diagnostic « tank »)
+setTimeout(() => {
+  const rows = [];
+  scene.traverse(o => {
+    if (o.isMesh) {
+      const box = new THREE.Box3().setFromObject(o);
+      const size = box.getSize(new THREE.Vector3());
+      const vol = size.x * size.y * size.z;
+      if (vol > 6) {
+        const wp = o.getWorldPosition(new THREE.Vector3());
+        rows.push(`${o.geometry?.type || '?'} pos(${wp.x.toFixed(1)},${wp.z.toFixed(1)}) taille(${size.x.toFixed(1)}x${size.y.toFixed(1)}x${size.z.toFixed(1)}) couleur=${o.material?.color?.getHexString?.() || '?'}`);
+      }
+    }
+  });
+  const d = document.createElement('div');
+  d.id = 'debugbox';
+  d.style.cssText = 'position:fixed;bottom:0;left:0;z-index:99999;background:rgba(0,0,0,0.85);color:#0f0;font:12px monospace;padding:8px;max-width:70vw;white-space:pre-wrap;';
+  d.textContent = 'GROS OBJETS:\n' + rows.join('\n');
+  document.body.appendChild(d);
+}, 6000);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
