@@ -41,6 +41,10 @@ const BUILD_COSTS = {
   taverne:      { gold: 170, scrap: 20, wood: 30, label: 'Taverne', icon: '🍺', refundGold: 85, refundScrap: 8, refundWood: 12 },
   puits:        { gold: 70,  scrap: 8,  wood: 0, stone: 10, label: 'Puits', icon: '🪣', refundGold: 35, refundScrap: 3, refundWood: 0, refundStone: 4 },
   radio:        { gold: 180, scrap: 25, wood: 10, label: 'Tour radio', icon: '📻', refundGold: 90, refundScrap: 10, refundWood: 4 },
+  grange:       { gold: 160, scrap: 15, wood: 35, label: 'Grange fermée', icon: '🏚️', refundGold: 80, refundScrap: 6, refundWood: 14 },
+  cloture:      { gold: 120, scrap: 20, wood: 10, label: 'Clôture électrique', icon: '⚡', refundGold: 60, refundScrap: 8, refundWood: 4 },
+  epouvantail:  { gold: 40,  scrap: 2,  wood: 8,  label: 'Épouvantail sonore', icon: '🔔', refundGold: 20, refundScrap: 1, refundWood: 3 },
+  citerne:      { gold: 130, scrap: 15, wood: 10, stone: 15, label: 'Grande Citerne', icon: '🛢️', refundGold: 65, refundScrap: 6, refundWood: 4, refundStone: 6 },
 };
 
 // Durée de chantier d'un bâtiment neuf (secondes) : court pour les petits, plus long pour les gros.
@@ -265,7 +269,7 @@ function tickArchitect(dt) {
     }
   }
   // Priorité 3 : le bâtiment utile le moins avancé (production, puis défense, puis énergie).
-  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps'];
+  const PRIO = ['bakery', 'market', 'cuisine', 'infirmary', 'cabane', 'ecole', 'chasse', 'moulin', 'fumoir', 'couture', 'taverne', 'radio', 'scierie', 'atelier', 'entrepot', 'campmil', 'turret', 'watchtower', 'chenil', 'solaire', 'eolienne', 'batterie', 'purificateur', 'reservoir', 'recuperateur', 'puits', 'spotlight', 'farm', 'champ', 'traps', 'grange', 'citerne', 'cloture'];
   const candidates = S.customBuildings.filter(b => b.state === 'active' && (b.level || 1) < 5 && PRIO.includes(b.kind))
     .sort((x, y) => (PRIO.indexOf(x.kind) - PRIO.indexOf(y.kind)) || ((x.level || 1) - (y.level || 1)));
   for (const b of candidates) { if (launchCustom(b)) return; }
@@ -330,7 +334,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-24h15</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -362,6 +366,7 @@ app.innerHTML = `
       <button class="build-item" data-build="farm">🐄 Enclos (110🪙, 10⚙️)</button>
       <button class="build-item" data-build="champ">🐴 Grand Champ (180🪙, 15⚙️, 20🪵)</button>
       <button class="build-item" data-build="chasse">🏹 Cabane de chasse (130🪙, 10⚙️, 30🪵)</button>
+        <button class="build-item" data-build="cloture">⚡ Clôture électrique (120🪙, 20⚙️, 10🪵)</button>
     </div>
     <div class="build-group" data-cat="habitations">
       <button class="build-item" data-build="cabane">🏠 Cabane (100🪙, 5⚙️, 25🪵) • +2🛏️ lits</button>
@@ -376,6 +381,8 @@ app.innerHTML = `
       <button class="build-item" data-build="ecole">📚 École (140🪙, 15⚙️, 25🪵)</button>
       <button class="build-item" data-build="taverne">🍺 Taverne (170🪙, 20⚙️, 30🪵)</button>
       <button class="build-item" data-build="radio">📻 Tour radio (180🪙, 25⚙️, 10🪵)</button>
+        <button class="build-item" data-build="grange">🏚️ Grange fermée (160🪙, 15⚙️, 35🪵)</button>
+        <button class="build-item" data-build="epouvantail">🔔 Épouvantail sonore (40🪙, 2⚙️, 8🪵)</button>
     </div>
     <div class="build-group" data-cat="industrie">
       <button class="build-item" data-build="scierie">🪚 Scierie (150🪙, 20⚙️, 30🪵)</button>
@@ -389,6 +396,7 @@ app.innerHTML = `
       <button class="build-item" data-build="purificateur">💧 Purificateur (120🪙, 15⚙️)</button>
       <button class="build-item" data-build="recuperateur">🌧️ Récupérateur de pluie (60🪙, 5⚙️, 5🪵)</button>
       <button class="build-item" data-build="puits">🪣 Puits (70🪙, 8⚙️, 10🪨)</button>
+        <button class="build-item" data-build="citerne">🛢️ Grande Citerne (130🪙, 15⚙️, 10🪵, 15🪨)</button>
       <button class="build-item" data-build="solaire">☀️ Panneau solaire (100🪙, 15⚙️)</button>
       <button class="build-item" data-build="eolienne">🌬️ Éolienne (140🪙, 20⚙️, 10🪵)</button>
       <button class="build-item" data-build="batterie">🔋 Batterie (80🪙, 20⚙️)</button>
@@ -546,7 +554,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-24h';
+const BUILD_TAG = 'v01/01-24h15';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -2471,7 +2479,7 @@ function makeScaffold(w = 3.6, d = 3.6, h = 3.2) {
   plank.position.set(0, h * 0.55 + 0.06, hd + 0.12); plank.rotation.y = 0.2; g.add(plank);
   return g;
 }
-const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2] };
+const SCAFFOLD_SIZE = { watchtower: [3.4, 3.4, 5.6], turret: [3.0, 3.0, 2.6], cabane: [4.2, 3.6, 3.4], farm: [4.4, 3.8, 2.6], plot: [2.4, 2.4, 1.8], road: [2.6, 2.6, 1.6], champ: [10, 7.6, 3.2], scierie: [4.8, 4.2, 3.2], atelier: [3.8, 3.4, 3.0], entrepot: [5.6, 4.8, 3.8], campmil: [5.8, 5.2, 3.6], ecole: [4.4, 3.8, 3.6], chasse: [3.8, 3.4, 3.2], fumoir: [3.2, 2.8, 3.4], moulin: [3.6, 3.4, 5.4], couture: [4.2, 3.6, 3.2], taverne: [5.0, 4.4, 3.6], puits: [2.4, 2.4, 2.8], radio: [2.6, 2.6, 6.2], grange: [5.4, 4.4, 3.6], cloture: [3.4, 3.4, 1.6], epouvantail: [1.2, 1.2, 2.2], citerne: [3.2, 3.2, 2.6] };
 
 // ======== ATELIER « BÂTIMENTS RÉALISTES » ========
 // Demande de Laurent (01/01/2027) : « refais les bâtiments pour qu'ils soient super
@@ -2847,6 +2855,36 @@ function buildCustomVisual(data) {
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 7), new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xc2170f, emissiveIntensity: 1.4 }));
     beacon.position.y = 5.68; g.add(beacon);
     const signR = emojiSign('📻', 0.5); signR.position.set(0.8, 1.0, 0.55); signR.rotation.y = 0.6; g.add(signR);
+    } else if (data.kind === 'grange') {
+      const walls = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 3.4), M(0x8a4a38)); walls.position.y = 1.3; g.add(walls);
+      const roof = prismRoof(4.8, 1.5, 3.8, M(0x5d4037)); roof.position.y = 3.35; g.add(roof);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.0, 0.1), M(0x4e342e)); door.position.set(0, 1.0, 1.73); g.add(door);
+      const cross1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.06), M(0xd7ccc8)); cross1.position.set(0, 1.0, 1.8); cross1.rotation.z = 0.75; g.add(cross1);
+      const cross2 = cross1.clone(); cross2.rotation.z = -0.75; g.add(cross2);
+      const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 10), M(0xd9b23a)); hay.rotation.z = Math.PI / 2; hay.position.set(2.9, 0.55, 0.9); g.add(hay);
+      const hay2 = hay.clone(); hay2.position.set(2.9, 0.55, -0.7); g.add(hay2);
+      const sign = emojiSign('🐄', 1.0); sign.position.set(0, 3.1, 1.95); g.add(sign);
+    } else if (data.kind === 'cloture') {
+      const postM = M(0x6d4c41), wireM = M(0xb0bec5, 0.35);
+      const corners = [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]];
+      corners.forEach(([px, pz]) => { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.2, 0.14), postM); pp.position.set(px, 0.6, pz); g.add(pp); });
+      for (let sd = 0; sd < 4; sd++) { const a = corners[sd], b = corners[(sd + 1) % 4]; [0.55, 1.0].forEach(h => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const wgeo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.03, 0.03), wireM); wgeo.position.set((a[0] + b[0]) / 2, h, (a[1] + b[1]) / 2); wgeo.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(wgeo); }); }
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.3), M(0x37474f)); box.position.set(1.9, 0.35, 0); g.add(box);
+      const sign = emojiSign('⚡', 0.8); sign.position.set(0, 1.7, 0); g.add(sign);
+    } else if (data.kind === 'epouvantail') {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.0, 6), M(0x6d4c41)); pole.position.y = 1.0; g.add(pole);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), M(0x6d4c41)); arm.rotation.z = Math.PI / 2; arm.position.y = 1.55; g.add(arm);
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.3), M(0xb0413e)); shirt.position.y = 1.25; g.add(shirt);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 8, 8), M(0xe0c084)); head.position.y = 1.95; g.add(head);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 8), M(0xc9a227)); hat.position.y = 2.18; g.add(hat);
+      [-0.6, 0.6].forEach(cx => { const can = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.18, 6), M(0xb0bec5, 0.35)); can.position.set(cx, 1.32, 0); g.add(can); });
+      const sign = emojiSign('🔔', 0.6); sign.position.set(0, 2.6, 0); g.add(sign);
+    } else if (data.kind === 'citerne') {
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.2, 14), M(0x90a4ae, 0.45)); tank.position.y = 1.1; g.add(tank);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.6, 14), M(0x607d8b)); roof.position.y = 2.5; g.add(roof);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 6), M(0x546e7a)); pipe.position.set(1.45, 0.8, 0); g.add(pipe);
+      const tap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), M(0xffb300)); tap.position.set(1.45, 0.35, 0); g.add(tap);
+      const sign = emojiSign('💧', 0.9); sign.position.set(0, 3.1, 0.9); g.add(sign);
   } else if (data.kind === 'champ') {
     // GRAND CHAMP : vaste pâture clôturée (9,6 × 7,2 m) pour les gros animaux —
     // râtelier à foin, abreuvoir, abri ouvert, bottes de foin, enseigne 🐴 au portail.
@@ -3330,7 +3368,7 @@ function tickWildAnimals(dt) {
     // Défense automatique : les gardes tirent à 18 m, les chiens adultes mordent à 9 m.
     let dps = 0;
     for (const a of survivorAgents) { if (a.data.role === 'guard' && (!a.data.stage || a.data.stage === 'adulte') && Math.hypot(a.group.position.x - wp.x, a.group.position.z - wp.z) < 18) { dps += 14; break; } }
-    for (const da of dogAgents) { if (da.data.stage !== 'chiot' && Math.hypot(da.group.position.x - wp.x, da.group.position.z - wp.z) < 9) dps += 22; }
+    for (const da of dogAgents) { if (da.data.stage === 'chiot') continue; const dd = Math.hypot(da.group.position.x - wp.x, da.group.position.z - wp.z); if (da.data.stage === 'berger' ? dd < 14 : dd < 9) dps += da.data.stage === 'berger' ? 44 : 22; }
     if (dps > 0 && w.state !== 'flee') {
       w.hp -= dps * dt;
       if (w.hp <= 0) {
@@ -3342,6 +3380,16 @@ function tickWildAnimals(dt) {
         continue;
       }
       if (w.hp < 18 && w.state === 'attack') { w.state = 'flee'; addLog('Village', `${w.kind === 'wolf' ? '🐺 Un loup blessé' : '🐗 Le sanglier blessé'} s'enfuit dans la forêt !`); }
+    }
+    // ⚡ Clôture électrique : 60 % de chances de repousser la bête avant l'attaque.
+    if (!w.repelChecked && w.state === 'approach') {
+      const champT = S.customBuildings.find(b => b.kind === 'champ' && b.state !== 'building');
+      const txT = w.kind === 'wolf' ? (champT ? champT.x : farmGroup.position.x) : (w.target ? w.target.x : wp.x);
+      const tzT = w.kind === 'wolf' ? (champT ? champT.z : farmGroup.position.z) : (w.target ? w.target.z : wp.z);
+      if (Math.hypot(txT - wp.x, tzT - wp.z) < 13) {
+        w.repelChecked = true;
+        if (hasBuilding('cloture') && Math.random() < 0.6) { w.state = 'flee'; addLog('Village', `⚡ La clôture électrique repousse ${w.kind === 'wolf' ? 'un loup' : 'le sanglier'} d'une bonne décharge !`); }
+      }
     }
     let tx, tz;
     if (w.state === 'flee') {
@@ -3379,16 +3427,21 @@ function tickWildAnimals(dt) {
         if (w.kind === 'wolf') {
           const f = S.farm;
           let victim = null;
-          if ((f.chickens || 0) > 0) { f.chickens--; victim = 'une poule'; }
+          if (hasBuilding('grange')) { victim = '__grange__'; addLog('Village', '🏚️ Les loups repartent bredouilles : le bétail dort en sécurité dans la Grange fermée !'); }
+          else if ((f.chickens || 0) > 0) { f.chickens--; victim = 'une poule'; }
           else if ((f.sheep || 0) > 0) { f.sheep--; victim = 'un mouton'; }
           else if ((f.pigs || 0) > 0) { f.pigs--; victim = 'un cochon'; }
           else if ((f.cows || 0) > 0) { f.cows--; victim = 'une vache'; }
           else if ((f.horses || 0) > 0) { f.horses--; victim = 'un cheval'; }
-          if (victim) { addLog('Alerte', `🐺 Les loups ont emporté ${victim} ! Des chiens adultes près de l'élevage les auraient chassés.`); rebuildAnimalsVisual(); }
-          else addLog('Village', '🐺 Les loups repartent bredouilles : plus rien à manger ici.');
+          if (victim && victim !== '__grange__') { addLog('Alerte', `🐺 Les loups ont emporté ${victim} ! Une Grange fermée mettrait le bétail à l'abri la nuit.`); rebuildAnimalsVisual(); }
+          else if (!victim) addLog('Village', '🐺 Les loups repartent bredouilles : plus rien à manger ici.');
         } else if (w.target) {
-          w.target.progress = 0.05;
-          addLog('Alerte', `🐗 Le sanglier a ravagé une parcelle de ${CROPS[w.target.crop]?.label || 'cultures'} ! La pousse repart presque de zéro… Un chien ou un garde à proximité l'aurait chassé.`);
+          if (hasBuilding('epouvantail') && Math.random() < 0.5) {
+            addLog('Village', '🔔 Au dernier moment, l\'Épouvantail sonore fait un vacarme d\'enfer : le sanglier détale sans rien ravager !');
+          } else {
+            w.target.progress = 0.05;
+            addLog('Alerte', `🐗 Le sanglier a ravagé une parcelle de ${CROPS[w.target.crop]?.label || 'cultures'} ! La pousse repart presque de zéro… Un Épouvantail sonore ou un chien de berger l'aurait chassé.`);
+          }
         }
         save();
         w.state = 'flee';
@@ -3718,6 +3771,18 @@ function rollDailyPopulation() {
     addLog('Village', `💕 ${a.name} et ${b.name} forment un couple ! Le village s'agrandit… peut-être bientôt un bébé.`);
   }
   // 🍼 NAISSANCES : réservées aux couples, s'il reste un lit et de quoi manger.
+  // ❄️ Froid d'hiver : sans Poêle à bois (onglet Village), le froid entame le
+  // moral et la santé ; avec, le village brûle 3 bois et tout le monde dort au chaud.
+  if (currentSeason().key === 'hiver') {
+    if (S.village?.poele && (S.wood || 0) >= 3) { S.wood -= 3; addLog('Village', '🔥 Le Poêle à bois ronronne (3 🪵 brûlés) : le village traverse l\'hiver au chaud, moral et santé préservés.'); }
+    else { S.survivors.forEach(sv => { sv.morale = Math.max(0, (sv.morale ?? 80) - 5); sv.health = Math.max(10, (sv.health ?? 100) - 2); }); addLog('Village', '🥶 Nuit d\'hiver glaciale : moral -5 et santé -2 pour tout le monde. Un 🔥 Poêle à bois (onglet Village) réglerait ça…'); }
+  }
+  // 🛡️ Armures de cuir : dès que le Grenier a 3 Cuirs de chasse et qu'un garde
+  // veille, le village coud des armures renforcées : +25 % de dégâts des gardes, pour toujours.
+  if (!S.armorUp && (S.stock.cuir || 0) >= 3 && S.survivors.some(sv => sv.role === 'guard' && (!sv.stage || sv.stage === 'adulte'))) {
+    S.stock.cuir -= 3; S.armorUp = true;
+    addLog('Village', '🛡️ Armures de cuir renforcé cousues pour les gardes (3 🧥 Cuirs du Grenier) : leurs dégâts augmentent de 25 % pour toujours !');
+  }
   const couples = [];
   const seenP = new Set();
   for (const sv of adultsNow) {
@@ -4060,6 +4125,7 @@ const DOG_STAGES = {
   chiot:  { label: '🐶 Chiot',          size: 0.5,  dps: 0 },
   garde:  { label: '🐕 Chien de garde', size: 0.75, dps: 4 },
   combat: { label: '🐺 Chien de combat', size: 0.95, dps: 10 },
+  berger: { label: '🐕‍🦺 Chien de berger', size: 0.8, dps: 6 },
 };
 const dogAgents = [];
 function dogCapacity() { return S.customBuildings.filter(b => b.kind === 'chenil' && b.state !== 'building').reduce((t, b) => t + 2 + (b.level || 1), 0); }
@@ -4101,7 +4167,11 @@ function dailyDogCare() {
   S.dogs.forEach(dg => {
     dg.ageDays = (dg.ageDays || 0) + 1;
     if (dg.stage === 'chiot' && dg.ageDays >= 1) { dg.stage = 'garde'; dg.ageDays = 0; changed = true; addLog('Chenil', '🐕 Un chiot devient Chien de garde : il commence à défendre le camp !'); }
-    else if (dg.stage === 'garde' && dg.ageDays >= (hasTrainer ? 1 : 2)) { dg.stage = 'combat'; dg.ageDays = 0; changed = true; addLog('Chenil', '🐺 Un chien de garde devient Chien de combat : dégâts doublés !'); }
+    else if (dg.stage === 'garde' && dg.ageDays >= (hasTrainer ? 1 : 2)) {
+      const wantBerger = hasBuilding('grange') && !S.dogs.some(d2 => d2.stage === 'berger');
+      dg.stage = wantBerger ? 'berger' : 'combat'; dg.ageDays = 0; changed = true;
+      addLog('Chenil', wantBerger ? '🐕‍🦺 Un chien de garde devient Chien de BERGER : il veille sur l\'élevage et chasse loups et sangliers deux fois plus fort !' : '🐺 Un chien de garde devient Chien de combat : dégâts doublés !');
+    }
   });
   if (changed) rebuildDogs();
 }
@@ -4123,6 +4193,9 @@ const SEASONS = [
 ];
 function seasonOf(day) { return SEASONS[Math.floor(((Math.max(1, day) - 1) % 16) / 4)]; }
 function currentSeason() { return seasonOf(S.day); }
+// 🧥 Équipement d'hiver : assez de Vêtements au Grenier pour tout le village
+// annule les ralentissements du froid (pêche sur glace, chasse).
+function winterGear() { return (S.stock.vetements || 0) >= Math.max(1, S.survivors.length); }
 function applySeasonVisual() {
   const s = currentSeason();
   if (typeof outerGround !== 'undefined' && outerGround) outerGround.material.color.setHex(s.ground);
@@ -4153,6 +4226,7 @@ const VILLAGE_UPGRADES = [
   { key: 'charrette', label: '🛒 Charrette',       desc: 'Les habitants se déplacent 15 % plus vite, partout.', gold: 160, scrap: 10, wood: 15 },
   { key: 'ecole',    label: '📚 Bibliothèque du village', desc: 'Tous les habitants gagnent 50 % d\'XP en plus : ils montent de niveau bien plus vite.', gold: 200, scrap: 0, wood: 20 },
   { key: 'fondations', label: '🧱 Bonnes fondations', desc: 'Tous les chantiers (constructions et améliorations) avancent 50 % plus vite.', gold: 140, scrap: 15, wood: 25 },
+  { key: 'poele', label: '🔥 Poêle à bois', desc: 'En hiver, le village brûle un peu de bois chaque matin : aucun malus de froid sur le moral et la santé des habitants.', gold: 110, scrap: 5, wood: 15 },
 ];
 
 const QUEST_TEMPLATES = [
@@ -4272,7 +4346,7 @@ function rollWeather() {
   S.weatherDay = S.day;
   addLog('Météo', `${weatherIcon()} Météo du Jour ${S.day} : ${S.weather}${S.weather === 'Pluie' ? ' — les récupérateurs se remplissent et les cultures boivent toutes seules !' : S.weather === 'Vent' ? ' — les éoliennes tournent à plein !' : ''}`);
 }
-function waterCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'reservoir' && b.state !== 'building').length; }
+function waterCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'reservoir' && b.state !== 'building').length + 120 * S.customBuildings.filter(b => b.kind === 'citerne' && b.state !== 'building').length; }
 function energyCap() { return 50 + 40 * S.customBuildings.filter(b => b.kind === 'batterie' && b.state !== 'building').length; }
 function powerUnits(kind) { return S.customBuildings.filter(b => b.kind === kind && b.state !== 'building').reduce((t, b) => t + 1 + 0.2 * ((b.level || 1) - 1), 0); }
 
@@ -4812,7 +4886,7 @@ function canPlaceAt(x, z, kind, excludeId = null, excludePos = null) {
   const inCamp = Math.abs(x) <= maxX && Math.abs(z) <= maxZ;
   if (!inCamp && !inClearedLot(x, z)) return false;
   if (Math.abs(x - 1.2) < 2.0 && z > -1 && z < 9.5) return false;
-  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir') ? 3.4 : 2.0;
+  const minDist = kind === 'champ' ? 5.6 : (kind === 'farm' || kind === 'house') ? 3.8 : (kind === 'scierie' || kind === 'entrepot' || kind === 'campmil' || kind === 'atelier' || kind === 'ecole' || kind === 'chasse' || kind === 'moulin' || kind === 'couture' || kind === 'taverne' || kind === 'fumoir' || kind === 'grange' || kind === 'citerne' || kind === 'cloture') ? 3.4 : 2.0;
   const fixed = [
     houseGroup.position,
     armoryGroup.position,
@@ -4888,7 +4962,7 @@ document.querySelectorAll('.build-item').forEach(btn => {
     document.querySelectorAll('.build-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     buildKind = btn.dataset.build;
-    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture') ? 3.0 : 2.1;
+    const s = buildKind === 'champ' ? 5.6 : buildKind === 'farm' ? 3.6 : (buildKind === 'scierie' || buildKind === 'entrepot' || buildKind === 'campmil' || buildKind === 'ecole' || buildKind === 'taverne' || buildKind === 'grange') ? 3.6 : (buildKind === 'atelier' || buildKind === 'chasse' || buildKind === 'fumoir' || buildKind === 'moulin' || buildKind === 'couture' || buildKind === 'citerne' || buildKind === 'cloture') ? 3.0 : 2.1;
     ghostMesh.scale.set(s / 2.2, 1, s / 2.2);
   };
 });
@@ -5385,7 +5459,11 @@ function openInspector(d) {
       desc.textContent = `Le cœur social du village ! Chaque soir, les habitants s'y retrouvent : moral en hausse pour tout le monde, et les couples s'y forment beaucoup plus facilement 💕. La taverne consomme un peu de nourriture et d'orge (la bière !) chaque jour.`;
     } else if (b.kind === 'puits') {
       desc.textContent = `Un puits d'eau souterraine : il alimente le village en eau brute en continu, même sans pluie et sans aller à la rivière. Idéal en secours les jours secs. Pense au Purificateur pour la rendre potable.`;
-    } else if (b.kind === 'radio') {
+    } else if (b.kind === 'grange') { body = `<p>🏚️ <b>Grange fermée</b> (Niv.${b.level || 1}) — la nuit, tout le bétail dort DEDANS, à l'abri : les loups repartent bredouilles. Elle débloque aussi le Chien de berger au Chenil.</p>` + upgradeBtn(b); }
+  else if (b.kind === 'cloture') { body = `<p>⚡ <b>Clôture électrique</b> (Niv.${b.level || 1}) — 60 % de chances de repousser loups et sangliers d'une bonne décharge avant qu'ils n'attaquent l'élevage ou les parcelles.</p>` + upgradeBtn(b); }
+  else if (b.kind === 'epouvantail') { body = `<p>🔔 <b>Épouvantail sonore</b> (Niv.${b.level || 1}) — ses boîtes de conserve font un vacarme d'enfer : 1 sanglier sur 2 détale au dernier moment, sans ravager la parcelle.</p>` + upgradeBtn(b); }
+  else if (b.kind === 'citerne') { body = `<p>🛢️ <b>Grande Citerne</b> (Niv.${b.level || 1}) — +120 de capacité d'eau brute. LA réserve à remplir avant l'été (la soif) et l'hiver (la rivière gelée).</p>` + upgradeBtn(b); }
+    else if (b.kind === 'radio') {
       desc.textContent = `La tour capte les appels des survivants des environs : les visiteurs frappent à ta porte plus souvent (+1 visiteur par jour) et plus vite (toutes les ~25 s au lieu de 45 s). C'est aussi le premier pas vers le commerce entre villages…`;
     } else if (b.kind === 'cuisine') {
       desc.textContent = `Un Cuisinier y prépare des repas : 1 🍖 Viande + 1 🥕 Carotte → 1 🍲 Repas (mangé en priorité, gros bonus de moral). Repas prêts : ${S.stock.repas || 0}${S.survivors.some(sv => sv.role === 'cook' && (!sv.stage || sv.stage === 'adulte')) ? '' : ' • ⚠️ Aucun Cuisinier assigné !'}`;
@@ -6217,7 +6295,7 @@ function updateSurvivorsAI(dt) {
       if (moveAgentToward(agent, fi.spot.x, fi.spot.z, 2.6 * lvlMul, dt)) {
         agent.working = 'garden';
         fi.wait += dt;
-        if (fi.wait >= (currentSeason().key === 'hiver' ? 12 : 7)) { // ❄️ l'hiver, il faut casser la glace : la pêche est plus lente
+        if (fi.wait >= (currentSeason().key === 'hiver' && !winterGear() ? 12 : 7)) { // ❄️ l'hiver, il faut casser la glace — sauf bien équipé de vêtements chauds
           fi.wait = 0;
           S.stock.poisson = (S.stock.poisson || 0) + 1;
           gainXP(sv, 3);
@@ -6669,7 +6747,8 @@ function loop(now) {
   }
   dogAgents.forEach((da) => {
     const chenil = S.customBuildings.find(b => b.kind === 'chenil');
-    const bx = chenil ? chenil.x : -6, bz = chenil ? chenil.z : -6;
+    let bx = chenil ? chenil.x : -6, bz = chenil ? chenil.z : -6;
+    if (da.data.stage === 'berger') { const ch = S.customBuildings.find(b => b.kind === 'champ' && b.state !== 'building'); bx = ch ? ch.x : farmGroup.position.x; bz = ch ? ch.z : farmGroup.position.z; }
     let tx, tz;
     if (zombies.length && da.data.stage !== 'chiot') {
       // Le chien fonce sur le zombie — en passant par la porte, comme tout le monde.
