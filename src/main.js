@@ -167,7 +167,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-14h</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-14h20</span>
     </div>
   </div>
 
@@ -364,7 +364,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-14h';
+const BUILD_TAG = 'v01/01-14h20';
 const save = () => {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   const ss = document.getElementById('saveStamp');
@@ -739,14 +739,10 @@ for (let i = 0; i < 170; i++) {
   t.rotation.z = (rand() - 0.5) * 0.35;
   scene.add(t);
 }
-const patchMats = [0x546e3e, 0x677c49, 0x5d7245].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-for (let i = 0; i < 12; i++) {
-  const p = new THREE.Mesh(new THREE.CircleGeometry(1 + rand() * 1.8, 10), patchMats[i % 3]);
-  p.rotation.x = -Math.PI / 2;
-  p.position.set((rand() * 2 - 1) * 10, 0.045, (rand() * 2 - 1) * 8.6);
-  p.receiveShadow = true;
-  scene.add(p);
-}
+// RONDS VERTS SUPPRIMÉS (Laurent, 01/01/2027 : « des ronds verts sur le sol, une
+// incohérence sur les routes, c'est moche ») : les 12 disques de « nuances de sol »
+// posés au hasard dans le camp tombaient aussi sur les chemins de terre et se
+// voyaient comme des cercles verts incohérents. La texture d'herbe suffit.
 
 // Nuages qui dérivent lentement dans le ciel.
 const clouds = [];
