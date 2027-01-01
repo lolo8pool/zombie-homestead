@@ -296,7 +296,7 @@ app.innerHTML = `
       <button class="tab" data-focus="village">🏡 Village</button>
       <button class="tab" data-focus="water">💧 Eau & Énergie</button>
       <button class="tab" data-focus="advisor">💡 Conseiller</button>
-      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-18h45</span>
+      <span id="saveStamp" style="margin-left:auto;font-size:10.5px;color:#7a8a5a;font-weight:700;">● Sauvegarde automatique · v01/01-19h</span>
       <span id="cloudStamp" style="font-size:10.5px;color:#4a6fa5;font-weight:700;"></span>
     </div>
   </div>
@@ -467,7 +467,7 @@ try {
 }
 // Repère de version affiché dans la bannière : permet de vérifier d'un coup d'œil
 // quelle version tourne réellement (les navigateurs gardent souvent l'ancienne en mémoire).
-const BUILD_TAG = 'v01/01-18h45';
+const BUILD_TAG = 'v01/01-19h';
 // ================= SAUVEGARDE CLOUD — COMPTE GOOGLE (Firebase) =================
 // Demande de Laurent (01/01/2027) : lier la sauvegarde automatique à son compte
 // Google pour ne jamais perdre sa progression, gratuitement. Firebase (offre
@@ -591,7 +591,7 @@ controls.enableDamping = true;
 controls.target.set(0, 1.2, 0);
 controls.maxPolarAngle = Math.PI / 2.2;
 controls.minDistance = 9;
-controls.maxDistance = 54;
+controls.maxDistance = 74;
 
 scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x5f7347, 1.3));
 const moon = new THREE.DirectionalLight(0xffe9c4, 1.75);
@@ -861,7 +861,10 @@ const rand = () => { seedRand = (seedRand * 16807) % 2147483647; return seedRand
 const inRect = (x, z, r, m = 1.5) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
 // Les terrains des lots : AUCUN décor ne doit y pousser (arbres, rochers, buissons,
 // fleurs, touffes d'herbe) — un lot acheté doit être propre, prêt à construire.
-const LOT_RECTS = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x1: -12.5, z1: 6 }, { x0: 21, z0: -6, x1: 29, z1: 6 }, { x0: -29, z0: -6, x1: -21, z1: 6 }, { x0: -8, z0: -24, x1: 8, z1: -19 }];
+const LOT_RECTS = [{ x0: 12.5, z0: -6, x1: 20.5, z1: 6 }, { x0: -20.5, z0: -6, x1: -12.5, z1: 6 }, { x0: 21, z0: -6, x1: 29, z1: 6 }, { x0: -29, z0: -6, x1: -21, z1: 6 }, { x0: -8, z0: -24, x1: 8, z1: -19 },
+  { x0: 29.5, z0: -6, x1: 37.5, z1: 6 }, { x0: 38, z0: -6, x1: 46, z1: 6 }, { x0: -37.5, z0: -6, x1: -29.5, z1: 6 }, { x0: -46, z0: -6, x1: -38, z1: 6 },
+  { x0: -16.5, z0: -24, x1: -8.5, z1: -19 }, { x0: 8.5, z0: -24, x1: 16.5, z1: -19 }, { x0: -8, z0: -31.5, x1: 8, z1: -24.5 }, { x0: -8, z0: -39, x1: 8, z1: -32 },
+  { x0: -6, z0: 10.5, x1: 6, z1: 18.5 }, { x0: -6, z0: 19, x1: 6, z1: 27 }, { x0: -6, z0: 27.5, x1: 6, z1: 35.5 }];
 const inLot = (x, z, m = 0.4) => LOT_RECTS.some(r => inRect(x, z, r, m));
 function scatterPos(minR, maxR) {
   for (let tries = 0; tries < 24; tries++) {
@@ -917,7 +920,7 @@ function nearestClearTarget() {
 function pickPlantSpot() {
   for (let i = 0; i < 16; i++) {
     const a = rand() * Math.PI * 2;
-    const d = 26 + rand() * 13;
+    const d = 26 + rand() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85;
     if (z < -11.8 && z > -19.2) continue; // pas dans la rivière
     if (inLot(x, z, 1.5)) continue;
@@ -927,8 +930,8 @@ function pickPlantSpot() {
   return null;
 }
 TREE_SPOTS.forEach(sp => spawnTree(sp.x, sp.z, 1));
-for (let i = 0; i < 40; i++) { const p = scatterPos(17, 34); if (p) spawnTree(p.x, p.z, 1); }
-for (let i = 0; i < 16; i++) { const p = scatterPos(13.5, 30); if (p) spawnRock(p.x, p.z); }
+for (let i = 0; i < 64; i++) { const p = scatterPos(17, 52); if (p) spawnTree(p.x, p.z, 1); }
+for (let i = 0; i < 22; i++) { const p = scatterPos(13.5, 48); if (p) spawnRock(p.x, p.z); }
 const bushMats = [0x40663a, 0x4a7038, 0x3a5c30].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
 for (let i = 0; i < 22; i++) {
   const p = scatterPos(13, 30);
@@ -1025,7 +1028,7 @@ const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff0
 scene.add(motes);
 
 const buildGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(76, 64),
+  new THREE.PlaneGeometry(120, 110),
   new THREE.MeshBasicMaterial({ visible: false })
 );
 buildGround.rotation.x = -Math.PI / 2;
@@ -1034,7 +1037,7 @@ scene.add(buildGround);
 
 const roadMat = new THREE.MeshStandardMaterial({ map: dirtTexRoad, color: 0xbfae90, roughness: 0.94 });
 const frontRoad = new THREE.Mesh(new THREE.BoxGeometry(50, 0.08, 6.5), roadMat);
-frontRoad.position.set(0, 0.01, 14.5);
+frontRoad.position.set(0, 0.01, 38.5); // reculée au sud de l'Étang : le village grandit vers le sud aussi
 frontRoad.receiveShadow = true;
 scene.add(frontRoad);
 pathMeshes.push(frontRoad);
@@ -2788,10 +2791,22 @@ const zombies = [];
 const tracers = [];
 let spawnQueue = 0, spawnTimer = 0;
 
+// Rayon actuel du village (camp + lots ouverts) : les zombies doivent apparaître
+// AU-DELÀ de la palissade extérieure, même quand le village devient immense.
+function villageExtent() {
+  let e = 12.2;
+  for (const l of (S.lots || [])) {
+    if (l.state !== 'cleared' && l.state !== 'clearing') continue;
+    const d = LOT_DEFS.find(x => x.id === l.id);
+    if (!d) continue;
+    e = Math.max(e, Math.abs(d.rect.x0), Math.abs(d.rect.x1), Math.abs(d.rect.z0), Math.abs(d.rect.z1));
+  }
+  return e;
+}
 function spawnZombie() {
   if (zombies.length >= 28) return;
   const angle = Math.random() * Math.PI * 2;
-  const dist = 20 + Math.random() * 5;
+  const dist = villageExtent() + 6 + Math.random() * 5;
   const m = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.5, 0.55), new THREE.MeshStandardMaterial({ color: 0x5c7c52 }));
   body.position.y = 0.75; body.castShadow = true;
@@ -3113,38 +3128,73 @@ const PALISSADE_UPGRADES = { 1: { gold: 150, scrap: 30, label: 'Bois renforcé' 
 let palissadeGroup = null;
 // Tracé des murs (segments [x0, z0, x1, z1]) : source unique pour l'affichage ET les collisions.
 function palissadeSegments() {
-  const lotCleared = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && l.state === 'cleared'; };
+  // GÉNÉRIQUE depuis l'expansion « village immense » (16 lots) : les murs sont calculés
+  // depuis les rectangles de LOT_DEFS, plus aucun lot codé en dur.
   // Un lot est « ouvert » dès le défrichage : le Bûcheron doit pouvoir y ENTRER pour
   // le défricher (avant, le côté partagé ne s'ouvrait qu'une fois le lot 'cleared' —
   // impossible à atteindre, les habitants restaient collés au mur : plainte de Laurent).
-  const lotOpen = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && (l.state === 'clearing' || l.state === 'cleared'); };
+  const st = (id) => { const l = (S.lots || []).find(x => x.id === id); return l ? l.state : null; };
+  const isOpen = (id) => { const s = st(id); return s === 'clearing' || s === 'cleared'; };
+  const isCleared = (id) => st(id) === 'cleared';
+  const CAMP = { x0: -12.2, z0: -10.2, x1: 12.2, z1: 10.2 };
   const segs = [];
-  // PORTES SUR LES 4 CÔTÉS du camp (demande de Laurent : « au pire, fais une ouverture
-  // sur les 4 côtés ») — les habitants et les chiens passent au plus près au lieu de
-  // devoir tous faire le tour par la porte sud. Les zombies, eux, ne savent pas ouvrir
-  // les portes : voir GATE_DOORS plus bas, ils continuent de frapper la palissade.
-  segs.push([-12.2, -10.2, -1.7, -10.2], [1.7, -10.2, 12.2, -10.2]); // camp nord (porte au centre)
-  segs.push([-12.2, 10.2, -1.7, 10.2], [1.7, 10.2, 12.2, 10.2]); // camp sud (porte au centre)
-  if (lotOpen('bois')) { segs.push([-12.2, 10.2, -12.2, 6], [-12.2, -6, -12.2, -10.2]); } else { segs.push([-12.2, 10.2, -12.2, 1.7], [-12.2, -1.7, -12.2, -10.2]); }
-  if (lotOpen('pre')) { segs.push([12.2, -10.2, 12.2, -6], [12.2, 6, 12.2, 10.2]); } else { segs.push([12.2, -10.2, 12.2, -1.7], [12.2, 1.7, 12.2, 10.2]); }
-  if (lotCleared('pre')) {
-    segs.push([12.5, -6, 20.5, -6], [20.5, 6, 12.5, 6]);
-    if (!lotCleared('berge')) segs.push([20.5, -6, 20.5, 6]);
-  }
-  if (lotCleared('bois')) {
-    segs.push([-20.5, -6, -12.5, -6], [-20.5, 6, -12.5, 6]);
-    if (!lotCleared('usine')) segs.push([-20.5, -6, -20.5, 6]);
-  }
-  if (lotCleared('berge')) segs.push([21, -6, 29, -6], [29, -6, 29, 6], [29, 6, 21, 6]);
-  if (lotCleared('bois')) {
-    segs.push([-20.5, -6, -12.5, -6], [-20.5, 6, -12.5, 6]);
-    if (!lotCleared('usine')) segs.push([-20.5, -6, -20.5, 6]);
-  }
-  if (lotCleared('usine')) segs.push([-29, -6, -21, -6], [-29, -6, -29, 6], [-29, 6, -21, 6]);
-  if (lotCleared('rive')) {
-    if (S.bridge) segs.push([-8, -19, -1, -19], [1, -19, 8, -19]);
-    else segs.push([-8, -19, 8, -19]);
-    segs.push([8, -19, 8, -24], [8, -24, -8, -24], [-8, -24, -8, -19]);
+  // Découpe un côté [a0,a1] (à la coordonnée fixe `fixed`) en retirant les intervalles `gaps`.
+  const pushSide = (fixed, a0, a1, gaps, horizontal) => {
+    let spans = [[a0, a1]];
+    for (const [g0, g1] of gaps) {
+      const next = [];
+      for (const [s0, s1] of spans) {
+        if (g1 <= s0 || g0 >= s1) { next.push([s0, s1]); continue; }
+        if (g0 > s0) next.push([s0, g0]);
+        if (g1 < s1) next.push([g1, s1]);
+      }
+      spans = next;
+    }
+    for (const [s0, s1] of spans) {
+      if (s1 - s0 < 0.05) continue;
+      if (horizontal) segs.push([s0, fixed, s1, fixed]); else segs.push([fixed, s0, fixed, s1]);
+    }
+  };
+  // --- Murs du camp : PORTES sur les 4 côtés (demande de Laurent) — les zombies, eux,
+  // ne savent pas ouvrir les portes (voir GATE_DOORS : ils frappent la palissade).
+  // Si un lot ouvert touche un côté, son emprise devient une large ouverture à la place de la porte.
+  const adjOpen = (side) => LOT_DEFS.filter(d => {
+    if (!isOpen(d.id)) return false;
+    const r = d.rect;
+    if (side === 'E') return Math.abs(r.x0 - CAMP.x1) < 0.8;
+    if (side === 'W') return Math.abs(r.x1 - CAMP.x0) < 0.8;
+    if (side === 'N') return Math.abs(r.z1 - CAMP.z0) < 0.8;
+    return Math.abs(r.z0 - CAMP.z1) < 0.8;
+  });
+  const gapsFor = (lots, lo, hi, horizontal) => lots.length
+    ? lots.map(d => horizontal ? [Math.max(lo, d.rect.x0), Math.min(hi, d.rect.x1)] : [Math.max(lo, d.rect.z0), Math.min(hi, d.rect.z1)])
+    : [[-1.7, 1.7]];
+  pushSide(CAMP.z0, CAMP.x0, CAMP.x1, gapsFor(adjOpen('N'), CAMP.x0, CAMP.x1, true), true);   // nord
+  pushSide(CAMP.z1, CAMP.x0, CAMP.x1, gapsFor(adjOpen('S'), CAMP.x0, CAMP.x1, true), true);   // sud
+  pushSide(CAMP.x1, CAMP.z0, CAMP.z1, gapsFor(adjOpen('E'), CAMP.z0, CAMP.z1, false), false); // est
+  pushSide(CAMP.x0, CAMP.z0, CAMP.z1, gapsFor(adjOpen('W'), CAMP.z0, CAMP.z1, false), false); // ouest
+  // --- Anneaux des lots défrichés : chaque côté est dessiné SAUF s'il touche le camp
+  // ou un lot voisin ouvert (côté intérieur du village, donc ouvert).
+  const facesCamp = (r, edge) => edge === 'x0' ? Math.abs(r.x0 - CAMP.x1) < 0.8
+    : edge === 'x1' ? Math.abs(r.x1 - CAMP.x0) < 0.8
+    : edge === 'z0' ? Math.abs(r.z0 - CAMP.z1) < 0.8
+    : Math.abs(r.z1 - CAMP.z0) < 0.8;
+  const neighborOpen = (r, edge) => LOT_DEFS.some(d => {
+    if (d.rect === r || !isOpen(d.id)) return false;
+    const o = d.rect;
+    if (edge === 'x0') return Math.abs(o.x1 - r.x0) < 0.8 && o.z0 < r.z1 && o.z1 > r.z0;
+    if (edge === 'x1') return Math.abs(o.x0 - r.x1) < 0.8 && o.z0 < r.z1 && o.z1 > r.z0;
+    if (edge === 'z0') return Math.abs(o.z1 - r.z0) < 0.8 && o.x0 < r.x1 && o.x1 > r.x0;
+    return Math.abs(o.z0 - r.z1) < 0.8 && o.x0 < r.x1 && o.x1 > r.x0;
+  });
+  for (const def of LOT_DEFS) {
+    if (!isCleared(def.id)) continue;
+    const r = def.rect;
+    if (!facesCamp(r, 'z0') && !neighborOpen(r, 'z0')) pushSide(r.z0, r.x0, r.x1, [], true);
+    // Côté rivière de la Rive Nord : passage du pont au centre quand il est construit.
+    if (!facesCamp(r, 'z1') && !neighborOpen(r, 'z1')) pushSide(r.z1, r.x0, r.x1, def.id === 'rive' && S.bridge ? [[-1, 1]] : [], true);
+    if (!facesCamp(r, 'x1') && !neighborOpen(r, 'x1')) pushSide(r.x1, r.z0, r.z1, [], false);
+    if (!facesCamp(r, 'x0') && !neighborOpen(r, 'x0')) pushSide(r.x0, r.z0, r.z1, [], false);
   }
   return segs;
 }
@@ -3521,6 +3571,18 @@ const LOT_DEFS = [
   { id: 'berge', name: 'Berge aux Saules', price: 400, req: 'pre',   reqLabel: 'Achetez d\'abord le Pré du Levant',   rect: { x0: 21,    z0: -6, x1: 29,    z1: 6 } },
   { id: 'usine', name: 'Vieille Usine',    price: 600, req: 'bois',  reqLabel: 'Achetez d\'abord le Bois du Couchant', rect: { x0: -29,   z0: -6, x1: -21,   z1: 6 } },
   { id: 'rive',  name: 'Rive Nord',        price: 900, req: 'bridge', reqLabel: 'Construisez d\'abord le Pont',       rect: { x0: -8,    z0: -24, x1: 8,    z1: -19 } },
+  // ===== EXPANSION « VILLAGE IMMENSE » (demande de Laurent, 01/01/2027) : 11 lots de plus, 16 au total. =====
+  { id: 'colline',   name: 'Colline aux Chênes',   price: 1300, req: 'berge',    reqLabel: 'Achetez d\'abord la Berge aux Saules',   rect: { x0: 29.5,  z0: -6,   x1: 37.5,  z1: 6 } },
+  { id: 'plateau',   name: 'Plateau du Guet',      price: 1900, req: 'colline',  reqLabel: 'Achetez d\'abord la Colline aux Chênes', rect: { x0: 38,    z0: -6,   x1: 46,    z1: 6 } },
+  { id: 'carriere',  name: 'Carrière Abandonnée',  price: 1300, req: 'usine',    reqLabel: 'Achetez d\'abord la Vieille Usine',      rect: { x0: -37.5, z0: -6,   x1: -29.5, z1: 6 } },
+  { id: 'marais',    name: 'Marais Brumeux',       price: 1900, req: 'carriere', reqLabel: 'Achetez d\'abord la Carrière Abandonnée', rect: { x0: -46,   z0: -6,   x1: -38,   z1: 6 } },
+  { id: 'verger',    name: 'Verger Sauvage',       price: 1100, req: 'rive',     reqLabel: 'Achetez d\'abord la Rive Nord',         rect: { x0: -16.5, z0: -24,  x1: -8.5,  z1: -19 } },
+  { id: 'source',    name: 'Source Claire',        price: 1100, req: 'rive',     reqLabel: 'Achetez d\'abord la Rive Nord',         rect: { x0: 8.5,   z0: -24,  x1: 16.5,  z1: -19 } },
+  { id: 'pinede',    name: 'Pinède Haute',         price: 1500, req: 'rive',     reqLabel: 'Achetez d\'abord la Rive Nord',         rect: { x0: -8,    z0: -31.5, x1: 8,    z1: -24.5 } },
+  { id: 'belvedere', name: 'Belvédère',            price: 2200, req: 'pinede',   reqLabel: 'Achetez d\'abord la Pinède Haute',      rect: { x0: -8,    z0: -39,  x1: 8,     z1: -32 } },
+  { id: 'champ',     name: 'Champ du Sud',         price: 450,  req: null,       reqLabel: 'Collé à la palissade sud du camp',      rect: { x0: -6,    z0: 10.5, x1: 6,     z1: 18.5 } },
+  { id: 'tournesols', name: 'Prairie aux Tournesols', price: 1000, req: 'champ', reqLabel: 'Achetez d\'abord le Champ du Sud',       rect: { x0: -6,    z0: 19,   x1: 6,     z1: 27 } },
+  { id: 'etang',     name: 'Étang aux Roseaux',    price: 1700, req: 'tournesols', reqLabel: 'Achetez d\'abord la Prairie aux Tournesols', rect: { x0: -6, z0: 27.5, x1: 6,    z1: 35.5 } },
 ];
 function lotState(id) { return S.lots.find(l => l.id === id) || null; }
 function lotReqMet(def) {
@@ -3767,8 +3829,8 @@ function drawMinimap() {
   if (!cv) return;
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  const mx = x => (x + 34) / 68 * W;
-  const my = z => (z + 28) / 52 * H;
+  const mx = x => (x + 50) / 100 * W;
+  const my = z => (z + 44) / 88 * H;
   ctx.fillStyle = '#22301f'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#2e6da4'; ctx.fillRect(0, my(-18.25), W, my(-12.75) - my(-18.25));
   LOT_DEFS.forEach(def => {
@@ -3799,8 +3861,8 @@ function drawMinimap() {
 }
 document.getElementById('minimap')?.addEventListener('click', (e) => {
   const r = e.target.getBoundingClientRect();
-  const wx = ((e.clientX - r.left) / r.width) * 68 - 34;
-  const wz = ((e.clientY - r.top) / r.height) * 52 - 28;
+  const wx = ((e.clientX - r.left) / r.width) * 100 - 50;
+  const wz = ((e.clientY - r.top) / r.height) * 88 - 44;
   jumpTo(wx, wz);
 });
 document.getElementById('navCamp')?.addEventListener('click', () => jumpTo(0, 0));
@@ -4720,10 +4782,8 @@ function gatePoints() {
     { x: -13.8, z: 11.8 }, { x: 13.8, z: 11.8 }, { x: -13.8, z: -11.8 }, { x: 13.8, z: -11.8 },
   ];
   const lotOpen = (id) => { const l = (S.lots || []).find(x => x.id === id); return !!l && (l.state === 'clearing' || l.state === 'cleared'); };
-  if (lotOpen('pre')) pts.push({ x: 16.5, z: 0 });
-  if (lotOpen('bois')) pts.push({ x: -16.5, z: 0 });
-  if (lotOpen('berge')) pts.push({ x: 25, z: 0 });
-  if (lotOpen('usine')) pts.push({ x: -25, z: 0 });
+  // Centre de chaque lot ouvert = point de passage pour la navigation (générique, 16 lots).
+  for (const def of LOT_DEFS) if (lotOpen(def.id)) pts.push({ x: (def.rect.x0 + def.rect.x1) / 2, z: (def.rect.z0 + def.rect.z1) / 2 });
   const rive = (S.lots || []).find(l => l.id === 'rive');
   if (rive && rive.state === 'cleared' && S.bridge) { pts.push({ x: 0, z: -16.6 }, { x: 0, z: -21.4 }); }
   return pts;
